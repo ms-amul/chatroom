@@ -61,8 +61,8 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       updates.role = body.role;
     }
     if (body.badges !== undefined) {
-      if (!Array.isArray(body.badges) || body.badges.some((badge: unknown) => typeof badge !== 'string' || !MEMBER_BADGES.includes(badge as typeof MEMBER_BADGES[number]))) {
-        return NextResponse.json({ error: 'One or more badges are invalid.' }, { status: 400 });
+      if (!Array.isArray(body.badges) || body.badges.length > 1 || body.badges.some((badge: unknown) => typeof badge !== 'string' || !MEMBER_BADGES.includes(badge as typeof MEMBER_BADGES[number]))) {
+        return NextResponse.json({ error: 'Choose at most one valid badge.' }, { status: 400 });
       }
       updates.badges = [...new Set(body.badges)];
     }

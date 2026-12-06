@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import { ThemeProvider } from "@/app/components/ThemeProvider";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -13,9 +14,20 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Chatroom | Live conversations",
-  description: "A focused chatroom for live conversations with people who are online.",
-  applicationName: "Chatroom",
+  title: "Goszip | Live conversations",
+  description: "A focused place for live conversations, community rooms, and direct messages.",
+  applicationName: "Goszip",
+  openGraph: {
+    title: "Goszip | Live conversations",
+    description: "A focused place for live conversations, community rooms, and direct messages.",
+    siteName: "Goszip",
+    type: "website",
+  },
+  twitter: {
+    card: "summary",
+    title: "Goszip | Live conversations",
+    description: "A focused place for live conversations, community rooms, and direct messages.",
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -24,7 +36,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col"><ThemeProvider>{children}</ThemeProvider></body>
     </html>
   );
 }

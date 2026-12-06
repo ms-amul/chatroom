@@ -3,13 +3,14 @@
 import { FormEvent, KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
-  Cake, ChevronDown, LoaderCircle, Menu,
-  LogOut, MapPin, MessageCircle, MoreHorizontal, Pencil, Search, Send, Shield,
-  UserRound, Wifi, WifiOff, X
+  AudioLines, BookOpen, Cake, ChevronDown, Code2, Coffee, Gamepad2, Hash, Heart, ImagePlus, Lightbulb,
+  LoaderCircle, LockKeyhole, Menu, Music2, LogOut, MapPin, MessageCircle, MoreHorizontal, Pencil,
+  Search, Send, Settings2, Shield, Sparkles, Sun, Moon, Monitor, Trash2, UserRound, Wifi, WifiOff, X
 } from 'lucide-react';
 import AuthPanel, { ChatroomUser } from '@/app/components/AuthPanel';
 import MemberBadges from '@/app/components/MemberBadges';
 import UserAvatar from '@/app/components/UserAvatar';
+import { useThemePreference } from '@/app/components/ThemeProvider';
 import { BADGE_LABELS, MEMBER_BADGES, type MemberBadge } from '@/lib/badges';
 
 interface Contact {
@@ -42,9 +43,16 @@ interface ChatMessage {
   text: string;
   sentAt: string;
   roomId?: string;
+  media?: LiveMedia;
 }
 
-interface ChatRoomInfo { id: string; name: string; description: string; visibility: 'public' | 'private'; memberCount: number; joined: boolean; isDefault: boolean; canManage: boolean }
+interface LiveMedia { id: string; kind: 'image' | 'audio'; mimeType: string; name: string; payload: string }
+
+type RoomIconKey = 'hash' | 'code' | 'game' | 'music' | 'coffee' | 'book' | 'sparkles' | 'heart';
+const roomIcons = { hash: Hash, code: Code2, game: Gamepad2, music: Music2, coffee: Coffee, book: BookOpen, sparkles: Sparkles, heart: Heart };
+const roomIconLabels: Record<RoomIconKey, string> = { hash: 'General', code: 'Code', game: 'Games', music: 'Music', coffee: 'Coffee', book: 'Reading', sparkles: 'Ideas', heart: 'Community' };
+
+interface ChatRoomInfo { id: string; name: string; description: string; visibility: 'public' | 'private'; icon: RoomIconKey; memberCount: number; joined: boolean; requiresPassword: boolean; isDefault: boolean; canManage: boolean; bannerText: string; bannerImageUrl: string }
 
 interface ConversationSummary {
   userId: string;
@@ -52,7 +60,13 @@ interface ConversationSummary {
   lastMessage?: { text: string };
 }
 
+function RoomGlyph({ icon, className = 'h-4 w-4' }: { icon: RoomIconKey; className?: string }) {
+  const Icon = roomIcons[icon] || Hash;
+  return <Icon className={className} aria-hidden="true" />;
+}
+
 export default function ChatRoom() {
+  const { theme, setTheme } = useThemePreference();
   const [user, setUser] = useState<ChatroomUser | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [sessionLoading, setSessionLoading] = useState(true);
@@ -66,17 +80,36 @@ export default function ChatRoom() {
   const [activeRoomId, setActiveRoomId] = useState<string | null>(null);
   const [roomMessages, setRoomMessages] = useState<Record<string, ChatMessage[]>>({});
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [themeMenuOpen, setThemeMenuOpen] = useState(false);
   const [birthdayOpen, setBirthdayOpen] = useState(false);
   const [roomCreateOpen, setRoomCreateOpen] = useState(false);
   const [roomNameDraft, setRoomNameDraft] = useState('');
+  const [roomCreateError, setRoomCreateError] = useState('');
+  const [roomIconDraft, setRoomIconDraft] = useState<RoomIconKey>('hash');
   const [roomPrivateDraft, setRoomPrivateDraft] = useState(false);
+  const [roomPasswordDraft, setRoomPasswordDraft] = useState('');
+  const [roomBannerTextDraft, setRoomBannerTextDraft] = useState('');
+  const [roomBannerImageDraft, setRoomBannerImageDraft] = useState('');
   const [privateMemberDraft, setPrivateMemberDraft] = useState<string[]>([]);
+  const [roomPassTarget, setRoomPassTarget] = useState<string | null>(null);
+  const [roomPassDraft, setRoomPassDraft] = useState('');
+  const [roomJoinError, setRoomJoinError] = useState('');
+  const [roomJoinLoading, setRoomJoinLoading] = useState(false);
+  const [roomSettingsOpen, setRoomSettingsOpen] = useState(false);
+  const [roomSettingsSaving, setRoomSettingsSaving] = useState(false);
+  const [roomSettingsError, setRoomSettingsError] = useState('');
+  const [roomSettingsIconDraft, setRoomSettingsIconDraft] = useState<RoomIconKey>('hash');
+  const [roomSettingsBannerTextDraft, setRoomSettingsBannerTextDraft] = useState('');
+  const [roomSettingsBannerImageDraft, setRoomSettingsBannerImageDraft] = useState('');
   const [badgeDraft, setBadgeDraft] = useState('');
+  const [viewedImage, setViewedImage] = useState<LiveMedia | null>(null);
+  const [activeAudioId, setActiveAudioId] = useState<string | null>(null);
   const [profileTarget, setProfileTarget] = useState<string | null>(null);
   const [profileDetails, setProfileDetails] = useState<ProfileDetails | null>(null);
   const [profileLoading, setProfileLoading] = useState(false);
   const [profileError, setProfileError] = useState('');
   const [profileImageDraft, setProfileImageDraft] = useState('');
+  const [usernameDraft, setUsernameDraft] = useState('');
   const [birthDateDraft, setBirthDateDraft] = useState('');
   const [birthdayVisibleDraft, setBirthdayVisibleDraft] = useState(false);
   const [profileSaving, setProfileSaving] = useState(false);
@@ -84,12 +117,15 @@ export default function ChatRoom() {
   const [socketStatus, setSocketStatus] = useState<'connecting' | 'connected' | 'disconnected' | 'unconfigured'>('connecting');
   const [socketIssue, setSocketIssue] = useState('');
   const [contactsLoading, setContactsLoading] = useState(true);
+  const [roomsLoading, setRoomsLoading] = useState(true);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [messageError, setMessageError] = useState('');
   const socketRef = useRef<WebSocket | null>(null);
   const selectedIdRef = useRef<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const audioInputRef = useRef<HTMLInputElement>(null);
 
   const selectedContact = contacts.find(contact => contact.id === selectedId) || null;
   const selectedRoom = rooms.find(room => room.id === activeRoomId) || null;
@@ -193,11 +229,24 @@ export default function ChatRoom() {
       let reconnectDelay = 1000;
       let reconnectTimer: number | undefined;
       let heartbeatTimer: number | undefined;
+      const presenceClientId = crypto.randomUUID();
+      let presenceTimer: number | undefined;
+      const refreshPresence = async () => {
+        try {
+          const response = await fetch('/api/chat/presence', { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ clientId: presenceClientId }) });
+          if (!response.ok) return;
+          const data = await response.json();
+          if (Array.isArray(data.userIds)) handlePresence(data.userIds);
+        } catch { /* Socket and the next heartbeat can recover presence. */ }
+      };
+      void refreshPresence();
+      presenceTimer = window.setInterval(() => void refreshPresence(), 12000);
       const endpoint = new URL('/api/chat/realtime', window.location.origin);
       endpoint.protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
 
       const connect = () => {
         if (cancelled) return;
+        setSocketStatus('connecting');
         const socket = new WebSocket(endpoint);
         socketRef.current = socket;
         socket.onopen = () => socket.send(JSON.stringify({ type: 'auth', token }));
@@ -225,6 +274,19 @@ export default function ChatRoom() {
               handleIncomingMessage(message.message);
             } else if (message.type === 'room:message') {
               handleRoomMessage(message.roomId, message.message);
+            } else if (message.type === 'media:live') {
+              const mediaMessage: ChatMessage = { id: message.media.id, senderId: message.senderId, recipientId: message.recipientId || '', senderUsername: message.senderUsername, text: '', sentAt: message.sentAt, roomId: message.roomId || undefined, media: message.media };
+              if (message.roomId) {
+                setRoomMessages(current => ({ ...current, [message.roomId]: [...(current[message.roomId] || []).filter(item => item.id !== mediaMessage.id), mediaMessage] }));
+              } else {
+                const peerId = message.senderId === user.id ? message.recipientId : message.senderId;
+                if (peerId) setMessages(current => ({ ...current, [peerId]: [...(current[peerId] || []).filter(item => item.id !== mediaMessage.id), mediaMessage] }));
+              }
+              window.setTimeout(() => removeLiveMedia(mediaMessage.id), 120_000);
+            } else if (message.type === 'media:status' && !message.success) {
+              setMessageError(message.error || 'Live media could not be delivered.');
+              setMessages(current => Object.fromEntries(Object.entries(current).map(([peerId, items]) => [peerId, items.filter(item => item.id !== message.mediaId)])));
+              setRoomMessages(current => Object.fromEntries(Object.entries(current).map(([roomId, items]) => [roomId, items.filter(item => item.id !== message.mediaId)])));
             } else if (message.type === 'chat:unread') {
               handleUnread(message);
             } else if (message.type === 'chat:error') {
@@ -259,6 +321,7 @@ export default function ChatRoom() {
         cancelled = true;
         if (reconnectTimer) window.clearTimeout(reconnectTimer);
         if (heartbeatTimer) window.clearInterval(heartbeatTimer);
+        if (presenceTimer) window.clearInterval(presenceTimer);
         const realtime = socketRef.current;
         if (realtime instanceof WebSocket) realtime.close();
       };
@@ -267,7 +330,7 @@ export default function ChatRoom() {
       fetch('/api/chat/conversations', { headers: { Authorization: `Bearer ${token}` } }).then(response => response.json()),
       fetch('/api/chat/rooms', { headers: { Authorization: `Bearer ${token}` } }).then(response => response.json())
     ])
-      .then(([usersData, conversationsData, roomsData]: [
+      .then(async ([usersData, conversationsData, roomsData]: [
         { success: boolean; users: Array<Omit<Contact, 'unreadCount' | 'lastMessage'>> },
         { success: boolean; conversations: ConversationSummary[] },
         { success: boolean; rooms: ChatRoomInfo[] }
@@ -282,11 +345,15 @@ export default function ChatRoom() {
         const lounge = roomsData.rooms?.find(room => room.isDefault);
         if (lounge && !selectedIdRef.current) {
           setActiveRoomId(lounge.id);
-          fetch(`/api/chat/rooms/${lounge.id}/messages`, { headers: { Authorization: `Bearer ${token}` } }).then(response => response.json()).then(data => { if (data.success) setRoomMessages(current => ({ ...current, [lounge.id]: data.messages })); }).catch(() => undefined);
+          try {
+            const response = await fetch(`/api/chat/rooms/${lounge.id}/messages`, { headers: { Authorization: `Bearer ${token}` } });
+            const data = await response.json();
+            if (!cancelled && data.success) setRoomMessages(current => ({ ...current, [lounge.id]: data.messages }));
+          } catch { /* The room will recover on the next open. */ }
         }
       })
       .catch(() => undefined)
-      .finally(() => { if (!cancelled) setContactsLoading(false); });
+      .finally(() => { if (!cancelled) { setContactsLoading(false); setRoomsLoading(false); } });
 
     return () => {
       cancelled = true;
@@ -304,6 +371,7 @@ export default function ChatRoom() {
     setToken(nextToken);
     setUser(nextUser);
     setContactsLoading(true);
+    setRoomsLoading(true);
   };
 
   const logout = () => {
@@ -320,29 +388,81 @@ export default function ChatRoom() {
   };
 
   const openRoom = async (room: ChatRoomInfo) => {
-    let joined = room.joined;
-    if (!joined) {
-      const join = await fetch(`/api/chat/rooms/${room.id}`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
+    let activeRoom = room;
+    if (!activeRoom.joined) {
+      if (activeRoom.requiresPassword) {
+        setRoomPassTarget(activeRoom.id);
+        setRoomPassDraft('');
+        setRoomJoinError('');
+        return;
+      }
+      const join = await fetch(`/api/chat/rooms/${activeRoom.id}`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ password: '' }) });
       const result = await join.json();
       if (!join.ok) { setMessageError(result.error || 'Unable to join this room.'); return; }
-      joined = true;
-      setRooms(current => current.map(item => item.id === room.id ? { ...item, joined: true, memberCount: item.memberCount + 1 } : item));
+      activeRoom = { ...activeRoom, joined: true, memberCount: activeRoom.memberCount + (activeRoom.visibility === 'public' ? 1 : 0) };
+      setRooms(current => current.map(item => item.id === activeRoom.id ? activeRoom : item));
     }
-    setSelectedId(null); selectedIdRef.current = null; setActiveRoomId(room.id); setSidebarOpen(false); setMessageError('');
+    setSelectedId(null); selectedIdRef.current = null; setActiveRoomId(activeRoom.id); setSidebarOpen(false); setMessageError('');
+    if (socketRef.current?.readyState === WebSocket.OPEN) socketRef.current.send(JSON.stringify({ type: 'room:join', roomId: activeRoom.id }));
     try {
-      const response = await fetch(`/api/chat/rooms/${room.id}/messages`, { headers: { Authorization: `Bearer ${token}` } });
+      const response = await fetch(`/api/chat/rooms/${activeRoom.id}/messages`, { headers: { Authorization: `Bearer ${token}` } });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Unable to load room history.');
-      setRoomMessages(current => ({ ...current, [room.id]: data.messages }));
+      setRoomMessages(current => ({ ...current, [activeRoom.id]: data.messages }));
     } catch (error) { setMessageError(error instanceof Error ? error.message : 'Unable to load room history.'); }
+  };
+
+  const joinPrivateRoom = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!roomPassTarget) return;
+    setRoomJoinLoading(true); setRoomJoinError('');
+    try {
+      const response = await fetch(`/api/chat/rooms/${roomPassTarget}`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ password: roomPassDraft }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Unable to enter this room.');
+      const room = rooms.find(item => item.id === roomPassTarget);
+      if (!room) throw new Error('Room no longer exists.');
+      const joined = { ...room, joined: true, memberCount: room.memberCount };
+      setRooms(current => current.map(item => item.id === room.id ? joined : item));
+      setRoomPassTarget(null); setRoomPassDraft('');
+      await openRoom(joined);
+    } catch (error) { setRoomJoinError(error instanceof Error ? error.message : 'Unable to enter this room.'); }
+    finally { setRoomJoinLoading(false); }
   };
 
   const createRoom = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const response = await fetch('/api/chat/rooms', { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ name: roomNameDraft, visibility: roomPrivateDraft ? 'private' : 'public', memberIds: privateMemberDraft }) });
+    setRoomCreateError('');
+    try {
+      const response = await fetch('/api/chat/rooms', { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ name: roomNameDraft, icon: roomIconDraft, visibility: roomPrivateDraft ? 'private' : 'public', password: roomPasswordDraft, memberIds: privateMemberDraft, bannerText: roomBannerTextDraft, bannerImageUrl: roomBannerImageDraft }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Unable to create room.');
+      setRooms(current => [...current, data.room]); setRoomCreateOpen(false); setRoomNameDraft(''); setRoomIconDraft('hash'); setRoomPrivateDraft(false); setRoomPasswordDraft(''); setRoomBannerTextDraft(''); setRoomBannerImageDraft(''); setPrivateMemberDraft([]); void openRoom(data.room);
+    } catch (error) { setRoomCreateError(error instanceof Error ? error.message : 'Unable to create room.'); }
+  };
+
+  const openRoomSettings = (room: ChatRoomInfo) => {
+    setRoomSettingsIconDraft(room.icon); setRoomSettingsBannerTextDraft(room.bannerText); setRoomSettingsBannerImageDraft(room.bannerImageUrl); setRoomSettingsError(''); setRoomSettingsOpen(true);
+  };
+
+  const saveRoomSettings = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault(); if (!selectedRoom) return;
+    setRoomSettingsSaving(true); setRoomSettingsError('');
+    try {
+      const response = await fetch(`/api/chat/rooms/${selectedRoom.id}`, { method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ icon: roomSettingsIconDraft, bannerText: roomSettingsBannerTextDraft, bannerImageUrl: roomSettingsBannerImageDraft }) });
+      const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Unable to save room settings.');
+      setRooms(current => current.map(room => room.id === selectedRoom.id ? data.room : room)); setRoomSettingsOpen(false);
+    } catch (error) { setRoomSettingsError(error instanceof Error ? error.message : 'Unable to save room settings.'); }
+    finally { setRoomSettingsSaving(false); }
+  };
+
+  const deleteRoom = async (room: ChatRoomInfo) => {
+    if (!window.confirm(`Delete the #${room.name} room? Its messages will expire on the normal seven-day schedule.`)) return;
+    const response = await fetch(`/api/chat/rooms/${room.id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
     const data = await response.json();
-    if (!response.ok) { setMessageError(data.error || 'Unable to create room.'); return; }
-    setRooms(current => [...current, data.room]); setRoomCreateOpen(false); setRoomNameDraft(''); setRoomPrivateDraft(false); setPrivateMemberDraft([]); void openRoom(data.room);
+    if (!response.ok) { setMessageError(data.error || 'Unable to delete room.'); return; }
+    setRooms(current => current.filter(item => item.id !== room.id));
+    if (activeRoomId === room.id) { setActiveRoomId(null); setRoomMessages(current => { const next = { ...current }; delete next[room.id]; return next; }); }
   };
 
   const openProfile = async (userId: string) => {
@@ -363,6 +483,7 @@ export default function ChatRoom() {
       const details = (data.profile || data.user) as ProfileDetails;
       setProfileDetails(details);
       setProfileImageDraft(details.profileImage || '');
+      setUsernameDraft(details.username || '');
       setBirthDateDraft(details.dateOfBirth || '');
       setBirthdayVisibleDraft(Boolean(details.birthdayVisible));
     } catch (error) {
@@ -380,12 +501,13 @@ export default function ChatRoom() {
       const response = await fetch('/api/profile', {
         method: 'PATCH',
         headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ profileImage: profileImageDraft.trim(), dateOfBirth: birthDateDraft || null, birthdayVisible: birthdayVisibleDraft })
+        body: JSON.stringify({ username: usernameDraft.trim(), profileImage: profileImageDraft.trim(), dateOfBirth: birthDateDraft || null, birthdayVisible: birthdayVisibleDraft })
       });
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.error || 'Unable to save profile.');
       setProfileDetails(data.profile);
       setUser(current => current ? { ...current, ...data.profile } : current);
+      setContacts(current => current.map(contact => contact.id === data.profile.id ? { ...contact, username: data.profile.username, profileImage: data.profile.profileImage } : contact));
     } catch (error) {
       setProfileError(error instanceof Error ? error.message : 'Unable to save profile.');
     } finally {
@@ -395,7 +517,7 @@ export default function ChatRoom() {
 
   const updateMemberBadge = async (badge: string, grant: boolean) => {
     if (!profileDetails || !profileTarget || profileTarget === user?.id || !MEMBER_BADGES.includes(badge as MemberBadge)) return;
-    const badges = grant ? [...new Set([...(profileDetails.badges || []), badge])] : (profileDetails.badges || []).filter(value => value !== badge);
+    const badges = grant ? [badge] : [];
     const response = await fetch('/api/admin/users/' + profileTarget, { method: 'PATCH', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ badges }) });
     const data = await response.json();
     if (!response.ok) { setProfileError(data.error || 'Unable to update member badges.'); return; }
@@ -465,21 +587,57 @@ export default function ChatRoom() {
     }
   };
 
+  const removeLiveMedia = (mediaId: string) => {
+    setMessages(current => Object.fromEntries(Object.entries(current).map(([peerId, items]) => [peerId, items.filter(item => item.id !== mediaId)])));
+    setRoomMessages(current => Object.fromEntries(Object.entries(current).map(([roomId, items]) => [roomId, items.filter(item => item.id !== mediaId)])));
+    setActiveAudioId(null);
+    setViewedImage(current => current?.id === mediaId ? null : current);
+  };
+
+  const sendLiveMedia = (file: File | undefined) => {
+    if (!file) return;
+    const socket = socketRef.current;
+    const allowed = file.type.startsWith('image/')
+      ? ['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type)
+      : ['audio/webm', 'audio/mp4', 'audio/mpeg', 'audio/ogg', 'audio/wav', 'audio/x-wav'].includes(file.type);
+    if (!allowed) { setMessageError('Choose a JPG, PNG, WebP, GIF, or supported audio file.'); return; }
+    if (file.size > 1_048_576) { setMessageError('Live media must be smaller than 1 MB. Nothing was uploaded.'); return; }
+    if (!socket || socket.readyState !== WebSocket.OPEN || (!selectedRoom && !selectedContact)) { setMessageError('Connect to a chat before sharing live media.'); return; }
+    setMessageError('');
+    const reader = new FileReader();
+    reader.onerror = () => setMessageError('This file could not be read.');
+    reader.onload = () => {
+      const dataUrl = String(reader.result || '');
+      const payload = dataUrl.split(',')[1];
+      if (!payload) { setMessageError('This file could not be prepared.'); return; }
+      const mediaId = crypto.randomUUID();
+      const media: LiveMedia = { id: mediaId, kind: file.type.startsWith('image/') ? 'image' : 'audio', mimeType: file.type, name: file.name.slice(0, 80), payload };
+      const saved: ChatMessage = { id: mediaId, senderId: user!.id, recipientId: selectedContact?.id || '', senderUsername: user!.username, text: '', sentAt: new Date().toISOString(), roomId: selectedRoom?.id, media };
+      if (selectedRoom) setRoomMessages(current => ({ ...current, [selectedRoom.id]: [...(current[selectedRoom.id] || []), saved] }));
+      else setMessages(current => ({ ...current, [selectedContact!.id]: [...(current[selectedContact!.id] || []), saved] }));
+      window.setTimeout(() => removeLiveMedia(mediaId), 120_000);
+      socket.send(JSON.stringify({ type: 'media:live', mediaId, mimeType: media.mimeType, name: media.name, payload, roomId: selectedRoom?.id || null, recipientId: selectedContact?.id || null }));
+    };
+    reader.readAsDataURL(file);
+  };
+
   if (sessionLoading) {
     return <main className="grid min-h-[100dvh] place-items-center bg-[#090b0e]"><LoaderCircle className="h-6 w-6 animate-spin text-[#efa64b]" /></main>;
   }
   if (!user || !token) return <AuthPanel onAuthenticated={onAuthenticated} />;
+  if (contactsLoading || roomsLoading) return <main className="grid min-h-[100dvh] place-items-center bg-[#090b0e] px-5 text-center text-[#eee9e2]"><div className="flex flex-col items-center"><span className="grid h-11 w-11 place-items-center rounded-2xl bg-gradient-to-br from-amber-300 to-orange-500 text-[#29170d]"><MessageCircle className="h-5 w-5" /></span><LoaderCircle className="mt-5 h-5 w-5 animate-spin text-[#efad61]" /><p className="mt-3 text-sm font-medium">Preparing your chats</p><p className="mt-1 text-[11px] text-[#817c75]">Loading people and rooms…</p></div></main>;
 
   return (
     <main className="relative flex h-[100dvh] overflow-hidden bg-[#090b0e] text-[#eee9e2]">
       {sidebarOpen && <button className="fixed inset-0 z-30 cursor-default bg-black/60 backdrop-blur-[2px]" aria-label="Close sidebar" onClick={() => setSidebarOpen(false)} />}
       <aside className={`fixed inset-y-0 left-0 z-40 flex w-[min(88vw,360px)] shrink-0 flex-col border-r border-white/[0.08] bg-[#0f1216] shadow-[24px_0_80px_rgba(0,0,0,.45)] transition-transform duration-300 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+        <button type="button" onClick={() => setSidebarOpen(false)} aria-label="Close sidebar" title="Close sidebar" className="absolute -right-3 top-1/2 z-50 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full border border-white/[0.12] bg-[#20252b] text-[#c8c1b8] shadow-lg transition-colors hover:bg-[#30363e] hover:text-white"><X className="h-3.5 w-3.5" /></button>
         <header className="flex h-[72px] shrink-0 items-center justify-between border-b border-white/[0.07] px-4 sm:px-5">
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-amber-300 to-orange-500 text-[#29170d]"><MessageCircle className="h-4 w-4" /></div>
             <div>
               <h1 className="flex items-center gap-2 text-sm font-semibold tracking-tight">
-                <button onClick={() => setSidebarOpen(false)} className="rounded-md">Chatroom</button>
+                <button onClick={() => setSidebarOpen(false)} className="rounded-md">Goszip</button>
                 {unreadTotal > 0 && <span className="rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold leading-none text-[#25170c]">{unreadTotal}</span>}
               </h1>
               <p className="mt-0.5 text-[10px] text-[#89857f]">Live conversations · 7-day history</p>
@@ -518,7 +676,7 @@ export default function ChatRoom() {
         </div>
 
         {peopleTab === 'rooms' ? <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
-          {rooms.map(room => <button key={room.id} onClick={() => void openRoom(room)} className={`mb-1 flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left transition-colors ${activeRoomId === room.id ? 'bg-[#2a2119]' : 'hover:bg-white/[0.035]'}`}><span className="grid h-9 w-9 place-items-center rounded-xl border border-white/[0.07] bg-white/[0.03] text-[#e7ae6b]">#</span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{room.name}{room.visibility === 'private' && <span className="ml-1 text-[9px] text-[#827c74]">Private</span>}</span><span className="mt-0.5 block truncate text-[10px] text-[#817c75]">{room.memberCount} members · {room.description || 'Room chat'}</span></span></button>)}
+          {rooms.map(room => <div key={room.id} className={`mb-1 flex items-center rounded-xl transition-colors ${activeRoomId === room.id ? 'bg-[#2a2119]' : 'hover:bg-white/[0.035]'}`}><button onClick={() => void openRoom(room)} className="flex min-w-0 flex-1 items-center gap-3 px-3 py-3 text-left"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-white/[0.07] bg-white/[0.03] text-[#e7ae6b]"><RoomGlyph icon={room.icon} className="h-4 w-4" /></span><span className="min-w-0 flex-1"><span className="flex items-center gap-1.5 truncate text-sm font-medium">{room.name}{(room.visibility === 'private' || room.requiresPassword) && <LockKeyhole className="h-3 w-3 shrink-0 text-[#a88b69]" />}</span><span className="mt-0.5 block truncate text-[10px] text-[#817c75]">{room.memberCount} members{!room.isDefault && room.description ? ` · ${room.description}` : ''}</span></span></button>{user.role === 'admin' && !room.isDefault && <button type="button" onClick={() => void deleteRoom(room)} className="mr-1 rounded-lg p-2 text-[#716b65] transition-colors hover:bg-rose-400/[.08] hover:text-rose-300" title={`Delete ${room.name}`} aria-label={`Delete ${room.name}`}><Trash2 className="h-3.5 w-3.5" /></button>}</div>)}
           {user.role === 'admin' && <button onClick={() => setRoomCreateOpen(true)} className="mx-2 mt-2 w-[calc(100%-1rem)] rounded-xl border border-dashed border-white/[0.12] py-2.5 text-xs text-[#c9a276] hover:border-amber-300/30 hover:bg-amber-300/[0.04]">+ Create a room</button>}
         </div> : <>
 
@@ -558,9 +716,9 @@ export default function ChatRoom() {
                     <span className={"absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-[#0f1216] " + (onlineIds.has(contact.id) ? "bg-emerald-400" : "bg-[#77736d]")} />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-                      <MemberBadges badges={contact.badges} role={contact.role} />
-                      <span className="max-w-full truncate text-sm font-medium text-[#e7e1d9]">{contact.username}</span>
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <span className="flex w-16 shrink-0 justify-end"><MemberBadges badges={contact.badges} role={contact.role} /></span>
+                      <span className="min-w-0 flex-1 truncate text-sm font-medium text-[#e7e1d9]">{contact.username}</span>
                       {contact.unreadCount > 0 && <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-amber-400 px-1 text-[10px] font-bold text-[#25170c]" aria-label={contact.unreadCount + ' unread messages'}>{contact.unreadCount}</span>}
                     </span>
                     <span className="mt-0.5 block truncate text-xs text-[#8b867f]">{preview}</span>
@@ -571,15 +729,23 @@ export default function ChatRoom() {
           })}
         </div></>}
 
-        <footer className="flex shrink-0 items-center justify-between border-t border-white/[0.07] px-4 py-3">
+        <footer className="relative flex shrink-0 items-center justify-between border-t border-white/[0.07] px-4 py-3">
           <button type="button" onClick={() => void openProfile(user.id)} className="flex min-w-0 items-center gap-2.5 rounded-xl text-left transition-opacity hover:opacity-80" aria-label="Edit your profile">
             <UserAvatar username={user.username} src={user.profileImage} size="sm" />
             <span className="min-w-0">
-              <span className="flex flex-wrap items-center gap-1"><span className="truncate text-xs font-medium text-[#d3cdc4]">{user.username}</span><MemberBadges badges={user.badges} role={user.role} /></span>
+              <span className="flex items-center gap-1"><MemberBadges badges={user.badges} role={user.role} /><span className="truncate text-xs font-medium text-[#d3cdc4]">{user.username}</span></span>
               <span className="mt-0.5 block text-[10px] text-[#77736d]">{unreadTotal ? `${unreadTotal} unread` : 'Edit profile'}</span>
             </span>
           </button>
           <div className="flex items-center gap-1">
+            <div className="relative">
+              <button type="button" onClick={() => setThemeMenuOpen(open => !open)} aria-label="Choose theme" aria-expanded={themeMenuOpen} title="Choose theme" className="theme-toggle rounded-lg p-2 text-[#8b867f] transition-colors hover:bg-white/[0.05] hover:text-[#f1ae62]">
+                {theme === 'system' ? <Monitor className="theme-toggle-icon h-4 w-4" /> : theme === 'light' ? <Sun className="theme-toggle-icon h-4 w-4" /> : <Moon className="theme-toggle-icon h-4 w-4" />}
+              </button>
+              {themeMenuOpen && <div role="menu" aria-label="Theme" className="theme-menu absolute bottom-12 right-0 z-40 w-40 rounded-2xl border border-white/[0.12] bg-[#15181d]/90 p-1.5 shadow-2xl backdrop-blur-2xl">
+                {([['light', Sun, 'Light'], ['dark', Moon, 'Dark'], ['system', Monitor, 'System']] as const).map(([value, Icon, label]) => <button key={value} type="button" role="menuitemradio" aria-checked={theme === value} onClick={() => { setTheme(value); setThemeMenuOpen(false); }} className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs transition-colors ${theme === value ? 'bg-amber-300/[0.12] text-[#efbd83]' : 'text-[#c2bcb4] hover:bg-white/[0.06]'}`}><Icon className="h-3.5 w-3.5" />{label}{theme === value && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-amber-300" />}</button>)}
+              </div>}
+            </div>
             {user.role === 'admin' && <Link href="/admin" title="Admin panel" className="rounded-lg p-2 text-[#8b867f] transition-colors hover:bg-white/[0.05] hover:text-[#f1ae62]"><Shield className="h-4 w-4" /></Link>}
             <button onClick={logout} aria-label="Log out" title="Log out" className="rounded-lg p-2 text-[#8b867f] transition-colors hover:bg-white/[0.05] hover:text-rose-300"><LogOut className="h-4 w-4" /></button>
           </div>
@@ -594,17 +760,20 @@ export default function ChatRoom() {
               {selectedContact ? <span className="relative">
                 <UserAvatar username={selectedContact.username} src={selectedContact.profileImage} size="md" />
                 <span className={"absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-[#0f1216] " + (onlineIds.has(selectedContact.id) ? "bg-emerald-400" : "bg-[#77736d]")} />
-              </span> : <span className="grid h-10 w-10 place-items-center rounded-xl border border-white/[0.07] bg-white/[0.03] text-lg text-[#e7ae6b]">#</span>}
+              </span> : <span className="grid h-10 w-10 place-items-center rounded-xl border border-white/[0.07] bg-white/[0.03] text-[#e7ae6b]"><RoomGlyph icon={selectedRoom!.icon} className="h-4 w-4" /></span>}
               <div className="min-w-0 flex-1">
-                {selectedContact ? <><div className="flex flex-wrap items-center gap-1.5"><MemberBadges badges={selectedContact.badges} role={selectedContact.role} /><h2 className="truncate text-sm font-semibold">{selectedContact.username}</h2></div><p className={"text-[11px] " + (onlineIds.has(selectedContact.id) ? "text-emerald-400" : "text-[#8b867f]")}>{onlineIds.has(selectedContact.id) ? "Online now" : "Offline"}</p></> : <><h2 className="truncate text-sm font-semibold">{selectedRoom!.name}</h2><p className="text-[11px] text-[#8b867f]">{selectedRoom!.memberCount} members · {selectedRoom!.visibility === 'private' ? 'Private room' : 'Everyone can join'}</p></>}
+                {selectedContact ? <><div className="flex items-center gap-1.5"><MemberBadges badges={selectedContact.badges} role={selectedContact.role} /><h2 className="truncate text-sm font-semibold">{selectedContact.username}</h2></div><p className={"text-[11px] " + (onlineIds.has(selectedContact.id) ? "text-emerald-400" : "text-[#8b867f]")}>{onlineIds.has(selectedContact.id) ? "Online now" : "Offline"}</p></> : <><h2 className="truncate text-sm font-semibold">{selectedRoom!.name}</h2><p className="text-[11px] text-[#8b867f]">{selectedRoom!.memberCount} members{selectedRoom!.visibility === 'private' ? ' · Private room' : ''}</p></>}
               </div>
-              <button onClick={() => setBirthdayOpen(true)} className="rounded-lg border border-white/[0.07] p-2 text-[#aaa39a] transition-colors hover:border-amber-300/20 hover:bg-white/[0.05] hover:text-amber-200" aria-label="Member birthdays" title="Member birthdays"><Cake className="h-4 w-4" /></button>
+              {selectedRoom?.isDefault && <button onClick={() => setBirthdayOpen(true)} className="rounded-lg border border-white/[0.07] p-2 text-[#aaa39a] transition-colors hover:border-amber-300/20 hover:bg-white/[0.05] hover:text-amber-200" aria-label="Member birthdays" title="Member birthdays"><Cake className="h-4 w-4" /></button>}
+              {selectedRoom && user.role === 'admin' && <button onClick={() => openRoomSettings(selectedRoom)} className="rounded-lg border border-white/[0.07] p-2 text-[#aaa39a] transition-colors hover:border-amber-300/20 hover:bg-white/[0.05] hover:text-amber-200" aria-label="Room settings" title="Room banner and icon"><Settings2 className="h-4 w-4" /></button>}
               {selectedContact && <button onClick={() => void openProfile(selectedContact.id)} className="rounded-lg border border-white/[0.07] p-2 text-[#aaa39a] transition-colors hover:border-amber-300/20 hover:bg-white/[0.05] hover:text-amber-200" aria-label="View profile and account details" title="Profile and details"><MoreHorizontal className="h-5 w-5" /></button>}
               <button onClick={() => { setSelectedId(null); selectedIdRef.current = null; setActiveRoomId(null); }} className="rounded-lg p-2 text-[#99928a] hover:bg-white/[0.05]" aria-label="Minimize chat" title="Minimize chat"><ChevronDown className="h-5 w-5" /></button>
             </header>
 
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5 sm:px-8">
               <div className="mx-auto flex min-h-full max-w-3xl flex-col justify-end">
+                {selectedRoom && (selectedRoom.bannerText || selectedRoom.bannerImageUrl) && <section className="mb-4 overflow-hidden rounded-2xl border border-amber-200/[.1] bg-gradient-to-r from-amber-300/[.07] to-transparent text-left">{selectedRoom.bannerImageUrl && <img src={selectedRoom.bannerImageUrl} alt="Room banner" className="max-h-36 w-full object-cover" />}{selectedRoom.bannerText && <p className="px-4 py-3 text-xs leading-5 text-[#ead8c0]">{selectedRoom.bannerText}</p>}</section>}
+                {selectedRoom?.isDefault && <section className="mb-5 rounded-2xl border border-amber-200/[0.1] bg-gradient-to-br from-amber-300/[0.06] to-transparent p-3.5 text-left"><div className="flex items-center justify-between gap-3"><div className="flex min-w-0 items-center gap-2"><Cake className="h-4 w-4 shrink-0 text-[#efad61]" /><div className="min-w-0"><p className="text-[10px] font-semibold text-[#ead8c0]">Birthday wall</p><p className="mt-0.5 truncate text-[10px] text-[#a89c8c]">{upcomingBirthdays.some(item => item.days === 0) ? upcomingBirthdays.filter(item => item.days === 0).map(item => item.contact.username).join(', ') + ' today' : upcomingBirthdays.length ? `${upcomingBirthdays.length} upcoming member birthday${upcomingBirthdays.length === 1 ? '' : 's'}` : 'Celebrate members who choose to share'}</p></div></div><button onClick={() => setBirthdayOpen(true)} className="shrink-0 rounded-lg border border-amber-200/[0.12] px-2.5 py-1.5 text-[10px] font-medium text-[#e8bd8d] hover:bg-amber-200/[0.06]">View</button></div>{upcomingBirthdays.filter(item => item.days === 0).length > 0 && <div className="mt-2 flex flex-wrap gap-1.5">{upcomingBirthdays.filter(item => item.days === 0).map(item => <button key={item.contact.id} onClick={() => void openConversation(item.contact)} className="rounded-full border border-white/[.08] bg-black/10 px-2 py-1 text-[9px] text-[#dec7aa] hover:bg-white/[.06]">{item.contact.username} · Say happy birthday</button>)}</div>}</section>}
                 {historyLoading ? (
                   <div className="my-auto flex justify-center"><LoaderCircle className="h-5 w-5 animate-spin text-[#d38a42]" /></div>
                 ) : activeMessages.length === 0 ? (
@@ -622,7 +791,11 @@ export default function ChatRoom() {
                           <div className={`max-w-[86%] break-words rounded-2xl px-3.5 py-2 sm:max-w-[70%] ${mine ? 'rounded-br-md bg-gradient-to-br from-amber-300 via-orange-400 to-orange-500 text-[#28180d]' : 'rounded-bl-md border border-white/[0.06] bg-[#171b20] text-[#e8e1d9]'}`}>
                             {selectedRoom && <div className={`mb-1 flex items-center gap-1 text-[9px] font-semibold ${mine ? 'text-[#573720]' : 'text-[#bd9d78]'}`}><MemberBadges badges={mine ? user.badges : contacts.find(contact => contact.id === message.senderId)?.badges} role={mine ? user.role : contacts.find(contact => contact.id === message.senderId)?.role} /><span>{mine ? 'You' : message.senderUsername}</span></div>}
                             <div className="flex items-end gap-2">
-                            <p className="whitespace-pre-wrap text-sm leading-5">{message.text}</p>
+                            <div className="min-w-0 flex-1">
+                              {message.text && <p className="whitespace-pre-wrap text-sm leading-5">{message.text}</p>}
+                              {message.media?.kind === 'image' && <button type="button" onClick={() => setViewedImage(message.media!)} className="mt-1 grid aspect-square h-12 w-12 place-items-center rounded-xl border border-current/15 bg-black/[.08] transition-colors hover:bg-black/[.15]" aria-label="Open one-time image"><ImagePlus className="h-5 w-5" /><span className="sr-only">Tap to view image</span></button>}
+                              {message.media?.kind === 'audio' && (activeAudioId === message.id ? <audio className="mt-1 h-9 max-w-[220px]" controls src={`data:${message.media.mimeType};base64,${message.media.payload}`} onEnded={() => removeLiveMedia(message.id)} aria-label="One-time audio" /> : <button type="button" onClick={() => setActiveAudioId(message.id)} className="mt-1 flex h-9 max-w-[220px] items-center gap-2 rounded-full border border-current/15 bg-black/[.08] px-3 text-[10px]" aria-label="Listen to one-time audio"><AudioLines className="h-4 w-4" />Tap to listen<span className="max-w-24 truncate opacity-70">{message.media.name}</span></button>)}
+                            </div>
                               <div className={`mb-0.5 flex shrink-0 items-center gap-0.5 text-[9px] leading-none ${mine ? 'text-[#51321b]/75' : 'text-[#88827b]'}`}>
                                 <time>{new Date(message.sentAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</time>
                               </div>
@@ -640,7 +813,11 @@ export default function ChatRoom() {
 
             <div className="shrink-0 border-t border-white/[0.07] bg-[#0f1216] px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:px-6 sm:pb-4">
               <form onSubmit={sendMessage} className="mx-auto max-w-3xl">
-                  <div className="flex items-end gap-2 rounded-2xl border border-white/[0.09] bg-[#171b20] p-1.5 shadow-[0_8px_30px_rgba(0,0,0,0.18)] transition-colors focus-within:border-orange-400/55 focus-within:ring-2 focus-within:ring-orange-400/10">
+                  <input ref={imageInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="hidden" onChange={event => { sendLiveMedia(event.target.files?.[0]); event.currentTarget.value = ''; }} />
+                  <input ref={audioInputRef} type="file" accept="audio/webm,audio/mp4,audio/mpeg,audio/ogg,audio/wav,audio/x-wav" className="hidden" onChange={event => { sendLiveMedia(event.target.files?.[0]); event.currentTarget.value = ''; }} />
+                  <div className="chat-composer flex items-end gap-2 rounded-2xl border border-white/[0.09] bg-[#171b20] p-1.5 shadow-[0_8px_30px_rgba(0,0,0,0.18)] transition-colors focus-within:border-orange-400/55 focus-within:ring-2 focus-within:ring-orange-400/10">
+                    <button type="button" disabled={socketStatus !== 'connected'} onClick={() => imageInputRef.current?.click()} className="mb-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl text-[#a49a8d] transition-colors hover:bg-white/[.06] hover:text-amber-200 disabled:opacity-40" aria-label="Share one-time image" title="Live image · up to 1 MB"><ImagePlus className="h-4 w-4" /></button>
+                    <button type="button" disabled={socketStatus !== 'connected'} onClick={() => audioInputRef.current?.click()} className="mb-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl text-[#a49a8d] transition-colors hover:bg-white/[.06] hover:text-amber-200 disabled:opacity-40" aria-label="Share one-time audio" title="Live audio · up to 1 MB"><AudioLines className="h-4 w-4" /></button>
                     <textarea ref={composerRef} value={draft} onChange={event => {
                       setDraft(event.target.value.slice(0, 2000));
                       event.target.style.height = '38px';
@@ -662,29 +839,17 @@ export default function ChatRoom() {
             <span className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-white/[0.08] bg-white/[0.025] text-[#efa64b]"><MessageCircle className="h-6 w-6" /></span>
             <h2 className="text-base font-semibold text-[#e7e1d9]">Your conversations</h2>
             <p className="mt-1 max-w-xs text-sm text-[#8b867f]">Choose someone to open your conversation.</p>
-            <div className="mt-4 flex items-center gap-2"><button onClick={() => setSidebarOpen(true)} className="inline-flex items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.025] px-3 py-2 text-xs text-[#d5cec5] hover:bg-white/[0.06]"><Menu className="h-4 w-4" />Open chats</button><button onClick={() => setBirthdayOpen(true)} className="inline-flex items-center gap-2 rounded-xl border border-amber-300/15 bg-amber-300/[0.05] px-3 py-2 text-xs text-[#e8bd8d] hover:bg-amber-300/[0.1]"><Cake className="h-4 w-4" />Birthdays</button></div>
+            <div className="mt-4"><button onClick={() => setSidebarOpen(true)} className="inline-flex items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.025] px-3 py-2 text-xs text-[#d5cec5] hover:bg-white/[0.06]"><Menu className="h-4 w-4" />Open chats</button></div>
             {unreadTotal > 0 && <p className="mt-2 text-xs text-[#efa64b]">{unreadTotal} unread message{unreadTotal === 1 ? '' : 's'} from past conversations</p>}
 
-            <section className="mt-8 w-full max-w-lg rounded-2xl border border-white/[0.07] bg-[#101317] p-4 text-left shadow-[0_18px_60px_rgba(0,0,0,0.2)] sm:p-5">
-              <div className="mb-3 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2"><Cake className="h-4 w-4 text-[#efad61]" /><h3 className="text-xs font-semibold tracking-wide text-[#e5ded5]">Upcoming birthdays</h3></div>
-                <span className="text-[9px] uppercase tracking-[0.12em] text-[#77736d]">Shared by members</span>
-              </div>
-              {upcomingBirthdays.length ? <div className="divide-y divide-white/[0.05]">
-                {upcomingBirthdays.map(({ contact, next, days }) => (
-                  <button key={contact.id} onClick={() => { setBirthdayOpen(false); void openConversation(contact); }} className="flex w-full items-center gap-3 py-2.5 text-left first:pt-1 last:pb-0 hover:bg-white/[0.025]">
-                    <UserAvatar username={contact.username} src={contact.profileImage} size="sm" />
-                    <div className="min-w-0 flex-1"><p className="truncate text-xs font-medium text-[#d8d1c8]">{contact.username}</p><MemberBadges badges={contact.badges} role={contact.role} /></div>
-                    <div className="text-right"><time className="block text-[11px] font-medium text-[#e6bd8d]">{next.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</time><span className="text-[9px] text-[#77736d]">{days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : `In ${days} days`}</span></div>
-                  </button>
-                ))}
-              </div> : <p className="rounded-xl bg-white/[0.025] px-3 py-3 text-[11px] leading-5 text-[#858079]">No upcoming birthdays are shared yet. You can add yours from your profile.</p>}
-            </section>
           </div>
         )}
       </section>
-      {roomCreateOpen && <div className="profile-overlay fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-0 backdrop-blur-sm sm:items-center sm:p-5" onMouseDown={event => { if (event.target === event.currentTarget) setRoomCreateOpen(false); }}><section role="dialog" aria-modal="true" aria-labelledby="room-create-title" className="profile-panel max-h-[90dvh] w-full overflow-y-auto rounded-t-3xl border border-white/[0.09] bg-[#101317] p-5 shadow-[0_28px_100px_rgba(0,0,0,.55)] sm:max-w-md sm:rounded-3xl"><div className="mb-5 flex items-center justify-between"><div><p className="text-[9px] font-semibold uppercase tracking-[.18em] text-[#c8874e]">Workspace</p><h2 id="room-create-title" className="mt-1 text-sm font-semibold">Create a room</h2></div><button onClick={() => setRoomCreateOpen(false)} className="rounded-lg p-2 text-[#aaa39a] hover:bg-white/[.05]" aria-label="Close"><X className="h-4 w-4" /></button></div><form onSubmit={createRoom} className="space-y-4"><label className="block"><span className="mb-1.5 block text-[11px] text-[#c5bfb7]">Room name</span><input required minLength={2} maxLength={48} value={roomNameDraft} onChange={event => setRoomNameDraft(event.target.value)} placeholder="Design lounge" className="h-10 w-full rounded-xl border border-white/[.08] bg-[#171b20] px-3 text-sm outline-none focus:border-orange-400/50" /></label><label className="flex items-center gap-2.5 rounded-xl border border-white/[.07] bg-white/[.02] p-3 text-xs text-[#d4cdc4]"><input type="checkbox" checked={roomPrivateDraft} onChange={event => setRoomPrivateDraft(event.target.checked)} className="accent-orange-400" />Private, invite-only room</label>{roomPrivateDraft && <div className="max-h-40 space-y-1 overflow-y-auto rounded-xl border border-white/[.06] p-2"><p className="px-1 pb-1 text-[10px] text-[#8f887f]">Invite members</p>{contacts.map(contact => <label key={contact.id} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-[#cfc8bf] hover:bg-white/[.03]"><input type="checkbox" checked={privateMemberDraft.includes(contact.id)} onChange={event => setPrivateMemberDraft(current => event.target.checked ? [...current, contact.id] : current.filter(id => id !== contact.id))} className="accent-orange-400" />{contact.username}</label>)}</div>}<button className="h-10 w-full rounded-xl bg-gradient-to-r from-amber-300 to-orange-500 text-xs font-semibold text-[#28180d]">Create room</button></form></section></div>}
+      {roomCreateOpen && <div className="profile-overlay fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-0 backdrop-blur-sm sm:items-center sm:p-5" onMouseDown={event => { if (event.target === event.currentTarget) setRoomCreateOpen(false); }}><section role="dialog" aria-modal="true" aria-labelledby="room-create-title" className="profile-panel max-h-[92dvh] w-full overflow-y-auto rounded-t-3xl border border-white/[0.09] bg-[#101317] p-5 shadow-[0_28px_100px_rgba(0,0,0,.55)] sm:max-w-xl sm:rounded-3xl"><div className="mb-5 flex items-center justify-between"><div><p className="text-[9px] font-semibold uppercase tracking-[.18em] text-[#c8874e]">Workspace</p><h2 id="room-create-title" className="mt-1 text-sm font-semibold">Create a room</h2></div><button onClick={() => setRoomCreateOpen(false)} className="rounded-lg p-2 text-[#aaa39a] hover:bg-white/[.05]" aria-label="Close"><X className="h-4 w-4" /></button></div><form onSubmit={createRoom} className="space-y-4"><label className="block"><span className="mb-1.5 block text-[11px] text-[#c5bfb7]">Room name</span><input required minLength={2} maxLength={48} value={roomNameDraft} onChange={event => setRoomNameDraft(event.target.value)} placeholder="Design lounge" className="h-10 w-full rounded-xl border border-white/[.08] bg-[#171b20] px-3 text-sm outline-none focus:border-orange-400/50" /></label><fieldset><legend className="mb-2 text-[11px] text-[#c5bfb7]">Choose a room icon</legend><div className="grid grid-cols-4 gap-2 sm:grid-cols-8">{(Object.keys(roomIcons) as RoomIconKey[]).map(icon => <button key={icon} type="button" onClick={() => setRoomIconDraft(icon)} aria-label={roomIconLabels[icon]} title={roomIconLabels[icon]} aria-pressed={roomIconDraft === icon} className={`grid h-10 place-items-center rounded-xl border transition-colors ${roomIconDraft === icon ? 'border-amber-300/45 bg-amber-300/[.1] text-amber-200' : 'border-white/[.07] bg-white/[.02] text-[#8f887f] hover:bg-white/[.05]'}`}><RoomGlyph icon={icon} /></button>)}</div></fieldset><label className="flex items-center gap-2.5 rounded-xl border border-white/[.07] bg-white/[.02] p-3 text-xs text-[#d4cdc4]"><input type="checkbox" checked={roomPrivateDraft} onChange={event => setRoomPrivateDraft(event.target.checked)} className="accent-orange-400" />Private, invite-only room with a password</label>{roomPrivateDraft && <><label className="block"><span className="mb-1.5 block text-[11px] text-[#c5bfb7]">Room password</span><input type="password" required minLength={4} maxLength={72} autoComplete="new-password" value={roomPasswordDraft} onChange={event => setRoomPasswordDraft(event.target.value)} placeholder="At least 4 characters" className="h-10 w-full rounded-xl border border-white/[.08] bg-[#171b20] px-3 text-sm outline-none focus:border-orange-400/50" /></label><div className="max-h-36 space-y-1 overflow-y-auto rounded-xl border border-white/[.06] p-2"><p className="px-1 pb-1 text-[10px] text-[#8f887f]">Invite members who can see this room</p>{contacts.map(contact => <label key={contact.id} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-[#cfc8bf] hover:bg-white/[.03]"><input type="checkbox" checked={privateMemberDraft.includes(contact.id)} onChange={event => setPrivateMemberDraft(current => event.target.checked ? [...current, contact.id] : current.filter(id => id !== contact.id))} className="accent-orange-400" />{contact.username}</label>)}</div></>}<div className="grid gap-3 sm:grid-cols-2"><label className="block"><span className="mb-1.5 block text-[11px] text-[#c5bfb7]">Room banner text</span><input maxLength={180} value={roomBannerTextDraft} onChange={event => setRoomBannerTextDraft(event.target.value)} placeholder="Optional announcement" className="h-10 w-full rounded-xl border border-white/[.08] bg-[#171b20] px-3 text-xs outline-none focus:border-orange-400/50" /></label><label className="block"><span className="mb-1.5 block text-[11px] text-[#c5bfb7]">Banner image URL</span><input type="url" maxLength={500} value={roomBannerImageDraft} onChange={event => setRoomBannerImageDraft(event.target.value)} placeholder="https://…" className="h-10 w-full rounded-xl border border-white/[.08] bg-[#171b20] px-3 text-xs outline-none focus:border-orange-400/50" /></label></div>{roomCreateError && <p role="alert" className="text-xs text-rose-300">{roomCreateError}</p>}<button className="h-10 w-full rounded-xl bg-gradient-to-r from-amber-300 to-orange-500 text-xs font-semibold text-[#28180d]">Create room</button></form></section></div>}
+      {roomPassTarget && <div className="profile-overlay fixed inset-0 z-50 grid place-items-center bg-black/65 p-4 backdrop-blur-sm" onMouseDown={event => { if (event.target === event.currentTarget) setRoomPassTarget(null); }}><section role="dialog" aria-modal="true" aria-labelledby="room-password-title" className="profile-panel w-full max-w-sm rounded-3xl border border-white/[.09] bg-[#101317] p-5 shadow-2xl"><div className="mb-4 flex items-center justify-between"><div className="flex items-center gap-2"><LockKeyhole className="h-4 w-4 text-[#e8bd8d]" /><div><p className="text-[9px] uppercase tracking-[.16em] text-[#a58d72]">Private room</p><h2 id="room-password-title" className="text-sm font-semibold">Enter room password</h2></div></div><button onClick={() => setRoomPassTarget(null)} className="rounded-lg p-2 text-[#aaa39a] hover:bg-white/[.05]" aria-label="Close"><X className="h-4 w-4" /></button></div><form onSubmit={joinPrivateRoom} className="space-y-3"><input autoFocus required type="password" value={roomPassDraft} onChange={event => setRoomPassDraft(event.target.value)} placeholder="Room password" autoComplete="current-password" className="h-11 w-full rounded-xl border border-white/[.08] bg-[#171b20] px-3 text-sm outline-none focus:border-orange-400/50" />{roomJoinError && <p role="alert" className="text-xs text-rose-300">{roomJoinError}</p>}<button disabled={roomJoinLoading} className="flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-300 to-orange-500 text-xs font-semibold text-[#28180d] disabled:opacity-50">{roomJoinLoading && <LoaderCircle className="h-4 w-4 animate-spin" />}Enter room</button></form></section></div>}
+      {roomSettingsOpen && selectedRoom && <div className="profile-overlay fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-0 backdrop-blur-sm sm:items-center sm:p-5" onMouseDown={event => { if (event.target === event.currentTarget) setRoomSettingsOpen(false); }}><section role="dialog" aria-modal="true" aria-labelledby="room-settings-title" className="profile-panel max-h-[90dvh] w-full overflow-y-auto rounded-t-3xl border border-white/[.09] bg-[#101317] p-5 shadow-2xl sm:max-w-lg sm:rounded-3xl"><header className="mb-5 flex items-center justify-between"><div><p className="text-[9px] uppercase tracking-[.16em] text-[#a58d72]">Admin controls</p><h2 id="room-settings-title" className="text-sm font-semibold">#{selectedRoom.name} settings</h2></div><button onClick={() => setRoomSettingsOpen(false)} className="rounded-lg p-2 text-[#aaa39a] hover:bg-white/[.05]" aria-label="Close"><X className="h-4 w-4" /></button></header><form onSubmit={saveRoomSettings} className="space-y-4"><fieldset><legend className="mb-2 text-[11px] text-[#c5bfb7]">Room icon</legend><div className="grid grid-cols-4 gap-2 sm:grid-cols-8">{(Object.keys(roomIcons) as RoomIconKey[]).map(icon => <button key={icon} type="button" onClick={() => setRoomSettingsIconDraft(icon)} aria-label={roomIconLabels[icon]} title={roomIconLabels[icon]} aria-pressed={roomSettingsIconDraft === icon} className={`grid h-10 place-items-center rounded-xl border transition-colors ${roomSettingsIconDraft === icon ? 'border-amber-300/45 bg-amber-300/[.1] text-amber-200' : 'border-white/[.07] bg-white/[.02] text-[#8f887f] hover:bg-white/[.05]'}`}><RoomGlyph icon={icon} /></button>)}</div></fieldset><label className="block"><span className="mb-1.5 block text-[11px] text-[#c5bfb7]">Banner text</span><input maxLength={180} value={roomSettingsBannerTextDraft} onChange={event => setRoomSettingsBannerTextDraft(event.target.value)} placeholder="Announcement for this room" className="h-10 w-full rounded-xl border border-white/[.08] bg-[#171b20] px-3 text-xs outline-none focus:border-orange-400/50" /></label><label className="block"><span className="mb-1.5 block text-[11px] text-[#c5bfb7]">Banner image (HTTPS URL)</span><input type="url" maxLength={500} value={roomSettingsBannerImageDraft} onChange={event => setRoomSettingsBannerImageDraft(event.target.value)} placeholder="https://…" className="h-10 w-full rounded-xl border border-white/[.08] bg-[#171b20] px-3 text-xs outline-none focus:border-orange-400/50" /></label>{roomSettingsError && <p role="alert" className="text-xs text-rose-300">{roomSettingsError}</p>}<button disabled={roomSettingsSaving} className="h-10 w-full rounded-xl bg-gradient-to-r from-amber-300 to-orange-500 text-xs font-semibold text-[#28180d] disabled:opacity-50">{roomSettingsSaving ? 'Saving…' : 'Save room banner'}</button></form></section></div>}
       {birthdayOpen && <div className="profile-overlay fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-0 backdrop-blur-sm sm:items-center sm:p-5" onMouseDown={event => { if (event.target === event.currentTarget) setBirthdayOpen(false); }}><section role="dialog" aria-modal="true" aria-labelledby="birthday-title" className="profile-panel max-h-[85dvh] w-full overflow-y-auto rounded-t-3xl border border-white/[.09] bg-[#101317] shadow-[0_28px_100px_rgba(0,0,0,.55)] sm:max-w-md sm:rounded-3xl"><header className="sticky top-0 z-10 flex items-center justify-between border-b border-white/[.07] bg-[#101317]/95 px-5 py-4 backdrop-blur-xl"><div className="flex items-center gap-2"><Cake className="h-4 w-4 text-[#efad61]" /><div><p className="text-[9px] uppercase tracking-[.16em] text-[#a58d72]">Community</p><h2 id="birthday-title" className="text-sm font-semibold">Member birthdays</h2></div></div><button onClick={() => setBirthdayOpen(false)} className="rounded-lg p-2 text-[#aaa39a] hover:bg-white/[.05]" aria-label="Close birthdays"><X className="h-4 w-4" /></button></header><div className="divide-y divide-white/[.05] p-3">{upcomingBirthdays.length ? upcomingBirthdays.map(({ contact, next, days }) => <button key={contact.id} onClick={() => { setBirthdayOpen(false); void openConversation(contact); }} className="flex w-full items-center gap-3 rounded-xl px-2 py-3 text-left hover:bg-white/[.035]"><UserAvatar username={contact.username} src={contact.profileImage} size="sm" /><span className="min-w-0 flex-1"><span className="flex flex-wrap items-center gap-1"><MemberBadges badges={contact.badges} role={contact.role} /><span className="truncate text-xs font-medium">{contact.username}</span></span><span className="mt-1 block text-[10px] text-[#858079]">{days === 0 ? 'Birthday today · Send a message' : days === 1 ? 'Birthday tomorrow' : `Birthday in ${days} days`}</span></span><time className="text-[11px] text-[#e6bd8d]">{next.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</time></button>) : <p className="p-6 text-center text-xs text-[#8b867f]">No members have shared a birthday yet.</p>}</div></section></div>}
+      {viewedImage && <div className="profile-overlay fixed inset-0 z-[60] grid place-items-center bg-black/85 p-4 backdrop-blur-md" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) { removeLiveMedia(viewedImage.id); setViewedImage(null); } }}><div className="relative max-h-[88dvh] max-w-[92vw] overflow-hidden rounded-2xl border border-white/[.1] bg-[#101317] p-2 shadow-2xl"><button onClick={() => { removeLiveMedia(viewedImage.id); setViewedImage(null); }} className="absolute right-3 top-3 z-10 rounded-full bg-black/60 p-2 text-white" aria-label="Close and consume image"><X className="h-4 w-4" /></button><img src={`data:${viewedImage.mimeType};base64,${viewedImage.payload}`} alt="One-time shared image" className="max-h-[82dvh] max-w-[88vw] rounded-xl object-contain" onError={() => { removeLiveMedia(viewedImage.id); setViewedImage(null); }} /></div></div>}
       {profileTarget && (
         <div className="profile-overlay fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-0 backdrop-blur-sm sm:items-center sm:p-5" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setProfileTarget(null); }}>
           <section role="dialog" aria-modal="true" aria-labelledby="profile-title" className="profile-panel max-h-[92dvh] w-full overflow-y-auto rounded-t-3xl border border-white/[0.09] bg-[#101317] shadow-[0_28px_100px_rgba(0,0,0,0.55)] sm:max-w-lg sm:rounded-3xl">
@@ -701,6 +866,7 @@ export default function ChatRoom() {
 
                 {profileTarget === user.id ? (
                   <form onSubmit={saveProfile} className="space-y-4 border-t border-white/[0.07] pt-5">
+                    <label className="block"><span className="mb-1.5 block text-[11px] font-medium text-[#c5bfb7]">Username</span><input required minLength={3} maxLength={24} pattern="[A-Za-z0-9_]+" value={usernameDraft} onChange={event => setUsernameDraft(event.target.value)} className="h-10 w-full rounded-xl border border-white/[0.08] bg-[#171b20] px-3 text-xs text-[#eee9e2] outline-none focus:border-orange-400/50" /></label>
                     <label className="block"><span className="mb-1.5 block text-[11px] font-medium text-[#c5bfb7]">Profile image URL</span><input type="url" maxLength={500} value={profileImageDraft} onChange={event => setProfileImageDraft(event.target.value)} placeholder="https://…/photo.jpg" className="h-10 w-full rounded-xl border border-white/[0.08] bg-[#171b20] px-3 text-xs text-[#eee9e2] outline-none placeholder:text-[#77736d] focus:border-orange-400/50" /></label>
                     <label className="block"><span className="mb-1.5 block text-[11px] font-medium text-[#c5bfb7]">Date of birth</span><input type="date" value={birthDateDraft} onChange={event => setBirthDateDraft(event.target.value)} max={new Date().toISOString().slice(0, 10)} className="h-10 w-full rounded-xl border border-white/[0.08] bg-[#171b20] px-3 text-xs text-[#eee9e2] outline-none focus:border-orange-400/50" /></label>
                     <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-white/[0.06] bg-white/[0.02] p-3"><input type="checkbox" checked={birthdayVisibleDraft} onChange={event => setBirthdayVisibleDraft(event.target.checked)} className="mt-0.5 accent-orange-400" /><span><span className="block text-[11px] font-medium text-[#d4cdc4]">Share my birthday</span><span className="mt-0.5 block text-[10px] leading-4 text-[#817c75]">Only the month and day appear in the birthday list. Your birth year stays private.</span></span></label>
@@ -709,7 +875,7 @@ export default function ChatRoom() {
                   </form>
                 ) : (
                   <div className="space-y-4 border-t border-white/[0.07] pt-5">
-                    {user.role === 'admin' && <section className="rounded-xl border border-white/[0.07] bg-white/[0.02] p-3"><p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-[#a69a89]">Member badges</p><div className="flex flex-wrap items-center gap-1.5">{(profileDetails.badges || []).map(badge => <button key={badge} onClick={() => void updateMemberBadge(badge, false)} className="rounded-full hover:opacity-70" title="Remove badge"><MemberBadges badges={[badge]} /><span className="ml-0.5 text-[9px] text-[#8a8176]">×</span></button>)}<select aria-label="Grant member badge" value={badgeDraft} onChange={event => { const value = event.target.value; setBadgeDraft(value); if (value) void updateMemberBadge(value, true); }} className="h-6 rounded-full border border-white/[0.09] bg-[#171b20] px-2 text-[9px] text-[#c5bfb7]"><option value="">+ Grant badge</option>{MEMBER_BADGES.filter(value => !(profileDetails.badges || []).includes(value)).map(value => <option key={value} value={value}>{BADGE_LABELS[value]}</option>)}</select></div></section>}
+                    {user.role === 'admin' && <section className="rounded-xl border border-white/[0.07] bg-white/[0.02] p-3"><p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-[#a69a89]">Member badge · one at a time</p><div className="flex flex-wrap items-center gap-1.5">{(profileDetails.badges || []).slice(0, 1).map(badge => <button key={badge} onClick={() => void updateMemberBadge(badge, false)} className="rounded-full hover:opacity-70" title="Remove badge"><MemberBadges badges={[badge]} /><span className="ml-0.5 text-[9px] text-[#8a8176]">×</span></button>)}<select aria-label="Set member badge" value={badgeDraft} onChange={event => { const value = event.target.value; setBadgeDraft(value); if (value) void updateMemberBadge(value, true); }} className="h-6 rounded-full border border-white/[0.09] bg-[#171b20] px-2 text-[9px] text-[#c5bfb7]"><option value="">Set badge…</option>{MEMBER_BADGES.filter(value => (profileDetails.badges || [])[0] !== value).map(value => <option key={value} value={value}>{BADGE_LABELS[value]}</option>)}</select></div></section>}
                     <div className="grid grid-cols-2 gap-3">
                       <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3"><p className="text-[9px] uppercase tracking-wider text-[#77736d]">Birthday</p><p className="mt-1 text-xs text-[#d5cec5]">{profileDetails.dateOfBirth ? new Date(profileDetails.dateOfBirth).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : profileDetails.birthday ? new Date('2000-' + profileDetails.birthday + 'T00:00:00Z').toLocaleDateString(undefined, { month: 'long', day: 'numeric', timeZone: 'UTC' }) : 'Not shared'}</p></div>
                       <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3"><p className="text-[9px] uppercase tracking-wider text-[#77736d]">Member since</p><p className="mt-1 text-xs text-[#d5cec5]">{profileDetails.createdAt ? new Date(profileDetails.createdAt).toLocaleDateString(undefined, { month: 'short', year: 'numeric' }) : '—'}</p></div>

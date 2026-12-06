@@ -12,8 +12,24 @@ const bootstrapSchema = z.object({
   password: z.string().min(8).max(72)
 });
 
+export async function GET() {
+  if (process.env.ENABLE_ADMIN_BOOTSTRAP !== 'true' || !process.env.ADMIN_SETUP_KEY) {
+    return NextResponse.json({ available: false });
+  }
+  try {
+    await connectDB();
+    const available = !(await User.exists({ role: 'admin' }));
+    return NextResponse.json({ available });
+  } catch {
+    return NextResponse.json({ available: false });
+  }
+}
+
 export async function POST(request: NextRequest) {
   try {
+    if (process.env.ENABLE_ADMIN_BOOTSTRAP !== 'true') {
+      return NextResponse.json({ error: 'Initial administrator setup is disabled.' }, { status: 403 });
+    }
     const setupKey = process.env.ADMIN_SETUP_KEY;
     if (!setupKey || request.headers.get('x-admin-setup-key') !== setupKey) {
       return NextResponse.json({ error: 'Invalid setup key.' }, { status: 403 });
@@ -27,12 +43,13 @@ export async function POST(request: NextRequest) {
     const parsed = bootstrapSchema.safeParse(await request.json());
     if (!parsed.success) return NextResponse.json({ error: 'Username must be 3–24 characters and password at least 8 characters.' }, { status: 400 });
 
-    const username = parsed.data.username.toLowerCase();
-    if (await User.exists({ username })) return NextResponse.json({ error: 'That username is already taken.' }, { status: 409 });
+    const username = parsed.data.username;
+    const usernamePattern = new RegExp(`^${username.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
+    if (await User.exists({ username: usernamePattern })) return NextResponse.json({ error: 'That username is already taken.' }, { status: 409 });
     const passwordHash = await bcrypt.hash(parsed.data.password, 12);
     const network = getRequestNetworkInfo(request);
     const admin = await User.create({
-      username, passwordHash, role: 'admin', lastIp: network.ip,
+      username, usernameLower: username.toLowerCase(), passwordHash, role: 'admin', lastIp: network.ip,
       lastIpLocation: { city: network.city || '', region: network.region || '', country: network.country || '', latitude: network.latitude || '', longitude: network.longitude || '' }
     });
     await ensureLoungeMembership(admin._id.toString());

@@ -8,6 +8,7 @@ import User from '@/models/User';
 export const dynamic = 'force-dynamic';
 
 const profileSchema = z.object({
+  username: z.string().trim().min(3).max(24).regex(/^[a-zA-Z0-9_]+$/).optional(),
   profileImage: profileImageSchema.optional(),
   dateOfBirth: z.union([dateOfBirthSchema, z.literal(''), z.null()]).optional(),
   birthdayVisible: z.boolean().optional()
@@ -40,6 +41,16 @@ export async function PATCH(request: NextRequest) {
     const parsed = profileSchema.safeParse(await request.json());
     if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message || 'Invalid profile.' }, { status: 400 });
     const updates: Record<string, unknown> = {};
+    if (parsed.data.username !== undefined) {
+      const username = parsed.data.username;
+      const usernamePattern = new RegExp(`^${username.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
+      await connectDB();
+      if (await User.exists({ _id: { $ne: current._id }, username: usernamePattern })) {
+        return NextResponse.json({ error: 'That username is already taken.' }, { status: 409 });
+      }
+      updates.username = username;
+      updates.usernameLower = username.toLowerCase();
+    }
     if (parsed.data.profileImage !== undefined) updates.profileImage = parsed.data.profileImage;
     if (parsed.data.dateOfBirth !== undefined) updates.dateOfBirth = parsed.data.dateOfBirth ? new Date(parsed.data.dateOfBirth + 'T00:00:00.000Z') : null;
     if (parsed.data.birthdayVisible !== undefined) updates.birthdayVisible = parsed.data.birthdayVisible;

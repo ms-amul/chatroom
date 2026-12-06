@@ -6,7 +6,7 @@ import User from '@/models/User';
 const jwtSecret = process.env.JWT_SECRET ?? '';
 
 export function createToken(userId: string) {
-  if (!jwtSecret) throw new Error('JWT_SECRET must be configured in chatroom/.env.local');
+  if (!jwtSecret) throw new Error('JWT_SECRET must be configured in the project environment.');
   return jwt.sign({ userId }, jwtSecret, { expiresIn: '30d' });
 }
 

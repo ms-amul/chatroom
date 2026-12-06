@@ -20,13 +20,14 @@ export async function POST(request: NextRequest) {
     if (!parsed.success) return NextResponse.json({ error: 'Use a 3–24 character username and a password of at least 8 characters.' }, { status: 400 });
 
     await connectDB();
-    const username = parsed.data.username.toLowerCase();
-    if (await User.exists({ username })) return NextResponse.json({ error: 'That username is already taken.' }, { status: 409 });
+    const username = parsed.data.username;
+    const usernamePattern = new RegExp(`^${username.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
+    if (await User.exists({ username: usernamePattern })) return NextResponse.json({ error: 'That username is already taken.' }, { status: 409 });
 
     const passwordHash = await bcrypt.hash(parsed.data.password, 12);
     const network = getRequestNetworkInfo(request);
     const user = await User.create({
-      username, passwordHash, profileImage: parsed.data.profileImage, lastIp: network.ip,
+      username, usernameLower: username.toLowerCase(), passwordHash, profileImage: parsed.data.profileImage, lastIp: network.ip,
       lastIpLocation: { city: network.city || '', region: network.region || '', country: network.country || '', latitude: network.latitude || '', longitude: network.longitude || '' }
     });
     await ensureLoungeMembership(user._id.toString());

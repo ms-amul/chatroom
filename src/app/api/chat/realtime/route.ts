@@ -14,6 +14,20 @@ export const maxDuration = 300;
 
 const presenceTtlMs = 45_000;
 const pollIntervalMs = 2_000;
+const liveMediaMaxBytes = 1_048_576;
+
+interface LocalPeer {
+  userId: string;
+  socket: RealtimeSocket;
+  joinedRooms: Set<string>;
+}
+
+const localPeers = new Map<string, LocalPeer>();
+
+const allowedMediaTypes = new Set([
+  'image/jpeg', 'image/png', 'image/webp', 'image/gif',
+  'audio/webm', 'audio/mp4', 'audio/mpeg', 'audio/ogg', 'audio/wav', 'audio/x-wav'
+]);
 
 function realtimeCursorNow() {
   const timestamp = Math.floor(Date.now() / 1000).toString(16).padStart(8, '0');
@@ -98,6 +112,8 @@ export async function GET(request: NextRequest) {
             return;
           }
           user = { id: account._id.toString(), username: account.username };
+          const joinedRoomIds = await ChatRoom.find({ members: user.id, deletedAt: null }).distinct('_id');
+          localPeers.set(socketId, { userId: user.id, socket, joinedRooms: new Set(joinedRoomIds.map(id => id.toString())) });
           await ChatPresence.create({ userId: user.id, socketId, username: user.username, expiresAt: new Date(Date.now() + presenceTtlMs) });
           previousOnlineIds = new Set(await getOnlineUserIds());
           lastMessageId = realtimeCursorNow();
@@ -138,7 +154,7 @@ export async function GET(request: NextRequest) {
                   send(socket, { type: 'chat:unread', userId: stored.senderId.toString(), unreadCount });
                 }
               }
-              const joinedRooms = await ChatRoom.find({ members: user.id }).distinct('_id');
+              const joinedRooms = await ChatRoom.find({ members: user.id, deletedAt: null }).distinct('_id');
               const newRoomMessages = joinedRooms.length ? await ChatRoomMessage.find({
                 _id: { $gt: lastRoomMessageId }, roomId: { $in: joinedRooms }, expiresAt: { $gt: now }
               }).sort({ _id: 1 }).limit(100).lean() : [];
@@ -172,6 +188,54 @@ export async function GET(request: NextRequest) {
         } catch (error) {
           console.error('Chatroom presence heartbeat failed:', error);
         }
+        return;
+      }
+
+      if (message.type === 'room:join' && typeof message.roomId === 'string' && mongoose.isValidObjectId(message.roomId)) {
+        try {
+          await connectDB();
+          const joined = await ChatRoom.exists({ _id: message.roomId, members: user.id, deletedAt: null });
+          if (joined) localPeers.get(socketId)?.joinedRooms.add(message.roomId);
+        } catch (error) {
+          console.error('Unable to join live room:', error);
+        }
+        return;
+      }
+
+      if (message.type === 'media:live') {
+        const peer = localPeers.get(socketId);
+        const mediaId = typeof message.mediaId === 'string' ? message.mediaId.slice(0, 64) : '';
+        const mimeType = typeof message.mimeType === 'string' ? message.mimeType.toLowerCase() : '';
+        const payload = typeof message.payload === 'string' ? message.payload : '';
+        const roomId = typeof message.roomId === 'string' && mongoose.isValidObjectId(message.roomId) ? message.roomId : '';
+        const recipientId = typeof message.recipientId === 'string' && mongoose.isValidObjectId(message.recipientId) ? message.recipientId : '';
+        const kind = mimeType.startsWith('image/') ? 'image' : mimeType.startsWith('audio/') ? 'audio' : '';
+        const approxBytes = Math.floor(payload.length * 3 / 4);
+        if (!peer || !mediaId || !kind || !allowedMediaTypes.has(mimeType) || !payload || approxBytes > liveMediaMaxBytes || !/^[A-Za-z0-9+/]+={0,2}$/.test(payload)) {
+          send(socket, { type: 'media:status', mediaId, success: false, error: 'Choose a supported image or audio file under 1 MB.' });
+          return;
+        }
+        if ((!roomId && (!recipientId || recipientId === user.id)) || (Boolean(roomId) === Boolean(recipientId))) {
+          send(socket, { type: 'media:status', mediaId, success: false, error: 'Choose a valid chat for this live media.' });
+          return;
+        }
+        if (roomId) {
+          const activeMembership = peer.joinedRooms.has(roomId) && await ChatRoom.exists({ _id: roomId, members: user.id, deletedAt: null });
+          if (!activeMembership) {
+            send(socket, { type: 'media:status', mediaId, success: false, error: 'Join an active room before sharing media.' });
+            return;
+          }
+        }
+        const targets = [...localPeers.entries()].filter(([id, candidate]) => id !== socketId && candidate.socket.readyState === 1 && (roomId
+          ? candidate.joinedRooms.has(roomId)
+          : candidate.userId === recipientId));
+        if (!targets.length) {
+          send(socket, { type: 'media:status', mediaId, success: false, error: 'They are not reachable on this live connection. The file was not saved anywhere.' });
+          return;
+        }
+        const media = { id: mediaId, kind, mimeType, name: typeof message.name === 'string' ? message.name.replace(/[<>\r\n]/g, '').slice(0, 80) : 'Shared media', payload };
+        for (const [, target] of targets) send(target.socket, { type: 'media:live', media, roomId: roomId || null, recipientId: recipientId || null, senderId: user.id, senderUsername: user.username, sentAt: new Date().toISOString() });
+        send(socket, { type: 'media:status', mediaId, success: true });
         return;
       }
 
@@ -213,6 +277,7 @@ export async function GET(request: NextRequest) {
       if (authTimer) clearTimeout(authTimer);
       if (pollTimer) clearInterval(pollTimer);
       if (!user) return;
+      localPeers.delete(socketId);
       try {
         await connectDB();
         await ChatPresence.deleteOne({ socketId });
@@ -220,5 +285,5 @@ export async function GET(request: NextRequest) {
         console.error('Chatroom presence cleanup failed:', error);
       }
     });
-  }, { maxPayload: 16_384 });
+  }, { maxPayload: 1_500_000 });
 }

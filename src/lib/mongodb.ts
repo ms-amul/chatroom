@@ -15,7 +15,7 @@ const cache = global.chatroomMongoose ?? { connection: null, promise: null };
 if (!global.chatroomMongoose) global.chatroomMongoose = cache;
 
 export async function connectDB() {
-  if (!mongoUri) throw new Error('MONGODB_URI must be configured in chatroom/.env.local');
+  if (!mongoUri) throw new Error('MONGODB_URI must be configured in the project environment.');
   if (cache.connection) return cache.connection;
   if (!cache.promise) {
     cache.promise = mongoose.connect(mongoUri, { bufferCommands: false });

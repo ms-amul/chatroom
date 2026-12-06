@@ -18,7 +18,8 @@ export async function POST(request: NextRequest) {
     if (!parsed.success) return NextResponse.json({ error: 'Enter your username and password.' }, { status: 400 });
 
     await connectDB();
-    const user = await User.findOne({ username: parsed.data.username.toLowerCase() }).select('+passwordHash');
+    const normalizedUsername = parsed.data.username.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const user = await User.findOne({ username: { $regex: `^${normalizedUsername}$`, $options: 'i' } }).select('+passwordHash');
     if (!user || !(await bcrypt.compare(parsed.data.password, user.passwordHash))) {
       return NextResponse.json({ error: 'Incorrect username or password.' }, { status: 401 });
     }

@@ -1,6 +1,6 @@
 'use client';
 
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import { ArrowRight, ImagePlus, KeyRound, LockKeyhole, MessageCircle, UserRound } from 'lucide-react';
 import UserAvatar from '@/app/components/UserAvatar';
 
@@ -28,6 +28,11 @@ export default function AuthPanel({ onAuthenticated }: AuthPanelProps) {
   const [setupKey, setSetupKey] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [bootstrapAvailable, setBootstrapAvailable] = useState(false);
+
+  useEffect(() => {
+    fetch('/api/admin/bootstrap').then(response => response.json()).then(data => setBootstrapAvailable(Boolean(data.available))).catch(() => setBootstrapAvailable(false));
+  }, []);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -63,7 +68,7 @@ export default function AuthPanel({ onAuthenticated }: AuthPanelProps) {
         <div className="mb-9 flex items-center gap-3">
           <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-amber-300 to-orange-500 text-[#29170d]"><MessageCircle className="h-5 w-5" /></span>
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#c8874e]">Chatroom</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#c8874e]">Goszip</p>
             <p className="mt-0.5 text-xs text-[#8d8985]">A quiet place for live conversations</p>
           </div>
         </div>
@@ -125,8 +130,8 @@ export default function AuthPanel({ onAuthenticated }: AuthPanelProps) {
           <div className="mt-6 border-t border-white/[0.08] pt-5 text-center text-xs text-[#8d8985]">
             {mode === 'login' ? (
               <>
-                New to Chatroom? <button onClick={() => { setError(''); setMode('signup'); }} className="font-medium text-[#efad61] hover:text-[#ffd095]">Create account</button>
-                <p className="mt-3"><button onClick={() => { setError(''); setMode('bootstrap'); }} className="text-[#77736e] underline decoration-white/15 underline-offset-4 hover:text-[#c5c0ba]">Set up first administrator</button></p>
+                New to Goszip? <button onClick={() => { setError(''); setMode('signup'); }} className="font-medium text-[#efad61] hover:text-[#ffd095]">Create account</button>
+                {bootstrapAvailable && <p className="mt-3"><button onClick={() => { setError(''); setMode('bootstrap'); }} className="text-[#77736e] underline decoration-white/15 underline-offset-4 hover:text-[#c5c0ba]">Set up first administrator</button></p>}
               </>
             ) : (
               <button onClick={() => { setError(''); setMode('login'); }} className="font-medium text-[#efad61] hover:text-[#ffd095]">Back to sign in</button>

@@ -26,6 +26,27 @@ interface AdminStats {
   messagesToday: number;
   newUsersToday: number;
 }
+interface ActivityDay { date: string; newUsers: number; messages: number }
+interface CountryCount { country: string; users: number }
+
+function ActivityChart({ activity }: { activity: ActivityDay[] }) {
+  const width = 760, height = 190, padX = 14, padY = 16;
+  const max = Math.max(1, ...activity.flatMap(day => [day.newUsers, day.messages]));
+  const points = (key: 'newUsers' | 'messages') => activity.map((day, index) => {
+    const x = padX + index * (width - padX * 2) / Math.max(1, activity.length - 1);
+    const y = height - padY - day[key] / max * (height - padY * 2);
+    return `${x},${y}`;
+  }).join(' ');
+  return <div className="w-full overflow-hidden">
+    <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Daily new accounts and chat messages over the last seven days" className="h-48 w-full overflow-visible">
+      {[0, 1, 2, 3].map(index => <line key={index} x1={padX} x2={width - padX} y1={padY + index * (height - padY * 2) / 3} y2={padY + index * (height - padY * 2) / 3} stroke="rgba(255,255,255,.07)" strokeDasharray="3 6" />)}
+      <polyline points={points('messages')} fill="none" stroke="#e7a957" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+      <polyline points={points('newUsers')} fill="none" stroke="#84b8c4" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+      {activity.map((day, index) => <g key={day.date}><title>{new Date(`${day.date}T00:00:00Z`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' })}: {day.messages} messages, {day.newUsers} new members</title><circle cx={padX + index * (width - padX * 2) / Math.max(1, activity.length - 1)} cy={height - padY - day.messages / max * (height - padY * 2)} r="2.5" fill="#e7a957" /><circle cx={padX + index * (width - padX * 2) / Math.max(1, activity.length - 1)} cy={height - padY - day.newUsers / max * (height - padY * 2)} r="2.5" fill="#84b8c4" /></g>)}
+    </svg>
+    <div className="mt-1 flex justify-between px-1 text-[9px] text-[#817c75]"><span>{activity[0]?.date && new Date(`${activity[0].date}T00:00:00Z`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' })}</span><span>Last seven days</span><span>{activity.at(-1)?.date && new Date(`${activity.at(-1)?.date}T00:00:00Z`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' })}</span></div>
+  </div>;
+}
 
 function timeAgo(value: string | null) {
   if (!value) return 'Never';
@@ -42,6 +63,8 @@ export default function AdminPage() {
   const [adminId, setAdminId] = useState('');
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [stats, setStats] = useState<AdminStats | null>(null);
+  const [activity, setActivity] = useState<ActivityDay[]>([]);
+  const [locations, setLocations] = useState<CountryCount[]>([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -62,6 +85,8 @@ export default function AdminPage() {
     if (!usersResponse.ok || !overviewResponse.ok) throw new Error(usersData.error || overviewData.error || 'Unable to load admin panel.');
     setUsers(usersData.users);
     setStats(overviewData.stats);
+    setActivity(overviewData.activity || []);
+    setLocations(overviewData.locations || []);
   };
 
   useEffect(() => {
@@ -121,8 +146,8 @@ export default function AdminPage() {
   };
 
   const grantBadge = (person: AdminUser, value: string) => {
-    if (!value || !MEMBER_BADGES.includes(value as MemberBadge) || person.badges.includes(value)) return;
-    void saveBadges(person, [...person.badges, value]);
+    if (!value || !MEMBER_BADGES.includes(value as MemberBadge) || person.badges[0] === value) return;
+    void saveBadges(person, [value]);
   };
 
   const deleteUser = async (person: AdminUser) => {
@@ -152,9 +177,9 @@ export default function AdminPage() {
       <div className="mx-auto max-w-6xl">
         <header className="mb-7 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <Link href="/" aria-label="Back to Chatroom" className="rounded-lg border border-white/[0.08] p-2 text-[#aaa39a] transition-colors hover:bg-white/[0.04] hover:text-white"><ArrowLeft className="h-4 w-4" /></Link>
+            <Link href="/" aria-label="Back to Goszip" className="rounded-lg border border-white/[0.08] p-2 text-[#aaa39a] transition-colors hover:bg-white/[0.04] hover:text-white"><ArrowLeft className="h-4 w-4" /></Link>
             <div>
-              <div className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-[#efa64b]" /><p className="text-[10px] font-semibold uppercase tracking-[0.17em] text-[#c8874e]">Chatroom</p></div>
+              <div className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-[#efa64b]" /><p className="text-[10px] font-semibold uppercase tracking-[0.17em] text-[#c8874e]">Goszip</p></div>
               <h1 className="mt-1 text-xl font-semibold tracking-tight sm:text-2xl">Admin</h1>
             </div>
           </div>
@@ -173,6 +198,17 @@ export default function AdminPage() {
               <p className="mt-3 text-2xl font-semibold tabular-nums text-[#f0e9df]">{item.value ?? '—'}</p>
             </article>
           ))}
+        </section>
+
+        <section className="mb-6 grid gap-4 lg:grid-cols-[minmax(0,1.8fr)_minmax(240px,0.8fr)]">
+          <article className="min-w-0 rounded-xl border border-white/[0.08] bg-[#101317] p-4 sm:p-5">
+            <div className="mb-3 flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-sm font-semibold">Community activity</h2><p className="mt-1 text-[10px] text-[#817c75]">Daily message volume and new members</p></div><div className="flex gap-3 text-[9px] text-[#aaa39a]"><span className="flex items-center gap-1.5"><i className="h-1.5 w-1.5 rounded-full bg-[#e7a957]" />Messages</span><span className="flex items-center gap-1.5"><i className="h-1.5 w-1.5 rounded-full bg-[#84b8c4]" />New members</span></div></div>
+            {activity.length ? <ActivityChart activity={activity} /> : <p className="grid h-48 place-items-center text-xs text-[#817c75]">Activity will appear as members join and chat.</p>}
+          </article>
+          <article className="rounded-xl border border-white/[0.08] bg-[#101317] p-4 sm:p-5">
+            <div className="mb-4"><h2 className="text-sm font-semibold">Member locations</h2><p className="mt-1 text-[10px] text-[#817c75]">Country from the latest sign-in IP</p></div>
+            {locations.length ? <div className="space-y-3">{locations.map(location => <div key={location.country}><div className="mb-1 flex justify-between gap-3 text-[10px]"><span className="truncate text-[#c8c1b8]">{location.country}</span><span className="tabular-nums text-[#817c75]">{location.users}</span></div><div className="h-1 overflow-hidden rounded-full bg-white/[0.06]"><div className="h-full rounded-full bg-gradient-to-r from-amber-300 to-orange-400" style={{ width: `${Math.max(3, location.users / Math.max(1, locations[0].users) * 100)}%` }} /></div></div>)}</div> : <p className="py-8 text-center text-xs text-[#817c75]">Location data appears after members sign in.</p>}
+          </article>
         </section>
 
         <section className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#101317]">
@@ -200,10 +236,10 @@ export default function AdminPage() {
                     </div>
                     <p className="mt-1 text-[10px] text-[#817c75]">Joined {new Date(person.createdAt).toLocaleDateString()} · Active {timeAgo(person.lastActive)}</p>
                     <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                      {person.badges.map(badge => <button key={badge} type="button" disabled={busyId === person.id} onClick={() => void saveBadges(person, person.badges.filter(item => item !== badge))} title={`Remove ${BADGE_LABELS[badge as MemberBadge] || badge}`} className="group flex items-center gap-1 rounded-full transition-opacity hover:opacity-70 disabled:opacity-40"><MemberBadges badges={[badge]} /><X className="h-2.5 w-2.5 text-[#817c75]" /></button>)}
+                      {person.badges.slice(0, 1).map(badge => <button key={badge} type="button" disabled={busyId === person.id} onClick={() => void saveBadges(person, [])} title={`Remove ${BADGE_LABELS[badge as MemberBadge] || badge}`} className="group flex items-center gap-1 rounded-full transition-opacity hover:opacity-70 disabled:opacity-40"><MemberBadges badges={[badge]} /><X className="h-2.5 w-2.5 text-[#817c75]" /></button>)}
                       <select aria-label={`Grant a badge to ${person.username}`} value="" disabled={busyId === person.id} onChange={event => grantBadge(person, event.target.value)} className="h-6 rounded-full border border-white/[0.08] bg-[#171b20] px-2 text-[9px] text-[#c5bfb7] outline-none focus:border-orange-400/40 disabled:opacity-40">
                         <option value="">+ Grant badge</option>
-                        {MEMBER_BADGES.filter(badge => !person.badges.includes(badge)).map(badge => <option key={badge} value={badge}>{BADGE_LABELS[badge]}</option>)}
+                        {MEMBER_BADGES.filter(badge => person.badges[0] !== badge).map(badge => <option key={badge} value={badge}>{BADGE_LABELS[badge]}</option>)}
                       </select>
                     </div>
                   </div>
