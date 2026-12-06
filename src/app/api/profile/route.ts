@@ -1,0 +1,61 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
+import { getRequestUser } from '@/lib/auth';
+import { connectDB } from '@/lib/mongodb';
+import { dateOfBirthSchema, dateOnly, profileImageSchema } from '@/lib/profile';
+import User from '@/models/User';
+
+export const dynamic = 'force-dynamic';
+
+const profileSchema = z.object({
+  profileImage: profileImageSchema.optional(),
+  dateOfBirth: z.union([dateOfBirthSchema, z.literal(''), z.null()]).optional(),
+  birthdayVisible: z.boolean().optional()
+});
+
+export async function GET(request: NextRequest) {
+  try {
+    const current = await getRequestUser(request);
+    if (!current) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    await connectDB();
+    const user = await User.findById(current._id).select('username role profileImage badges dateOfBirth birthdayVisible');
+    if (!user) return NextResponse.json({ error: 'Account not found.' }, { status: 404 });
+    return NextResponse.json({
+      success: true,
+      profile: {
+        id: user._id.toString(), username: user.username, role: user.role,
+        profileImage: user.profileImage || '', badges: user.badges || [],
+        dateOfBirth: dateOnly(user.dateOfBirth), birthdayVisible: Boolean(user.birthdayVisible)
+      }
+    });
+  } catch {
+    return NextResponse.json({ error: 'Unable to load profile.' }, { status: 500 });
+  }
+}
+
+export async function PATCH(request: NextRequest) {
+  try {
+    const current = await getRequestUser(request);
+    if (!current) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const parsed = profileSchema.safeParse(await request.json());
+    if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message || 'Invalid profile.' }, { status: 400 });
+    const updates: Record<string, unknown> = {};
+    if (parsed.data.profileImage !== undefined) updates.profileImage = parsed.data.profileImage;
+    if (parsed.data.dateOfBirth !== undefined) updates.dateOfBirth = parsed.data.dateOfBirth ? new Date(parsed.data.dateOfBirth + 'T00:00:00.000Z') : null;
+    if (parsed.data.birthdayVisible !== undefined) updates.birthdayVisible = parsed.data.birthdayVisible;
+    await connectDB();
+    const user = await User.findByIdAndUpdate(current._id, { $set: updates }, { new: true })
+      .select('username role profileImage badges dateOfBirth birthdayVisible');
+    if (!user) return NextResponse.json({ error: 'Account not found.' }, { status: 404 });
+    return NextResponse.json({
+      success: true,
+      profile: {
+        id: user._id.toString(), username: user.username, role: user.role,
+        profileImage: user.profileImage || '', badges: user.badges || [],
+        dateOfBirth: dateOnly(user.dateOfBirth), birthdayVisible: Boolean(user.birthdayVisible)
+      }
+    });
+  } catch {
+    return NextResponse.json({ error: 'Unable to save profile.' }, { status: 500 });
+  }
+}

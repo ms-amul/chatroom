@@ -1,0 +1,97 @@
+import mongoose from 'mongoose';
+import { NextRequest, NextResponse } from 'next/server';
+import { getAdmin } from '@/lib/admin';
+import { connectDB } from '@/lib/mongodb';
+import { deleteUsersAndChats } from '@/lib/deleteUserData';
+import User from '@/models/User';
+import { MEMBER_BADGES } from '@/lib/badges';
+import { lookupIpLocation } from '@/lib/networkInfo';
+
+export const dynamic = 'force-dynamic';
+
+export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const admin = await getAdmin(request);
+    if (!admin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    const { id } = await params;
+    if (!mongoose.isValidObjectId(id)) return NextResponse.json({ error: 'Invalid account.' }, { status: 400 });
+    await connectDB();
+    const person = await User.findById(id).select('_id username role createdAt lastActive profileImage badges dateOfBirth birthdayVisible lastIpLocation +lastIp').lean() as any;
+    if (!person) return NextResponse.json({ error: 'User not found.' }, { status: 404 });
+    const ipLocation = await lookupIpLocation(person.lastIp || '');
+    const storedLocation = person.lastIpLocation || {};
+    return NextResponse.json({
+      success: true,
+      user: {
+        id: person._id.toString(), username: person.username, role: person.role,
+        createdAt: person.createdAt, lastActive: person.lastActive,
+        profileImage: person.profileImage || '', badges: person.badges || [],
+        dateOfBirth: person.dateOfBirth || null, birthdayVisible: Boolean(person.birthdayVisible),
+        ip: person.lastIp || '',
+        location: {
+          city: ipLocation?.city || storedLocation.city || '',
+          region: ipLocation?.region || storedLocation.region || '',
+          country: ipLocation?.country || storedLocation.country || '',
+          latitude: ipLocation?.latitude || storedLocation.latitude || '',
+          longitude: ipLocation?.longitude || storedLocation.longitude || '',
+          organization: ipLocation?.organization || ''
+        },
+        ipLocationConfigured: Boolean(process.env.IPINFO_TOKEN)
+      }
+    });
+  } catch (error) {
+    console.error('Chatroom admin profile details error:', error);
+    return NextResponse.json({ error: 'Unable to load account details.' }, { status: 500 });
+  }
+}
+
+export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const admin = await getAdmin(request);
+    if (!admin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    const { id } = await params;
+    if (!mongoose.isValidObjectId(id) || id === admin._id.toString()) {
+      return NextResponse.json({ error: 'Invalid account.' }, { status: 400 });
+    }
+
+    const body = await request.json();
+    const updates: Record<string, unknown> = {};
+    if (body.role !== undefined) {
+      if (body.role !== 'admin' && body.role !== 'user') return NextResponse.json({ error: 'Role must be user or admin.' }, { status: 400 });
+      updates.role = body.role;
+    }
+    if (body.badges !== undefined) {
+      if (!Array.isArray(body.badges) || body.badges.some((badge: unknown) => typeof badge !== 'string' || !MEMBER_BADGES.includes(badge as typeof MEMBER_BADGES[number]))) {
+        return NextResponse.json({ error: 'One or more badges are invalid.' }, { status: 400 });
+      }
+      updates.badges = [...new Set(body.badges)];
+    }
+    if (!Object.keys(updates).length) return NextResponse.json({ error: 'No account changes provided.' }, { status: 400 });
+    await connectDB();
+    const updatedUser = await User.findByIdAndUpdate(id, { $set: updates }, { new: true, runValidators: true }).select('_id username role badges');
+    if (!updatedUser) return NextResponse.json({ error: 'User not found.' }, { status: 404 });
+    return NextResponse.json({ success: true, user: { id: updatedUser._id.toString(), username: updatedUser.username, role: updatedUser.role, badges: updatedUser.badges } });
+  } catch (error) {
+    console.error('Chatroom admin role update error:', error);
+    return NextResponse.json({ error: 'Unable to update account.' }, { status: 500 });
+  }
+}
+
+export async function DELETE(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const admin = await getAdmin(request);
+    if (!admin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    const { id } = await params;
+    if (!mongoose.isValidObjectId(id) || id === admin._id.toString()) {
+      return NextResponse.json({ error: 'You cannot delete the account currently in use.' }, { status: 400 });
+    }
+
+    await connectDB();
+    const deletedCount = await deleteUsersAndChats([id]);
+    if (!deletedCount) return NextResponse.json({ error: 'User not found.' }, { status: 404 });
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error('Chatroom admin delete error:', error);
+    return NextResponse.json({ error: 'Unable to delete account.' }, { status: 500 });
+  }
+}
