@@ -29,8 +29,9 @@ Administrators can manage member roles and one active badge in `/admin`. The cha
 ## Data and realtime
 
 - MongoDB stores members, direct messages, rooms, room membership, room messages, and presence leases.
-- Both direct and room messages expire after seven days using MongoDB TTL indexes.
-- Live image and audio payloads do not enter MongoDB or object storage. The client sends at most 1 MB through the WebSocket and holds it only in volatile browser memory; remove it after viewing/playback or two minutes.
+- Direct messages expire after seven days and room messages after three days. MongoDB TTL indexes enforce retention, with history queries also enforcing the room cutoff while TTL cleanup runs.
+- Live image and audio payloads do not enter MongoDB or object storage. The client sends at most 1 MB through the WebSocket and keeps it in volatile browser memory. Images stay visible until page reload; the existing audio upload/playback behavior remains.
+- YouTube links are ordinary chat text and follow the containing chat's expiry. Users search in YouTube, paste a URL for an embedded preview, and can open it in the floating player. No YouTube Data API key is needed.
 - Vercel pins a WebSocket to one Function instance, but does not guarantee that another member's socket uses that same instance. Without a broker or storage, live media is best-effort to same-instance recipients only. Never describe it as globally reliable; the sender receives an explicit delivery failure when no same-instance recipient is available.
 - The Vercel WebSocket route polls MongoDB for presence and messages so connected clients on different function instances receive updates. REST history endpoints remain authenticated and enforce room membership.
 - Authenticated HTTP presence heartbeats also renew MongoDB leases every 12 seconds; each lease expires after 45 seconds. This keeps the member roster accurate during socket reconnects. The connection indicator continues to describe WebSocket transport health.
@@ -38,7 +39,7 @@ Administrators can manage member roles and one active badge in `/admin`. The cha
 - Usernames preserve their display casing. Authentication and duplicate checks compare case-insensitively.
 - `ENABLE_ADMIN_BOOTSTRAP` controls whether the first-admin option is exposed. Default it to `false`; enable temporarily alongside `ADMIN_SETUP_KEY` for initial setup, then disable it. Server-side bootstrap remains gated by both the flag and the setup key.
 - `MONGODB_URI`, `JWT_SECRET`, and `ADMIN_SETUP_KEY` are required for deployment. `ENABLE_ADMIN_BOOTSTRAP` defaults to false. `IPINFO_TOKEN` is optional and private.
-- Room deletion marks the room unavailable and leaves its messages for the existing seven-day TTL cleanup.
+- Room deletion marks the room unavailable and leaves its messages for the existing three-day TTL cleanup.
 
 ## Operational notes
 

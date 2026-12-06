@@ -59,7 +59,7 @@ export default function AuthPanel({ onAuthenticated }: AuthPanelProps) {
     }
   };
 
-  const modeTitle = mode === 'signup' ? 'Create your account' : mode === 'bootstrap' ? 'Create the first admin' : 'Welcome back';
+  const modeTitle = mode === 'signup' ? 'Create your account' : mode === 'bootstrap' ? 'Create the first owner' : 'Welcome back';
 
   return (
     <main className="relative flex min-h-[100dvh] items-center justify-center overflow-hidden bg-[#090b0e] px-4 py-10 text-[#f3eee8]">
@@ -76,13 +76,13 @@ export default function AuthPanel({ onAuthenticated }: AuthPanelProps) {
         <div className="rounded-2xl border border-white/[0.09] bg-[#101317]/90 p-6 shadow-[0_24px_70px_rgba(0,0,0,0.34)] sm:p-8">
           <h1 className="text-2xl font-semibold tracking-tight">{modeTitle}</h1>
           <p className="mt-2 text-sm leading-6 text-[#96938f]">
-            {mode === 'bootstrap' ? 'Use the setup key from your environment to provision one administrator.' : 'Message people whenever you like. Messages stay in your conversation for seven days.'}
+            {mode === 'bootstrap' ? 'Use the setup key from your environment to provision the Goszip owner.' : 'Message people whenever you like. Direct messages stay for seven days; room messages stay for three.'}
           </p>
 
           <form onSubmit={submit} className="mt-7 space-y-4">
             {mode === 'bootstrap' && (
               <label className="block">
-                <span className="mb-1.5 block text-xs font-medium text-[#c5c0ba]">Admin setup key</span>
+                <span className="mb-1.5 block text-xs font-medium text-[#c5c0ba]">Owner setup key</span>
                 <span className="relative block">
                   <KeyRound className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#79736d]" />
                   <input value={setupKey} onChange={event => setSetupKey(event.target.value)} required type="password" autoComplete="off" className="chat-input" />
@@ -117,12 +117,12 @@ export default function AuthPanel({ onAuthenticated }: AuthPanelProps) {
               </span>
             </label>
 
-            {mode === 'signup' && <p className="rounded-lg border border-white/[0.06] bg-white/[0.025] px-3 py-2 text-[10px] leading-4 text-[#8d8985]">Admins can see the approximate location associated with your recent sign-in IP. Birthday sharing is optional and can be changed later.</p>}
+            {mode === 'signup' && <p className="rounded-lg border border-white/[0.06] bg-white/[0.025] px-3 py-2 text-[10px] leading-4 text-[#8d8985]">Goszip owners can see the approximate location associated with your recent sign-in IP. Birthday sharing is optional and can be changed later.</p>}
 
             {error && <p role="alert" className="rounded-lg border border-rose-400/20 bg-rose-400/[0.08] px-3 py-2.5 text-xs leading-5 text-rose-200">{error}</p>}
 
             <button type="submit" disabled={submitting} className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-amber-300 via-orange-400 to-orange-500 text-sm font-semibold text-[#28180d] transition-[filter] hover:brightness-110 disabled:cursor-wait disabled:opacity-60">
-              {submitting ? 'Please wait…' : mode === 'signup' ? 'Create account' : mode === 'bootstrap' ? 'Create administrator' : 'Sign in'}
+              {submitting ? 'Please wait…' : mode === 'signup' ? 'Create account' : mode === 'bootstrap' ? 'Create owner account' : 'Sign in'}
               {!submitting && <ArrowRight className="h-4 w-4" />}
             </button>
           </form>
@@ -131,7 +131,7 @@ export default function AuthPanel({ onAuthenticated }: AuthPanelProps) {
             {mode === 'login' ? (
               <>
                 New to Goszip? <button onClick={() => { setError(''); setMode('signup'); }} className="font-medium text-[#efad61] hover:text-[#ffd095]">Create account</button>
-                {bootstrapAvailable && <p className="mt-3"><button onClick={() => { setError(''); setMode('bootstrap'); }} className="text-[#77736e] underline decoration-white/15 underline-offset-4 hover:text-[#c5c0ba]">Set up first administrator</button></p>}
+                {bootstrapAvailable && <p className="mt-3"><button onClick={() => { setError(''); setMode('bootstrap'); }} className="text-[#77736e] underline decoration-white/15 underline-offset-4 hover:text-[#c5c0ba]">Set up Goszip owner</button></p>}
               </>
             ) : (
               <button onClick={() => { setError(''); setMode('login'); }} className="font-medium text-[#efad61] hover:text-[#ffd095]">Back to sign in</button>

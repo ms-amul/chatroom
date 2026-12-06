@@ -19,7 +19,8 @@ async function authorize(request: NextRequest, roomId: string) {
 }
 export async function GET(request: NextRequest, { params }: Context) {
   const { roomId } = await params; const access = await authorize(request, roomId); if (access.response) return access.response;
-  const messages = await ChatRoomMessage.find({ roomId: access.room!._id, expiresAt: { $gt: new Date() } }).sort({ sentAt: -1 }).limit(100).lean();
+  const now = new Date();
+  const messages = await ChatRoomMessage.find({ roomId: access.room!._id, expiresAt: { $gt: now }, sentAt: { $gte: new Date(now.getTime() - 3 * 24 * 60 * 60 * 1000) } }).sort({ sentAt: -1 }).limit(100).lean();
   return NextResponse.json({ success: true, messages: messages.reverse().map(item => ({ id: String(item._id), senderId: String(item.senderId), senderUsername: item.senderUsername, text: item.text, sentAt: item.sentAt.toISOString() })) });
 }
 export async function POST(request: NextRequest, { params }: Context) {

@@ -25,7 +25,7 @@ Use this guide for every new Goszip screen and feature. Read it with the product
 - Keep chat content centered and readable; message width should remain bounded on desktop and nearly full width on phones.
 - Avatars use a square source, a stable 1:1 crop, and a small set of fixed sizes.
 - Put birthdays on the Lounge wall. Do not add birthday cards or icons to direct-message headers.
-- Keep media actions beside the composer. Image affordances are square and audio uses a compact player; do not make attachments look like persistent file cards.
+- Keep media actions beside the composer. The image action opens a compact menu for image/GIF upload or YouTube link search. Audio upload remains unchanged.
 
 ## Badges and motion
 
@@ -44,7 +44,7 @@ Use this guide for every new Goszip screen and feature. Read it with the product
 - Keep the initial main surface in a compact loading state until people and room lists have finished loading; do not flash a zero-count empty chat view.
 - The composer textarea does not use the global square focus outline. Its rounded container supplies the focus ring.
 - Room creation offers the fixed icon set. Private rooms are invite-only and password-gated. Admins can update a room’s text/image banner and icon, or soft-delete it.
-- One-time media is ephemeral: JPG, PNG, WebP, GIF, or supported audio up to 1 MB. It is not saved; images are consumed on close, audio on playback completion, and both expire from the UI after two minutes.
+- One-time media is ephemeral: JPG, PNG, WebP, GIF, or supported audio up to 1 MB. It is not saved. Images remain in page memory until reload; audio behavior remains unchanged.
 
 ## Before adding a new pattern
 

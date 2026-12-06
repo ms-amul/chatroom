@@ -156,7 +156,7 @@ export async function GET(request: NextRequest) {
               }
               const joinedRooms = await ChatRoom.find({ members: user.id, deletedAt: null }).distinct('_id');
               const newRoomMessages = joinedRooms.length ? await ChatRoomMessage.find({
-                _id: { $gt: lastRoomMessageId }, roomId: { $in: joinedRooms }, expiresAt: { $gt: now }
+                _id: { $gt: lastRoomMessageId }, roomId: { $in: joinedRooms }, expiresAt: { $gt: now }, sentAt: { $gte: new Date(now.getTime() - 3 * 24 * 60 * 60 * 1000) }
               }).sort({ _id: 1 }).limit(100).lean() : [];
               for (const stored of newRoomMessages) {
                 lastRoomMessageId = new mongoose.Types.ObjectId(String(stored._id));

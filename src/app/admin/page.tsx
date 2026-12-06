@@ -98,7 +98,7 @@ export default function AdminPage() {
     fetch('/api/auth/session', { headers: { Authorization: `Bearer ${authToken}` } })
       .then(async response => {
         const data = await response.json();
-        if (!response.ok || data.user?.role !== 'admin') throw new Error('Admin access required.');
+        if (!response.ok || data.user?.role !== 'admin') throw new Error('Owner access required.');
         setAdminId(data.user.id);
         await loadAdminData(authToken);
       })
@@ -180,10 +180,10 @@ export default function AdminPage() {
             <Link href="/" aria-label="Back to Goszip" className="rounded-lg border border-white/[0.08] p-2 text-[#aaa39a] transition-colors hover:bg-white/[0.04] hover:text-white"><ArrowLeft className="h-4 w-4" /></Link>
             <div>
               <div className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-[#efa64b]" /><p className="text-[10px] font-semibold uppercase tracking-[0.17em] text-[#c8874e]">Goszip</p></div>
-              <h1 className="mt-1 text-xl font-semibold tracking-tight sm:text-2xl">Admin</h1>
+              <h1 className="mt-1 text-xl font-semibold tracking-tight sm:text-2xl">Owner console</h1>
             </div>
           </div>
-          <p className="hidden text-xs text-[#8e8982] sm:block">Signed in as {users.find(user => user.id === adminId)?.username || 'administrator'}</p>
+          <p className="hidden text-xs text-[#8e8982] sm:block">Signed in as {users.find(user => user.id === adminId)?.username || 'owner'}</p>
         </header>
 
         <section className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -232,7 +232,7 @@ export default function AdminPage() {
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <MemberBadges badges={person.badges} role={person.role} />
                       <p className="truncate text-sm font-medium">{person.username}</p>
-                      <span className={`rounded px-1.5 py-0.5 text-[9px] font-semibold uppercase ${person.role === 'admin' ? 'bg-orange-400/10 text-[#efad61]' : 'bg-white/[0.06] text-[#9b958d]'}`}>{person.role}</span>
+                      <span className={`rounded px-1.5 py-0.5 text-[9px] font-semibold uppercase ${person.role === 'admin' ? 'bg-orange-400/10 text-[#efad61]' : 'bg-white/[0.06] text-[#9b958d]'}`}>{person.role === 'admin' ? 'Owner' : 'Member'}</span>
                     </div>
                     <p className="mt-1 text-[10px] text-[#817c75]">Joined {new Date(person.createdAt).toLocaleDateString()} · Active {timeAgo(person.lastActive)}</p>
                     <div className="mt-2 flex flex-wrap items-center gap-1.5">
@@ -246,7 +246,7 @@ export default function AdminPage() {
                 </div>
                 <div className="flex items-center gap-2 pl-12 sm:pl-0">
                   <button disabled={busyId === person.id || person.id === adminId} onClick={() => updateRole(person)} className="rounded-lg border border-white/[0.09] px-3 py-2 text-[11px] font-medium text-[#c5bfb7] transition-colors hover:bg-white/[0.04] disabled:opacity-40">
-                    {busyId === person.id ? 'Saving…' : person.role === 'admin' ? 'Remove admin' : 'Make admin'}
+                    {busyId === person.id ? 'Saving…' : person.role === 'admin' ? 'Remove owner' : 'Make owner'}
                   </button>
                   <button disabled={busyId === person.id || person.id === adminId} onClick={() => deleteUser(person)} aria-label={`Delete ${person.username}`} className="rounded-lg border border-rose-400/15 p-2 text-rose-300 transition-colors hover:bg-rose-400/[0.08] disabled:opacity-40">
                     {busyId === person.id ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}

@@ -17,7 +17,7 @@ Run `npm run dev` and open the Vercel CLI URL. Temporarily set `ENABLE_ADMIN_BOO
 
 ## Behavior
 
-- Messages are stored in MongoDB and automatically expire after seven days.
+- Direct messages are stored in MongoDB for seven days; room messages expire after three days.
 - Unread message counts persist and are cleared when a conversation is opened.
 - The people list includes all registered users, with online users shown first and unread counts beside senders.
 - Messages can be sent while the recipient is offline; they are stored in MongoDB and appear when the recipient returns.
@@ -25,16 +25,17 @@ Run `npm run dev` and open the Vercel CLI URL. Temporarily set `ENABLE_ADMIN_BOO
 - Presence leases are renewed through an authenticated HTTP heartbeat as well as the WebSocket, so member online indicators continue updating if a socket reconnects or is temporarily unavailable. The top connection label still reports the WebSocket transport itself.
 - Usernames preserve the casing entered at signup/profile edit. Account lookup and duplicate checks ignore case.
 - Members can choose Light, Dark, or System theme from the sidebar footer.
-- The admin overview includes a seven-day chart for new members and messages plus a country distribution based on recent IP geolocation. Message history expires after seven days, so the chart uses that same reporting window.
+- The owner overview includes a seven-day chart for new members and messages plus a country distribution based on recent IP geolocation. Room-message totals can only cover the three days retained for rooms.
 - Members can set a profile image, optionally share their birthday, and receive compact badges from an administrator.
 - Administrators can view recent IP-derived location details. IP geolocation is approximate and can be inaccurate for VPNs or mobile networks.
 - Every member automatically joins the shared Lounge. Public rooms can be joined by any member; private rooms are invite-only and created by administrators.
-- Private rooms require an administrator invitation and a password. Passwords are stored as bcrypt hashes. Administrators can select room icons, set/update text and image banners, and soft-delete rooms; message documents retain their normal seven-day TTL.
-- Room messages are retained in MongoDB for seven days and delivered across function instances by the realtime route.
+- Private rooms require an owner invitation and a password. Passwords are stored as bcrypt hashes. Owners can select room icons, set/update text and image banners, and soft-delete rooms; room messages retain their three-day TTL.
+- Room messages are retained in MongoDB for three days and delivered across function instances by the realtime route.
 - The sidebar slides over the chat, and the active chat can be minimized to return to the Lounge. Member badges use small animated inline rank marks.
 - Each member has one rank badge at a time. Administrators can set it from the admin page or a member profile opened from chat.
 - Birthdays appear on the Lounge wall and in its birthday list, not on direct-message headers.
-- Image and audio attachments are one-time live media, capped at 1 MB. Their payload is held in memory only, removed after viewing/playback or after two minutes, and never saved to MongoDB or object storage. Vercel can only relay this ephemeral media between sockets on the same function instance; a recipient on another instance will get a delivery-unavailable notice.
+- Images and audio are one-time live media, capped at 1 MB. Their payload is held in browser/function memory only and never saved to MongoDB or object storage. Images remain in the current page until reload; audio keeps its current upload/playback behavior. Vercel can only relay this ephemeral media between sockets on the same function instance.
+- YouTube search opens YouTube in a new tab; users paste a video link to preview, play in the floating player, or share into the current chat. This uses the standard YouTube embed and requires no YouTube API key.
 
 See [Product and design notes](docs/PRODUCT_AND_DESIGN.md) for the room model, moderation boundaries, and deployment architecture, and [the design system](docs/DESIGN_SYSTEM.md) before changing the interface.
 

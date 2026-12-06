@@ -16,5 +16,6 @@ const ChatMessageSchema = new mongoose.Schema({
 
 ChatMessageSchema.index({ senderId: 1, recipientId: 1, sentAt: -1 });
 ChatMessageSchema.index({ recipientId: 1, senderId: 1, readAt: 1, sentAt: -1 });
+ChatMessageSchema.index({ sentAt: 1 }, { expireAfterSeconds: 7 * 24 * 60 * 60 });
 
 export default mongoose.models.ChatroomMessage || mongoose.model('ChatroomMessage', ChatMessageSchema);

@@ -3,11 +3,12 @@
 import { FormEvent, KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
-  AudioLines, BookOpen, Cake, ChevronDown, Code2, Coffee, Gamepad2, Hash, Heart, ImagePlus, Lightbulb,
-  LoaderCircle, LockKeyhole, Menu, Music2, LogOut, MapPin, MessageCircle, MoreHorizontal, Pencil,
+  ArrowLeft, AudioLines, BookOpen, Cake, ChevronDown, ChevronUp, CirclePlay as Youtube, Code2, Coffee, Gamepad2, Hash, Heart, ImagePlus, Lightbulb,
+  LoaderCircle, LockKeyhole, Menu, Music2, LogOut, MapPin, MessageCircle, Minimize2, MoreHorizontal, Pencil, Play,
   Search, Send, Settings2, Shield, Sparkles, Sun, Moon, Monitor, Trash2, UserRound, Wifi, WifiOff, X
 } from 'lucide-react';
 import AuthPanel, { ChatroomUser } from '@/app/components/AuthPanel';
+import InitialLoader from '@/app/components/InitialLoader';
 import MemberBadges from '@/app/components/MemberBadges';
 import UserAvatar from '@/app/components/UserAvatar';
 import { useThemePreference } from '@/app/components/ThemeProvider';
@@ -44,15 +45,31 @@ interface ChatMessage {
   sentAt: string;
   roomId?: string;
   media?: LiveMedia;
+  youtube?: SharedYouTube;
 }
 
 interface LiveMedia { id: string; kind: 'image' | 'audio'; mimeType: string; name: string; payload: string }
+interface SharedYouTube { videoId: string; title: string }
+
+function youtubeVideoId(value: string): string | null {
+  try {
+    const url = new URL(value.trim());
+    const host = url.hostname.toLowerCase().replace(/^www\./, '');
+    let id = '';
+    if (host === 'youtu.be') id = url.pathname.split('/').filter(Boolean)[0] || '';
+    else if (host === 'youtube.com' || host === 'm.youtube.com' || host === 'music.youtube.com') {
+      if (url.pathname === '/watch') id = url.searchParams.get('v') || '';
+      else id = url.pathname.match(/^\/(?:shorts|embed|live)\/([^/?]+)/)?.[1] || '';
+    }
+    return /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
+  } catch { return null; }
+}
 
 type RoomIconKey = 'hash' | 'code' | 'game' | 'music' | 'coffee' | 'book' | 'sparkles' | 'heart';
 const roomIcons = { hash: Hash, code: Code2, game: Gamepad2, music: Music2, coffee: Coffee, book: BookOpen, sparkles: Sparkles, heart: Heart };
 const roomIconLabels: Record<RoomIconKey, string> = { hash: 'General', code: 'Code', game: 'Games', music: 'Music', coffee: 'Coffee', book: 'Reading', sparkles: 'Ideas', heart: 'Community' };
 
-interface ChatRoomInfo { id: string; name: string; description: string; visibility: 'public' | 'private'; icon: RoomIconKey; memberCount: number; joined: boolean; requiresPassword: boolean; isDefault: boolean; canManage: boolean; bannerText: string; bannerImageUrl: string }
+interface ChatRoomInfo { id: string; name: string; description: string; visibility: 'public' | 'private'; icon: RoomIconKey; memberCount: number; onlineCount: number; joined: boolean; requiresPassword: boolean; isDefault: boolean; canManage: boolean; bannerText: string; bannerImageUrl: string }
 
 interface ConversationSummary {
   userId: string;
@@ -75,11 +92,18 @@ export default function ChatRoom() {
   const [messages, setMessages] = useState<Record<string, ChatMessage[]>>({});
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
-  const [peopleTab, setPeopleTab] = useState<'conversations' | 'rooms' | 'all'>('conversations');
+  const [peopleTab, setPeopleTab] = useState<'conversations' | 'rooms' | 'all'>('rooms');
   const [rooms, setRooms] = useState<ChatRoomInfo[]>([]);
   const [activeRoomId, setActiveRoomId] = useState<string | null>(null);
   const [roomMessages, setRoomMessages] = useState<Record<string, ChatMessage[]>>({});
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [shareMenuOpen, setShareMenuOpen] = useState(false);
+  const [youtubeModalOpen, setYoutubeModalOpen] = useState(false);
+  const [youtubeSearchQuery, setYoutubeSearchQuery] = useState('');
+  const [youtubeUrlDraft, setYoutubeUrlDraft] = useState('');
+  const [youtubePlayer, setYoutubePlayer] = useState<SharedYouTube | null>(null);
+  const [youtubePlayerMinimized, setYoutubePlayerMinimized] = useState(false);
+  const [youtubePreview, setYoutubePreview] = useState<SharedYouTube | null>(null);
   const [themeMenuOpen, setThemeMenuOpen] = useState(false);
   const [birthdayOpen, setBirthdayOpen] = useState(false);
   const [roomCreateOpen, setRoomCreateOpen] = useState(false);
@@ -129,6 +153,7 @@ export default function ChatRoom() {
 
   const selectedContact = contacts.find(contact => contact.id === selectedId) || null;
   const selectedRoom = rooms.find(room => room.id === activeRoomId) || null;
+  const youtubeDraftVideoId = youtubeVideoId(youtubeUrlDraft);
   const unreadTotal = contacts.reduce((total, contact) => total + contact.unreadCount, 0);
   const visibleContacts = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -180,8 +205,12 @@ export default function ChatRoom() {
     if (!user || !token) return;
     let cancelled = false;
     let disposeRealtime: () => void = () => {};
-    const handlePresence = (userIds: string[]) => {
+    const handlePresence = (userIds: string[], roomOnlineCounts?: { roomId: string; onlineCount: number }[]) => {
       setOnlineIds(new Set(userIds.filter(id => id !== user.id)));
+      if (roomOnlineCounts) {
+        const counts = new Map(roomOnlineCounts.map(item => [item.roomId, item.onlineCount]));
+        setRooms(current => current.map(room => ({ ...room, onlineCount: counts.get(room.id) ?? 0 })));
+      }
     };
     const handleIncomingMessage = (message: ChatMessage) => {
       const peerId = message.senderId === user.id ? message.recipientId : message.senderId;
@@ -236,11 +265,15 @@ export default function ChatRoom() {
           const response = await fetch('/api/chat/presence', { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ clientId: presenceClientId }) });
           if (!response.ok) return;
           const data = await response.json();
-          if (Array.isArray(data.userIds)) handlePresence(data.userIds);
+          if (Array.isArray(data.userIds)) handlePresence(data.userIds, Array.isArray(data.roomOnlineCounts) ? data.roomOnlineCounts : undefined);
         } catch { /* Socket and the next heartbeat can recover presence. */ }
       };
       void refreshPresence();
       presenceTimer = window.setInterval(() => void refreshPresence(), 12000);
+      const clearPresence = () => {
+        void fetch('/api/chat/presence', { method: 'DELETE', keepalive: true, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ clientId: presenceClientId }) });
+      };
+      window.addEventListener('pagehide', clearPresence);
       const endpoint = new URL('/api/chat/realtime', window.location.origin);
       endpoint.protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
 
@@ -270,6 +303,7 @@ export default function ChatRoom() {
                 else next.delete(message.userId);
                 return next;
               });
+              void refreshPresence();
             } else if (message.type === 'chat:message') {
               handleIncomingMessage(message.message);
             } else if (message.type === 'room:message') {
@@ -282,7 +316,7 @@ export default function ChatRoom() {
                 const peerId = message.senderId === user.id ? message.recipientId : message.senderId;
                 if (peerId) setMessages(current => ({ ...current, [peerId]: [...(current[peerId] || []).filter(item => item.id !== mediaMessage.id), mediaMessage] }));
               }
-              window.setTimeout(() => removeLiveMedia(mediaMessage.id), 120_000);
+              if (mediaMessage.media?.kind === 'audio') window.setTimeout(() => removeLiveMedia(mediaMessage.id), 120_000);
             } else if (message.type === 'media:status' && !message.success) {
               setMessageError(message.error || 'Live media could not be delivered.');
               setMessages(current => Object.fromEntries(Object.entries(current).map(([peerId, items]) => [peerId, items.filter(item => item.id !== message.mediaId)])));
@@ -322,6 +356,8 @@ export default function ChatRoom() {
         if (reconnectTimer) window.clearTimeout(reconnectTimer);
         if (heartbeatTimer) window.clearInterval(heartbeatTimer);
         if (presenceTimer) window.clearInterval(presenceTimer);
+        window.removeEventListener('pagehide', clearPresence);
+        clearPresence();
         const realtime = socketRef.current;
         if (realtime instanceof WebSocket) realtime.close();
       };
@@ -399,7 +435,7 @@ export default function ChatRoom() {
       const join = await fetch(`/api/chat/rooms/${activeRoom.id}`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ password: '' }) });
       const result = await join.json();
       if (!join.ok) { setMessageError(result.error || 'Unable to join this room.'); return; }
-      activeRoom = { ...activeRoom, joined: true, memberCount: activeRoom.memberCount + (activeRoom.visibility === 'public' ? 1 : 0) };
+      activeRoom = { ...activeRoom, joined: true, memberCount: activeRoom.memberCount + (activeRoom.visibility === 'public' ? 1 : 0), onlineCount: activeRoom.onlineCount + 1 };
       setRooms(current => current.map(item => item.id === activeRoom.id ? activeRoom : item));
     }
     setSelectedId(null); selectedIdRef.current = null; setActiveRoomId(activeRoom.id); setSidebarOpen(false); setMessageError('');
@@ -422,7 +458,7 @@ export default function ChatRoom() {
       if (!response.ok) throw new Error(data.error || 'Unable to enter this room.');
       const room = rooms.find(item => item.id === roomPassTarget);
       if (!room) throw new Error('Room no longer exists.');
-      const joined = { ...room, joined: true, memberCount: room.memberCount };
+      const joined = { ...room, joined: true, memberCount: room.memberCount, onlineCount: room.onlineCount + 1 };
       setRooms(current => current.map(item => item.id === room.id ? joined : item));
       setRoomPassTarget(null); setRoomPassDraft('');
       await openRoom(joined);
@@ -451,7 +487,7 @@ export default function ChatRoom() {
     try {
       const response = await fetch(`/api/chat/rooms/${selectedRoom.id}`, { method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ icon: roomSettingsIconDraft, bannerText: roomSettingsBannerTextDraft, bannerImageUrl: roomSettingsBannerImageDraft }) });
       const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Unable to save room settings.');
-      setRooms(current => current.map(room => room.id === selectedRoom.id ? data.room : room)); setRoomSettingsOpen(false);
+      setRooms(current => current.map(room => room.id === selectedRoom.id ? { ...room, ...data.room, onlineCount: room.onlineCount } : room)); setRoomSettingsOpen(false);
     } catch (error) { setRoomSettingsError(error instanceof Error ? error.message : 'Unable to save room settings.'); }
     finally { setRoomSettingsSaving(false); }
   };
@@ -550,9 +586,8 @@ export default function ChatRoom() {
     }
   };
 
-  const sendMessage = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const text = draft.trim();
+  const sendMessageText = async (rawText: string) => {
+    const text = rawText.trim();
     if (!text || (!selectedContact && !selectedRoom)) return;
     setMessageError('');
     try {
@@ -578,6 +613,35 @@ export default function ChatRoom() {
     } catch (error) {
       setMessageError(error instanceof Error ? error.message : 'Message could not be sent.');
     }
+  };
+
+  const sendMessage = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    await sendMessageText(draft);
+  };
+
+  const playYoutube = (video: SharedYouTube) => {
+    setYoutubePlayer(video);
+    setYoutubePlayerMinimized(false);
+    setYoutubePreview(null);
+    setYoutubeModalOpen(false);
+    setShareMenuOpen(false);
+  };
+
+  const shareYoutubeVideo = async (videoId: string) => {
+    if (!videoId) return;
+    const url = `https://youtu.be/${videoId}`;
+    await sendMessageText(url);
+    setYoutubeModalOpen(false);
+    setYoutubePreview(null);
+    setShareMenuOpen(false);
+    setYoutubeUrlDraft('');
+    setYoutubeSearchQuery('');
+  };
+
+  const shareYoutubeLink = async () => {
+    const videoId = youtubeVideoId(youtubeUrlDraft);
+    if (videoId) await shareYoutubeVideo(videoId);
   };
 
   const handleComposerKey = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -615,23 +679,21 @@ export default function ChatRoom() {
       const saved: ChatMessage = { id: mediaId, senderId: user!.id, recipientId: selectedContact?.id || '', senderUsername: user!.username, text: '', sentAt: new Date().toISOString(), roomId: selectedRoom?.id, media };
       if (selectedRoom) setRoomMessages(current => ({ ...current, [selectedRoom.id]: [...(current[selectedRoom.id] || []), saved] }));
       else setMessages(current => ({ ...current, [selectedContact!.id]: [...(current[selectedContact!.id] || []), saved] }));
-      window.setTimeout(() => removeLiveMedia(mediaId), 120_000);
+      if (media.kind === 'audio') window.setTimeout(() => removeLiveMedia(mediaId), 120_000);
       socket.send(JSON.stringify({ type: 'media:live', mediaId, mimeType: media.mimeType, name: media.name, payload, roomId: selectedRoom?.id || null, recipientId: selectedContact?.id || null }));
     };
     reader.readAsDataURL(file);
   };
 
-  if (sessionLoading) {
-    return <main className="grid min-h-[100dvh] place-items-center bg-[#090b0e]"><LoaderCircle className="h-6 w-6 animate-spin text-[#efa64b]" /></main>;
-  }
+  if (sessionLoading) return <InitialLoader label="Opening your space" />;
   if (!user || !token) return <AuthPanel onAuthenticated={onAuthenticated} />;
-  if (contactsLoading || roomsLoading) return <main className="grid min-h-[100dvh] place-items-center bg-[#090b0e] px-5 text-center text-[#eee9e2]"><div className="flex flex-col items-center"><span className="grid h-11 w-11 place-items-center rounded-2xl bg-gradient-to-br from-amber-300 to-orange-500 text-[#29170d]"><MessageCircle className="h-5 w-5" /></span><LoaderCircle className="mt-5 h-5 w-5 animate-spin text-[#efad61]" /><p className="mt-3 text-sm font-medium">Preparing your chats</p><p className="mt-1 text-[11px] text-[#817c75]">Loading people and rooms…</p></div></main>;
+  if (contactsLoading || roomsLoading) return <InitialLoader />;
 
   return (
     <main className="relative flex h-[100dvh] overflow-hidden bg-[#090b0e] text-[#eee9e2]">
       {sidebarOpen && <button className="fixed inset-0 z-30 cursor-default bg-black/60 backdrop-blur-[2px]" aria-label="Close sidebar" onClick={() => setSidebarOpen(false)} />}
       <aside className={`fixed inset-y-0 left-0 z-40 flex w-[min(88vw,360px)] shrink-0 flex-col border-r border-white/[0.08] bg-[#0f1216] shadow-[24px_0_80px_rgba(0,0,0,.45)] transition-transform duration-300 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
-        <button type="button" onClick={() => setSidebarOpen(false)} aria-label="Close sidebar" title="Close sidebar" className="absolute -right-3 top-1/2 z-50 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full border border-white/[0.12] bg-[#20252b] text-[#c8c1b8] shadow-lg transition-colors hover:bg-[#30363e] hover:text-white"><X className="h-3.5 w-3.5" /></button>
+        <button type="button" onClick={() => setSidebarOpen(false)} aria-label="Close sidebar" title="Close sidebar" className="absolute -right-3 top-1/2 z-50 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full border border-white/[0.12] bg-[#20252b] text-[#c8c1b8] shadow-lg transition-colors hover:bg-[#30363e] hover:text-white"><ArrowLeft className="h-3.5 w-3.5" /></button>
         <header className="flex h-[72px] shrink-0 items-center justify-between border-b border-white/[0.07] px-4 sm:px-5">
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-amber-300 to-orange-500 text-[#29170d]"><MessageCircle className="h-4 w-4" /></div>
@@ -640,7 +702,7 @@ export default function ChatRoom() {
                 <button onClick={() => setSidebarOpen(false)} className="rounded-md">Goszip</button>
                 {unreadTotal > 0 && <span className="rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold leading-none text-[#25170c]">{unreadTotal}</span>}
               </h1>
-              <p className="mt-0.5 text-[10px] text-[#89857f]">Live conversations · 7-day history</p>
+              <p className="mt-0.5 text-[10px] text-[#89857f]">7-day history</p>
             </div>
           </div>
           <div className="flex items-center gap-1.5 rounded-full border border-white/[0.08] px-2.5 py-1 text-[10px] font-medium text-[#a5a09a]">
@@ -656,10 +718,10 @@ export default function ChatRoom() {
           </label>
         </div>
 
-        <nav aria-label="Chat sections" className="mx-3 mb-3 grid grid-cols-3 gap-1 rounded-xl border border-white/[0.08] bg-[#111519] p-1">
+        <nav aria-label="Chat sections" className="chat-section-tabs mx-3 mb-3 grid grid-cols-3 gap-1 rounded-xl border border-white/[0.08] bg-[#111519] p-1">
           {([
-            { id: 'conversations', label: 'Chats', count: contacts.filter(contact => Boolean(contact.lastMessage || messages[contact.id]?.length)).length, title: 'Conversations' },
             { id: 'rooms', label: 'Rooms', count: rooms.length, title: 'Chat rooms' },
+            { id: 'conversations', label: 'Chats', count: contacts.filter(contact => Boolean(contact.lastMessage || messages[contact.id]?.length)).length, title: 'Conversations' },
             { id: 'all', label: 'All users', count: contacts.length, title: 'All users' }
           ] as const).map(tab => (
             <button key={tab.id} type="button" onClick={() => setPeopleTab(tab.id)} aria-pressed={peopleTab === tab.id} title={tab.title}
@@ -676,7 +738,7 @@ export default function ChatRoom() {
         </div>
 
         {peopleTab === 'rooms' ? <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
-          {rooms.map(room => <div key={room.id} className={`mb-1 flex items-center rounded-xl transition-colors ${activeRoomId === room.id ? 'bg-[#2a2119]' : 'hover:bg-white/[0.035]'}`}><button onClick={() => void openRoom(room)} className="flex min-w-0 flex-1 items-center gap-3 px-3 py-3 text-left"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-white/[0.07] bg-white/[0.03] text-[#e7ae6b]"><RoomGlyph icon={room.icon} className="h-4 w-4" /></span><span className="min-w-0 flex-1"><span className="flex items-center gap-1.5 truncate text-sm font-medium">{room.name}{(room.visibility === 'private' || room.requiresPassword) && <LockKeyhole className="h-3 w-3 shrink-0 text-[#a88b69]" />}</span><span className="mt-0.5 block truncate text-[10px] text-[#817c75]">{room.memberCount} members{!room.isDefault && room.description ? ` · ${room.description}` : ''}</span></span></button>{user.role === 'admin' && !room.isDefault && <button type="button" onClick={() => void deleteRoom(room)} className="mr-1 rounded-lg p-2 text-[#716b65] transition-colors hover:bg-rose-400/[.08] hover:text-rose-300" title={`Delete ${room.name}`} aria-label={`Delete ${room.name}`}><Trash2 className="h-3.5 w-3.5" /></button>}</div>)}
+          {rooms.map(room => <div key={room.id} className={`mb-1 flex items-center rounded-xl transition-colors ${activeRoomId === room.id ? 'bg-[#2a2119]' : 'hover:bg-white/[0.035]'}`}><button onClick={() => void openRoom(room)} className="flex min-w-0 flex-1 items-center gap-3 px-3 py-3 text-left"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-white/[0.07] bg-white/[0.03] text-[#e7ae6b]"><RoomGlyph icon={room.icon} className="h-4 w-4" /></span><span className="min-w-0 flex-1"><span className="flex items-center gap-1.5 truncate text-sm font-medium">{room.name}{(room.visibility === 'private' || room.requiresPassword) && <LockKeyhole className="h-3 w-3 shrink-0 text-[#a88b69]" />}</span><span className="mt-0.5 block truncate text-[10px] text-[#817c75]">{room.onlineCount} online{!room.isDefault && room.description ? ` · ${room.description}` : ''}</span></span></button>{user.role === 'admin' && !room.isDefault && <button type="button" onClick={() => void deleteRoom(room)} className="mr-1 rounded-lg p-2 text-[#716b65] transition-colors hover:bg-rose-400/[.08] hover:text-rose-300" title={`Delete ${room.name}`} aria-label={`Delete ${room.name}`}><Trash2 className="h-3.5 w-3.5" /></button>}</div>)}
           {user.role === 'admin' && <button onClick={() => setRoomCreateOpen(true)} className="mx-2 mt-2 w-[calc(100%-1rem)] rounded-xl border border-dashed border-white/[0.12] py-2.5 text-xs text-[#c9a276] hover:border-amber-300/30 hover:bg-amber-300/[0.04]">+ Create a room</button>}
         </div> : <>
 
@@ -710,15 +772,17 @@ export default function ChatRoom() {
             const preview = messages[contact.id]?.at(-1)?.text || contact.lastMessage || (onlineIds.has(contact.id) ? 'Online now' : 'Offline');
             return (
               <div key={contact.id} className={`mb-1 flex items-center rounded-xl transition-colors ${active ? 'bg-[#2a2119]' : 'hover:bg-white/[0.035]'}`}>
+                <button type="button" onClick={() => void openProfile(contact.id)} className="relative ml-3 shrink-0 rounded-full" aria-label={`View ${contact.username}'s profile`}>
+                  <UserAvatar username={contact.username} src={contact.profileImage} size="md" />
+                  <span className={"absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-[#0f1216] " + (onlineIds.has(contact.id) ? "bg-emerald-400" : "bg-[#77736d]")} />
+                </button>
                 <button onClick={() => openConversation(contact)} className="flex min-w-0 flex-1 items-center gap-3 px-3 py-3 text-left">
-                  <span className="relative">
-                    <UserAvatar username={contact.username} src={contact.profileImage} size="md" />
-                    <span className={"absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-[#0f1216] " + (onlineIds.has(contact.id) ? "bg-emerald-400" : "bg-[#77736d]")} />
-                  </span>
                   <span className="min-w-0 flex-1">
                     <span className="flex min-w-0 items-center gap-1.5">
-                      <span className="flex w-16 shrink-0 justify-end"><MemberBadges badges={contact.badges} role={contact.role} /></span>
-                      <span className="min-w-0 flex-1 truncate text-sm font-medium text-[#e7e1d9]">{contact.username}</span>
+                      <span className="flex min-w-0 flex-1 flex-col items-start">
+                        {(contact.badges?.length || contact.role === 'admin') ? <MemberBadges badges={contact.badges} role={contact.role} /> : null}
+                        <span className="block max-w-full break-words text-base font-semibold text-[#e7e1d9]">{contact.username}</span>
+                      </span>
                       {contact.unreadCount > 0 && <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-amber-400 px-1 text-[10px] font-bold text-[#25170c]" aria-label={contact.unreadCount + ' unread messages'}>{contact.unreadCount}</span>}
                     </span>
                     <span className="mt-0.5 block truncate text-xs text-[#8b867f]">{preview}</span>
@@ -733,7 +797,8 @@ export default function ChatRoom() {
           <button type="button" onClick={() => void openProfile(user.id)} className="flex min-w-0 items-center gap-2.5 rounded-xl text-left transition-opacity hover:opacity-80" aria-label="Edit your profile">
             <UserAvatar username={user.username} src={user.profileImage} size="sm" />
             <span className="min-w-0">
-              <span className="flex items-center gap-1"><MemberBadges badges={user.badges} role={user.role} /><span className="truncate text-xs font-medium text-[#d3cdc4]">{user.username}</span></span>
+              {(user.badges?.length || user.role === 'admin') ? <MemberBadges badges={user.badges} role={user.role} /> : null}
+              <span className="block max-w-full break-words text-base font-semibold text-[#d3cdc4]">{user.username}</span>
               <span className="mt-0.5 block text-[10px] text-[#77736d]">{unreadTotal ? `${unreadTotal} unread` : 'Edit profile'}</span>
             </span>
           </button>
@@ -746,7 +811,7 @@ export default function ChatRoom() {
                 {([['light', Sun, 'Light'], ['dark', Moon, 'Dark'], ['system', Monitor, 'System']] as const).map(([value, Icon, label]) => <button key={value} type="button" role="menuitemradio" aria-checked={theme === value} onClick={() => { setTheme(value); setThemeMenuOpen(false); }} className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs transition-colors ${theme === value ? 'bg-amber-300/[0.12] text-[#efbd83]' : 'text-[#c2bcb4] hover:bg-white/[0.06]'}`}><Icon className="h-3.5 w-3.5" />{label}{theme === value && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-amber-300" />}</button>)}
               </div>}
             </div>
-            {user.role === 'admin' && <Link href="/admin" title="Admin panel" className="rounded-lg p-2 text-[#8b867f] transition-colors hover:bg-white/[0.05] hover:text-[#f1ae62]"><Shield className="h-4 w-4" /></Link>}
+            {user.role === 'admin' && <Link href="/admin" title="Owner panel" className="rounded-lg p-2 text-[#8b867f] transition-colors hover:bg-white/[0.05] hover:text-[#f1ae62]"><Shield className="h-4 w-4" /></Link>}
             <button onClick={logout} aria-label="Log out" title="Log out" className="rounded-lg p-2 text-[#8b867f] transition-colors hover:bg-white/[0.05] hover:text-rose-300"><LogOut className="h-4 w-4" /></button>
           </div>
         </footer>
@@ -757,12 +822,12 @@ export default function ChatRoom() {
           <>
             <header className="flex h-[72px] shrink-0 items-center gap-3 border-b border-white/[0.07] bg-[#0f1216] px-3 sm:px-6">
               <button onClick={() => setSidebarOpen(true)} className="rounded-lg p-2 text-[#99928a] hover:bg-white/[0.05]" aria-label="Open sidebar"><Menu className="h-5 w-5" /></button>
-              {selectedContact ? <span className="relative">
+              {selectedContact ? <button type="button" onClick={() => void openProfile(selectedContact.id)} className="relative rounded-full" aria-label={`View ${selectedContact.username}'s profile`}>
                 <UserAvatar username={selectedContact.username} src={selectedContact.profileImage} size="md" />
                 <span className={"absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-[#0f1216] " + (onlineIds.has(selectedContact.id) ? "bg-emerald-400" : "bg-[#77736d]")} />
-              </span> : <span className="grid h-10 w-10 place-items-center rounded-xl border border-white/[0.07] bg-white/[0.03] text-[#e7ae6b]"><RoomGlyph icon={selectedRoom!.icon} className="h-4 w-4" /></span>}
+              </button> : <span className="grid h-10 w-10 place-items-center rounded-xl border border-white/[0.07] bg-white/[0.03] text-[#e7ae6b]"><RoomGlyph icon={selectedRoom!.icon} className="h-4 w-4" /></span>}
               <div className="min-w-0 flex-1">
-                {selectedContact ? <><div className="flex items-center gap-1.5"><MemberBadges badges={selectedContact.badges} role={selectedContact.role} /><h2 className="truncate text-sm font-semibold">{selectedContact.username}</h2></div><p className={"text-[11px] " + (onlineIds.has(selectedContact.id) ? "text-emerald-400" : "text-[#8b867f]")}>{onlineIds.has(selectedContact.id) ? "Online now" : "Offline"}</p></> : <><h2 className="truncate text-sm font-semibold">{selectedRoom!.name}</h2><p className="text-[11px] text-[#8b867f]">{selectedRoom!.memberCount} members{selectedRoom!.visibility === 'private' ? ' · Private room' : ''}</p></>}
+                {selectedContact ? <><button type="button" onClick={() => void openProfile(selectedContact.id)} className="flex min-w-0 flex-col items-start text-left"><MemberBadges badges={selectedContact.badges} role={selectedContact.role} /><h2 className="max-w-full break-words text-base font-semibold">{selectedContact.username}</h2></button><p className={"text-[11px] " + (onlineIds.has(selectedContact.id) ? "text-emerald-400" : "text-[#8b867f]")}>{onlineIds.has(selectedContact.id) ? "Online now" : "Offline"}</p></> : <><h2 className="truncate text-sm font-semibold">{selectedRoom!.name}</h2><p className="text-[11px] text-[#8b867f]">{selectedRoom!.onlineCount} online{selectedRoom!.visibility === 'private' ? ' · Private room' : ''}</p></>}
               </div>
               {selectedRoom?.isDefault && <button onClick={() => setBirthdayOpen(true)} className="rounded-lg border border-white/[0.07] p-2 text-[#aaa39a] transition-colors hover:border-amber-300/20 hover:bg-white/[0.05] hover:text-amber-200" aria-label="Member birthdays" title="Member birthdays"><Cake className="h-4 w-4" /></button>}
               {selectedRoom && user.role === 'admin' && <button onClick={() => openRoomSettings(selectedRoom)} className="rounded-lg border border-white/[0.07] p-2 text-[#aaa39a] transition-colors hover:border-amber-300/20 hover:bg-white/[0.05] hover:text-amber-200" aria-label="Room settings" title="Room banner and icon"><Settings2 className="h-4 w-4" /></button>}
@@ -788,12 +853,12 @@ export default function ChatRoom() {
                       const mine = message.senderId === user.id;
                       return (
                         <div key={message.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
-                          <div className={`max-w-[86%] break-words rounded-2xl px-3.5 py-2 sm:max-w-[70%] ${mine ? 'rounded-br-md bg-gradient-to-br from-amber-300 via-orange-400 to-orange-500 text-[#28180d]' : 'rounded-bl-md border border-white/[0.06] bg-[#171b20] text-[#e8e1d9]'}`}>
-                            {selectedRoom && <div className={`mb-1 flex items-center gap-1 text-[9px] font-semibold ${mine ? 'text-[#573720]' : 'text-[#bd9d78]'}`}><MemberBadges badges={mine ? user.badges : contacts.find(contact => contact.id === message.senderId)?.badges} role={mine ? user.role : contacts.find(contact => contact.id === message.senderId)?.role} /><span>{mine ? 'You' : message.senderUsername}</span></div>}
+                          <div className={`max-w-[86%] break-words rounded-2xl px-3.5 py-2 sm:max-w-[70%] ${mine ? 'sent-message-bubble rounded-br-md' : 'rounded-bl-md border border-white/[0.06] bg-[#171b20] text-[#e8e1d9]'}`}>
+                            {selectedRoom && <div className="mb-1.5 flex flex-col items-start gap-1"><MemberBadges badges={mine ? user.badges : contacts.find(contact => contact.id === message.senderId)?.badges} role={mine ? user.role : contacts.find(contact => contact.id === message.senderId)?.role} /><div className="flex items-center gap-1.5">{!mine && <button type="button" onClick={() => void openProfile(message.senderId)} aria-label={`View ${message.senderUsername}'s profile`}><UserAvatar username={message.senderUsername} src={contacts.find(contact => contact.id === message.senderId)?.profileImage} size="sm" /></button>}<button type="button" onClick={() => !mine && void openProfile(message.senderId)} disabled={mine} className={`text-sm font-semibold leading-5 ${mine ? 'sent-message-name' : 'text-[#bd9d78] hover:underline'}`}>{mine ? 'You' : message.senderUsername}</button></div></div>}
                             <div className="flex items-end gap-2">
                             <div className="min-w-0 flex-1">
-                              {message.text && <p className="whitespace-pre-wrap text-sm leading-5">{message.text}</p>}
-                              {message.media?.kind === 'image' && <button type="button" onClick={() => setViewedImage(message.media!)} className="mt-1 grid aspect-square h-12 w-12 place-items-center rounded-xl border border-current/15 bg-black/[.08] transition-colors hover:bg-black/[.15]" aria-label="Open one-time image"><ImagePlus className="h-5 w-5" /><span className="sr-only">Tap to view image</span></button>}
+                              {message.text && (youtubeVideoId(message.text.trim()) ? <button type="button" onClick={() => setYoutubePreview({ videoId: youtubeVideoId(message.text.trim())!, title: 'YouTube video' })} className="youtube-link-card mt-1 flex w-[min(68vw,280px)] items-center gap-3 overflow-hidden rounded-xl border border-current/10 bg-black/[.06] p-2 text-left"><img src={`https://i.ytimg.com/vi/${youtubeVideoId(message.text.trim())}/mqdefault.jpg`} alt="" className="aspect-video w-24 rounded-lg object-cover" /><span className="min-w-0 flex-1"><span className="block text-[11px] font-semibold">YouTube video</span><span className="mt-1 block truncate text-[9px] opacity-70">Tap to preview · {message.text.trim()}</span></span><Play className="h-4 w-4 shrink-0" /></button> : <p className="whitespace-pre-wrap text-sm leading-5">{message.text}</p>)}
+                              {message.media?.kind === 'image' && <button type="button" onClick={() => setViewedImage(message.media!)} className="mt-1 block overflow-hidden rounded-xl border border-current/15 bg-black/[.08]" aria-label="Expand live image"><img src={`data:${message.media.mimeType};base64,${message.media.payload}`} alt="Live image shared in chat" className="h-36 w-36 object-cover" /></button>}
                               {message.media?.kind === 'audio' && (activeAudioId === message.id ? <audio className="mt-1 h-9 max-w-[220px]" controls src={`data:${message.media.mimeType};base64,${message.media.payload}`} onEnded={() => removeLiveMedia(message.id)} aria-label="One-time audio" /> : <button type="button" onClick={() => setActiveAudioId(message.id)} className="mt-1 flex h-9 max-w-[220px] items-center gap-2 rounded-full border border-current/15 bg-black/[.08] px-3 text-[10px]" aria-label="Listen to one-time audio"><AudioLines className="h-4 w-4" />Tap to listen<span className="max-w-24 truncate opacity-70">{message.media.name}</span></button>)}
                             </div>
                               <div className={`mb-0.5 flex shrink-0 items-center gap-0.5 text-[9px] leading-none ${mine ? 'text-[#51321b]/75' : 'text-[#88827b]'}`}>
@@ -816,7 +881,10 @@ export default function ChatRoom() {
                   <input ref={imageInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="hidden" onChange={event => { sendLiveMedia(event.target.files?.[0]); event.currentTarget.value = ''; }} />
                   <input ref={audioInputRef} type="file" accept="audio/webm,audio/mp4,audio/mpeg,audio/ogg,audio/wav,audio/x-wav" className="hidden" onChange={event => { sendLiveMedia(event.target.files?.[0]); event.currentTarget.value = ''; }} />
                   <div className="chat-composer flex items-end gap-2 rounded-2xl border border-white/[0.09] bg-[#171b20] p-1.5 shadow-[0_8px_30px_rgba(0,0,0,0.18)] transition-colors focus-within:border-orange-400/55 focus-within:ring-2 focus-within:ring-orange-400/10">
-                    <button type="button" disabled={socketStatus !== 'connected'} onClick={() => imageInputRef.current?.click()} className="mb-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl text-[#a49a8d] transition-colors hover:bg-white/[.06] hover:text-amber-200 disabled:opacity-40" aria-label="Share one-time image" title="Live image · up to 1 MB"><ImagePlus className="h-4 w-4" /></button>
+                    <div className="relative mb-0.5">
+                      <button type="button" disabled={socketStatus !== 'connected'} onClick={() => setShareMenuOpen(open => !open)} className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-[#a49a8d] transition-colors hover:bg-white/[.06] hover:text-amber-200 disabled:opacity-40" aria-label="Share image or YouTube video" aria-expanded={shareMenuOpen} title="Share live media"><ImagePlus className="h-4 w-4" /></button>
+                      {shareMenuOpen && <div role="menu" className="share-media-menu absolute bottom-11 left-0 z-30 w-56 rounded-2xl border border-white/[.1] bg-[#15181d]/95 p-1.5 shadow-2xl backdrop-blur-xl"><button type="button" role="menuitem" onClick={() => { setShareMenuOpen(false); imageInputRef.current?.click(); }} className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs text-[#d4cdc4] hover:bg-white/[.06]"><ImagePlus className="h-4 w-4 text-[#e8bd8d]" /><span><span className="block font-medium">Image or GIF</span><span className="mt-0.5 block text-[9px] text-[#8b867f]">Live only · up to 1 MB</span></span></button><button type="button" role="menuitem" onClick={() => { setShareMenuOpen(false); setYoutubeModalOpen(true); }} className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs text-[#d4cdc4] hover:bg-white/[.06]"><Youtube className="h-4 w-4 text-red-400" /><span><span className="block font-medium">Find YouTube video</span><span className="mt-0.5 block text-[9px] text-[#8b867f]">Search and paste a video link</span></span></button></div>}
+                    </div>
                     <button type="button" disabled={socketStatus !== 'connected'} onClick={() => audioInputRef.current?.click()} className="mb-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl text-[#a49a8d] transition-colors hover:bg-white/[.06] hover:text-amber-200 disabled:opacity-40" aria-label="Share one-time audio" title="Live audio · up to 1 MB"><AudioLines className="h-4 w-4" /></button>
                     <textarea ref={composerRef} value={draft} onChange={event => {
                       setDraft(event.target.value.slice(0, 2000));
@@ -847,9 +915,12 @@ export default function ChatRoom() {
       </section>
       {roomCreateOpen && <div className="profile-overlay fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-0 backdrop-blur-sm sm:items-center sm:p-5" onMouseDown={event => { if (event.target === event.currentTarget) setRoomCreateOpen(false); }}><section role="dialog" aria-modal="true" aria-labelledby="room-create-title" className="profile-panel max-h-[92dvh] w-full overflow-y-auto rounded-t-3xl border border-white/[0.09] bg-[#101317] p-5 shadow-[0_28px_100px_rgba(0,0,0,.55)] sm:max-w-xl sm:rounded-3xl"><div className="mb-5 flex items-center justify-between"><div><p className="text-[9px] font-semibold uppercase tracking-[.18em] text-[#c8874e]">Workspace</p><h2 id="room-create-title" className="mt-1 text-sm font-semibold">Create a room</h2></div><button onClick={() => setRoomCreateOpen(false)} className="rounded-lg p-2 text-[#aaa39a] hover:bg-white/[.05]" aria-label="Close"><X className="h-4 w-4" /></button></div><form onSubmit={createRoom} className="space-y-4"><label className="block"><span className="mb-1.5 block text-[11px] text-[#c5bfb7]">Room name</span><input required minLength={2} maxLength={48} value={roomNameDraft} onChange={event => setRoomNameDraft(event.target.value)} placeholder="Design lounge" className="h-10 w-full rounded-xl border border-white/[.08] bg-[#171b20] px-3 text-sm outline-none focus:border-orange-400/50" /></label><fieldset><legend className="mb-2 text-[11px] text-[#c5bfb7]">Choose a room icon</legend><div className="grid grid-cols-4 gap-2 sm:grid-cols-8">{(Object.keys(roomIcons) as RoomIconKey[]).map(icon => <button key={icon} type="button" onClick={() => setRoomIconDraft(icon)} aria-label={roomIconLabels[icon]} title={roomIconLabels[icon]} aria-pressed={roomIconDraft === icon} className={`grid h-10 place-items-center rounded-xl border transition-colors ${roomIconDraft === icon ? 'border-amber-300/45 bg-amber-300/[.1] text-amber-200' : 'border-white/[.07] bg-white/[.02] text-[#8f887f] hover:bg-white/[.05]'}`}><RoomGlyph icon={icon} /></button>)}</div></fieldset><label className="flex items-center gap-2.5 rounded-xl border border-white/[.07] bg-white/[.02] p-3 text-xs text-[#d4cdc4]"><input type="checkbox" checked={roomPrivateDraft} onChange={event => setRoomPrivateDraft(event.target.checked)} className="accent-orange-400" />Private, invite-only room with a password</label>{roomPrivateDraft && <><label className="block"><span className="mb-1.5 block text-[11px] text-[#c5bfb7]">Room password</span><input type="password" required minLength={4} maxLength={72} autoComplete="new-password" value={roomPasswordDraft} onChange={event => setRoomPasswordDraft(event.target.value)} placeholder="At least 4 characters" className="h-10 w-full rounded-xl border border-white/[.08] bg-[#171b20] px-3 text-sm outline-none focus:border-orange-400/50" /></label><div className="max-h-36 space-y-1 overflow-y-auto rounded-xl border border-white/[.06] p-2"><p className="px-1 pb-1 text-[10px] text-[#8f887f]">Invite members who can see this room</p>{contacts.map(contact => <label key={contact.id} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-[#cfc8bf] hover:bg-white/[.03]"><input type="checkbox" checked={privateMemberDraft.includes(contact.id)} onChange={event => setPrivateMemberDraft(current => event.target.checked ? [...current, contact.id] : current.filter(id => id !== contact.id))} className="accent-orange-400" />{contact.username}</label>)}</div></>}<div className="grid gap-3 sm:grid-cols-2"><label className="block"><span className="mb-1.5 block text-[11px] text-[#c5bfb7]">Room banner text</span><input maxLength={180} value={roomBannerTextDraft} onChange={event => setRoomBannerTextDraft(event.target.value)} placeholder="Optional announcement" className="h-10 w-full rounded-xl border border-white/[.08] bg-[#171b20] px-3 text-xs outline-none focus:border-orange-400/50" /></label><label className="block"><span className="mb-1.5 block text-[11px] text-[#c5bfb7]">Banner image URL</span><input type="url" maxLength={500} value={roomBannerImageDraft} onChange={event => setRoomBannerImageDraft(event.target.value)} placeholder="https://…" className="h-10 w-full rounded-xl border border-white/[.08] bg-[#171b20] px-3 text-xs outline-none focus:border-orange-400/50" /></label></div>{roomCreateError && <p role="alert" className="text-xs text-rose-300">{roomCreateError}</p>}<button className="h-10 w-full rounded-xl bg-gradient-to-r from-amber-300 to-orange-500 text-xs font-semibold text-[#28180d]">Create room</button></form></section></div>}
       {roomPassTarget && <div className="profile-overlay fixed inset-0 z-50 grid place-items-center bg-black/65 p-4 backdrop-blur-sm" onMouseDown={event => { if (event.target === event.currentTarget) setRoomPassTarget(null); }}><section role="dialog" aria-modal="true" aria-labelledby="room-password-title" className="profile-panel w-full max-w-sm rounded-3xl border border-white/[.09] bg-[#101317] p-5 shadow-2xl"><div className="mb-4 flex items-center justify-between"><div className="flex items-center gap-2"><LockKeyhole className="h-4 w-4 text-[#e8bd8d]" /><div><p className="text-[9px] uppercase tracking-[.16em] text-[#a58d72]">Private room</p><h2 id="room-password-title" className="text-sm font-semibold">Enter room password</h2></div></div><button onClick={() => setRoomPassTarget(null)} className="rounded-lg p-2 text-[#aaa39a] hover:bg-white/[.05]" aria-label="Close"><X className="h-4 w-4" /></button></div><form onSubmit={joinPrivateRoom} className="space-y-3"><input autoFocus required type="password" value={roomPassDraft} onChange={event => setRoomPassDraft(event.target.value)} placeholder="Room password" autoComplete="current-password" className="h-11 w-full rounded-xl border border-white/[.08] bg-[#171b20] px-3 text-sm outline-none focus:border-orange-400/50" />{roomJoinError && <p role="alert" className="text-xs text-rose-300">{roomJoinError}</p>}<button disabled={roomJoinLoading} className="flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-300 to-orange-500 text-xs font-semibold text-[#28180d] disabled:opacity-50">{roomJoinLoading && <LoaderCircle className="h-4 w-4 animate-spin" />}Enter room</button></form></section></div>}
-      {roomSettingsOpen && selectedRoom && <div className="profile-overlay fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-0 backdrop-blur-sm sm:items-center sm:p-5" onMouseDown={event => { if (event.target === event.currentTarget) setRoomSettingsOpen(false); }}><section role="dialog" aria-modal="true" aria-labelledby="room-settings-title" className="profile-panel max-h-[90dvh] w-full overflow-y-auto rounded-t-3xl border border-white/[.09] bg-[#101317] p-5 shadow-2xl sm:max-w-lg sm:rounded-3xl"><header className="mb-5 flex items-center justify-between"><div><p className="text-[9px] uppercase tracking-[.16em] text-[#a58d72]">Admin controls</p><h2 id="room-settings-title" className="text-sm font-semibold">#{selectedRoom.name} settings</h2></div><button onClick={() => setRoomSettingsOpen(false)} className="rounded-lg p-2 text-[#aaa39a] hover:bg-white/[.05]" aria-label="Close"><X className="h-4 w-4" /></button></header><form onSubmit={saveRoomSettings} className="space-y-4"><fieldset><legend className="mb-2 text-[11px] text-[#c5bfb7]">Room icon</legend><div className="grid grid-cols-4 gap-2 sm:grid-cols-8">{(Object.keys(roomIcons) as RoomIconKey[]).map(icon => <button key={icon} type="button" onClick={() => setRoomSettingsIconDraft(icon)} aria-label={roomIconLabels[icon]} title={roomIconLabels[icon]} aria-pressed={roomSettingsIconDraft === icon} className={`grid h-10 place-items-center rounded-xl border transition-colors ${roomSettingsIconDraft === icon ? 'border-amber-300/45 bg-amber-300/[.1] text-amber-200' : 'border-white/[.07] bg-white/[.02] text-[#8f887f] hover:bg-white/[.05]'}`}><RoomGlyph icon={icon} /></button>)}</div></fieldset><label className="block"><span className="mb-1.5 block text-[11px] text-[#c5bfb7]">Banner text</span><input maxLength={180} value={roomSettingsBannerTextDraft} onChange={event => setRoomSettingsBannerTextDraft(event.target.value)} placeholder="Announcement for this room" className="h-10 w-full rounded-xl border border-white/[.08] bg-[#171b20] px-3 text-xs outline-none focus:border-orange-400/50" /></label><label className="block"><span className="mb-1.5 block text-[11px] text-[#c5bfb7]">Banner image (HTTPS URL)</span><input type="url" maxLength={500} value={roomSettingsBannerImageDraft} onChange={event => setRoomSettingsBannerImageDraft(event.target.value)} placeholder="https://…" className="h-10 w-full rounded-xl border border-white/[.08] bg-[#171b20] px-3 text-xs outline-none focus:border-orange-400/50" /></label>{roomSettingsError && <p role="alert" className="text-xs text-rose-300">{roomSettingsError}</p>}<button disabled={roomSettingsSaving} className="h-10 w-full rounded-xl bg-gradient-to-r from-amber-300 to-orange-500 text-xs font-semibold text-[#28180d] disabled:opacity-50">{roomSettingsSaving ? 'Saving…' : 'Save room banner'}</button></form></section></div>}
+      {roomSettingsOpen && selectedRoom && <div className="profile-overlay fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-0 backdrop-blur-sm sm:items-center sm:p-5" onMouseDown={event => { if (event.target === event.currentTarget) setRoomSettingsOpen(false); }}><section role="dialog" aria-modal="true" aria-labelledby="room-settings-title" className="profile-panel max-h-[90dvh] w-full overflow-y-auto rounded-t-3xl border border-white/[.09] bg-[#101317] p-5 shadow-2xl sm:max-w-lg sm:rounded-3xl"><header className="mb-5 flex items-center justify-between"><div><p className="text-[9px] uppercase tracking-[.16em] text-[#a58d72]">Owner tools</p><h2 id="room-settings-title" className="text-sm font-semibold">#{selectedRoom.name} settings</h2></div><button onClick={() => setRoomSettingsOpen(false)} className="rounded-lg p-2 text-[#aaa39a] hover:bg-white/[.05]" aria-label="Close"><X className="h-4 w-4" /></button></header><form onSubmit={saveRoomSettings} className="space-y-4"><fieldset><legend className="mb-2 text-[11px] text-[#c5bfb7]">Room icon</legend><div className="grid grid-cols-4 gap-2 sm:grid-cols-8">{(Object.keys(roomIcons) as RoomIconKey[]).map(icon => <button key={icon} type="button" onClick={() => setRoomSettingsIconDraft(icon)} aria-label={roomIconLabels[icon]} title={roomIconLabels[icon]} aria-pressed={roomSettingsIconDraft === icon} className={`grid h-10 place-items-center rounded-xl border transition-colors ${roomSettingsIconDraft === icon ? 'border-amber-300/45 bg-amber-300/[.1] text-amber-200' : 'border-white/[.07] bg-white/[.02] text-[#8f887f] hover:bg-white/[.05]'}`}><RoomGlyph icon={icon} /></button>)}</div></fieldset><label className="block"><span className="mb-1.5 block text-[11px] text-[#c5bfb7]">Banner text</span><input maxLength={180} value={roomSettingsBannerTextDraft} onChange={event => setRoomSettingsBannerTextDraft(event.target.value)} placeholder="Announcement for this room" className="h-10 w-full rounded-xl border border-white/[.08] bg-[#171b20] px-3 text-xs outline-none focus:border-orange-400/50" /></label><label className="block"><span className="mb-1.5 block text-[11px] text-[#c5bfb7]">Banner image (HTTPS URL)</span><input type="url" maxLength={500} value={roomSettingsBannerImageDraft} onChange={event => setRoomSettingsBannerImageDraft(event.target.value)} placeholder="https://…" className="h-10 w-full rounded-xl border border-white/[.08] bg-[#171b20] px-3 text-xs outline-none focus:border-orange-400/50" /></label>{roomSettingsError && <p role="alert" className="text-xs text-rose-300">{roomSettingsError}</p>}<button disabled={roomSettingsSaving} className="h-10 w-full rounded-xl bg-gradient-to-r from-amber-300 to-orange-500 text-xs font-semibold text-[#28180d] disabled:opacity-50">{roomSettingsSaving ? 'Saving…' : 'Save room banner'}</button></form></section></div>}
       {birthdayOpen && <div className="profile-overlay fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-0 backdrop-blur-sm sm:items-center sm:p-5" onMouseDown={event => { if (event.target === event.currentTarget) setBirthdayOpen(false); }}><section role="dialog" aria-modal="true" aria-labelledby="birthday-title" className="profile-panel max-h-[85dvh] w-full overflow-y-auto rounded-t-3xl border border-white/[.09] bg-[#101317] shadow-[0_28px_100px_rgba(0,0,0,.55)] sm:max-w-md sm:rounded-3xl"><header className="sticky top-0 z-10 flex items-center justify-between border-b border-white/[.07] bg-[#101317]/95 px-5 py-4 backdrop-blur-xl"><div className="flex items-center gap-2"><Cake className="h-4 w-4 text-[#efad61]" /><div><p className="text-[9px] uppercase tracking-[.16em] text-[#a58d72]">Community</p><h2 id="birthday-title" className="text-sm font-semibold">Member birthdays</h2></div></div><button onClick={() => setBirthdayOpen(false)} className="rounded-lg p-2 text-[#aaa39a] hover:bg-white/[.05]" aria-label="Close birthdays"><X className="h-4 w-4" /></button></header><div className="divide-y divide-white/[.05] p-3">{upcomingBirthdays.length ? upcomingBirthdays.map(({ contact, next, days }) => <button key={contact.id} onClick={() => { setBirthdayOpen(false); void openConversation(contact); }} className="flex w-full items-center gap-3 rounded-xl px-2 py-3 text-left hover:bg-white/[.035]"><UserAvatar username={contact.username} src={contact.profileImage} size="sm" /><span className="min-w-0 flex-1"><span className="flex flex-wrap items-center gap-1"><MemberBadges badges={contact.badges} role={contact.role} /><span className="truncate text-xs font-medium">{contact.username}</span></span><span className="mt-1 block text-[10px] text-[#858079]">{days === 0 ? 'Birthday today · Send a message' : days === 1 ? 'Birthday tomorrow' : `Birthday in ${days} days`}</span></span><time className="text-[11px] text-[#e6bd8d]">{next.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</time></button>) : <p className="p-6 text-center text-xs text-[#8b867f]">No members have shared a birthday yet.</p>}</div></section></div>}
-      {viewedImage && <div className="profile-overlay fixed inset-0 z-[60] grid place-items-center bg-black/85 p-4 backdrop-blur-md" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) { removeLiveMedia(viewedImage.id); setViewedImage(null); } }}><div className="relative max-h-[88dvh] max-w-[92vw] overflow-hidden rounded-2xl border border-white/[.1] bg-[#101317] p-2 shadow-2xl"><button onClick={() => { removeLiveMedia(viewedImage.id); setViewedImage(null); }} className="absolute right-3 top-3 z-10 rounded-full bg-black/60 p-2 text-white" aria-label="Close and consume image"><X className="h-4 w-4" /></button><img src={`data:${viewedImage.mimeType};base64,${viewedImage.payload}`} alt="One-time shared image" className="max-h-[82dvh] max-w-[88vw] rounded-xl object-contain" onError={() => { removeLiveMedia(viewedImage.id); setViewedImage(null); }} /></div></div>}
+      {viewedImage && <div className="profile-overlay fixed inset-0 z-[60] grid place-items-center bg-black/85 p-4 backdrop-blur-md" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setViewedImage(null); }}><div className="relative max-h-[88dvh] max-w-[92vw] overflow-hidden rounded-2xl border border-white/[.1] bg-[#101317] p-2 shadow-2xl"><button onClick={() => setViewedImage(null)} className="absolute right-3 top-3 z-10 rounded-full bg-black/60 p-2 text-white" aria-label="Close image preview"><X className="h-4 w-4" /></button><img src={`data:${viewedImage.mimeType};base64,${viewedImage.payload}`} alt="Live image shared in chat" className="max-h-[82dvh] max-w-[88vw] rounded-xl object-contain" /></div></div>}
+      {youtubeModalOpen && <div className="profile-overlay fixed inset-0 z-[70] grid place-items-center bg-black/65 p-4 backdrop-blur-sm" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setYoutubeModalOpen(false); }}><section role="dialog" aria-modal="true" aria-labelledby="youtube-search-title" className="profile-panel w-full max-w-lg rounded-3xl border border-white/[.1] bg-[#101317] p-5 shadow-2xl sm:p-6"><header className="mb-5 flex items-center justify-between"><div><p className="text-[9px] font-semibold uppercase tracking-[.17em] text-red-300">YouTube</p><h2 id="youtube-search-title" className="mt-1 text-sm font-semibold">Find and share a video</h2></div><button onClick={() => setYoutubeModalOpen(false)} className="rounded-lg p-2 text-[#aaa39a] hover:bg-white/[.05]" aria-label="Close YouTube search"><X className="h-4 w-4" /></button></header><label className="mb-2 block text-[11px] font-medium text-[#c5bfb7]" htmlFor="youtube-search-query">Search on YouTube</label><div className="flex gap-2"><input id="youtube-search-query" value={youtubeSearchQuery} onChange={event => setYoutubeSearchQuery(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && youtubeSearchQuery.trim()) window.open(`https://www.youtube.com/results?search_query=${encodeURIComponent(youtubeSearchQuery.trim())}`, '_blank', 'noopener,noreferrer'); }} placeholder="Artist or video name" className="h-10 min-w-0 flex-1 rounded-xl border border-white/[.08] bg-[#171b20] px-3 text-xs outline-none focus:border-red-400/40" /><a href={youtubeSearchQuery.trim() ? `https://www.youtube.com/results?search_query=${encodeURIComponent(youtubeSearchQuery.trim())}` : undefined} target="_blank" rel="noreferrer" aria-disabled={!youtubeSearchQuery.trim()} className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-red-500 px-3 text-[11px] font-semibold text-white aria-disabled:opacity-40"><Search className="h-3.5 w-3.5" />Search</a></div><p className="mt-2 text-[10px] leading-4 text-[#8b867f]">Search opens YouTube. Copy a video link and paste it here to preview or share it. No API key needed.</p><label className="mb-2 mt-5 block text-[11px] font-medium text-[#c5bfb7]" htmlFor="youtube-video-url">Video link</label><input id="youtube-video-url" type="url" inputMode="url" value={youtubeUrlDraft} onChange={event => setYoutubeUrlDraft(event.target.value)} placeholder="https://youtu.be/…" className="h-10 w-full rounded-xl border border-white/[.08] bg-[#171b20] px-3 text-xs outline-none focus:border-red-400/40" />{youtubeUrlDraft && !youtubeDraftVideoId && <p role="alert" className="mt-2 text-[10px] text-rose-300">Paste a valid YouTube video URL.</p>}{youtubeDraftVideoId && <div className="mt-4 overflow-hidden rounded-2xl border border-white/[.08] bg-black/15"><img src={`https://i.ytimg.com/vi/${youtubeDraftVideoId}/hqdefault.jpg`} alt="YouTube video preview" className="aspect-video w-full object-cover" /><div className="flex flex-wrap gap-2 p-3"><button type="button" onClick={() => setYoutubePreview({ videoId: youtubeDraftVideoId, title: 'YouTube video' })} className="inline-flex h-9 items-center gap-2 rounded-xl border border-white/[.1] px-3 text-[11px] text-[#d4cdc4] hover:bg-white/[.05]"><Play className="h-3.5 w-3.5" />Preview</button><button type="button" onClick={() => playYoutube({ videoId: youtubeDraftVideoId, title: 'YouTube video' })} className="inline-flex h-9 items-center gap-2 rounded-xl bg-red-500 px-3 text-[11px] font-semibold text-white"><Play className="h-3.5 w-3.5" />Play in mini player</button><button type="button" onClick={() => void shareYoutubeLink()} disabled={!selectedContact && !selectedRoom} className="ml-auto inline-flex h-9 items-center gap-2 rounded-xl bg-gradient-to-r from-amber-300 to-orange-500 px-3 text-[11px] font-semibold text-[#28180d] disabled:opacity-40">Share to chat</button></div></div>}</section></div>}
+      {youtubePreview && <div className="profile-overlay fixed inset-0 z-[75] grid place-items-center bg-black/70 p-4 backdrop-blur-sm" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setYoutubePreview(null); }}><section role="dialog" aria-modal="true" aria-labelledby="youtube-preview-title" className="profile-panel w-full max-w-2xl overflow-hidden rounded-3xl border border-white/[.1] bg-[#101317] shadow-2xl"><header className="flex items-center justify-between gap-3 p-4"><div className="flex min-w-0 items-center gap-2"><Youtube className="h-4 w-4 shrink-0 text-red-400" /><h2 id="youtube-preview-title" className="truncate text-sm font-semibold">{youtubePreview.title}</h2></div><button onClick={() => setYoutubePreview(null)} aria-label="Close YouTube preview" className="rounded-lg p-2 text-[#aaa39a] hover:bg-white/[.05]"><X className="h-4 w-4" /></button></header><div className="aspect-video bg-black"><iframe className="h-full w-full" src={`https://www.youtube-nocookie.com/embed/${youtubePreview.videoId}?playsinline=1&rel=0`} title="YouTube video preview" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen /></div><footer className="flex flex-wrap justify-end gap-2 p-4"><button onClick={() => void shareYoutubeVideo(youtubePreview.videoId)} className="h-9 rounded-xl border border-white/[.1] px-3 text-[11px] text-[#d4cdc4]">Share to chat</button><button onClick={() => playYoutube(youtubePreview)} className="inline-flex h-9 items-center gap-2 rounded-xl bg-red-500 px-3 text-[11px] font-semibold text-white"><Play className="h-3.5 w-3.5" />Play floating</button></footer></section></div>}
+      {youtubePlayer && <aside className={`youtube-floating-player fixed bottom-4 right-4 z-[65] overflow-hidden rounded-2xl border border-white/[.14] bg-[#101317] shadow-2xl transition-all ${youtubePlayerMinimized ? 'w-[min(76vw,250px)]' : 'w-[min(90vw,360px)]'}`} aria-label="Floating YouTube player"><header className="flex h-9 items-center gap-2 px-2.5"><Youtube className="h-3.5 w-3.5 shrink-0 text-red-400" /><span className="min-w-0 flex-1 truncate text-[10px] font-medium text-[#d4cdc4]">{youtubePlayer.title}</span><button onClick={() => setYoutubePlayerMinimized(value => !value)} className="rounded-md p-1 text-[#aaa39a] hover:bg-white/[.08]" aria-label={youtubePlayerMinimized ? 'Expand player' : 'Minimize player'}>{youtubePlayerMinimized ? <ChevronUp className="h-3.5 w-3.5" /> : <Minimize2 className="h-3.5 w-3.5" />}</button><button onClick={() => setYoutubePlayer(null)} className="rounded-md p-1 text-[#aaa39a] hover:bg-white/[.08]" aria-label="Stop and close player"><X className="h-3.5 w-3.5" /></button></header><div className="aspect-video bg-black"><iframe className="h-full w-full" src={`https://www.youtube-nocookie.com/embed/${youtubePlayer.videoId}?autoplay=1&playsinline=1&rel=0`} title={youtubePlayer.title} allow="autoplay; encrypted-media; picture-in-picture; web-share" allowFullScreen /></div></aside>}
       {profileTarget && (
         <div className="profile-overlay fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-0 backdrop-blur-sm sm:items-center sm:p-5" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setProfileTarget(null); }}>
           <section role="dialog" aria-modal="true" aria-labelledby="profile-title" className="profile-panel max-h-[92dvh] w-full overflow-y-auto rounded-t-3xl border border-white/[0.09] bg-[#101317] shadow-[0_28px_100px_rgba(0,0,0,0.55)] sm:max-w-lg sm:rounded-3xl">
@@ -859,9 +930,10 @@ export default function ChatRoom() {
             </header>
             {profileLoading ? <div className="grid min-h-56 place-items-center"><LoaderCircle className="h-5 w-5 animate-spin text-[#efa64b]" /></div> : profileError && !profileDetails ? <p role="alert" className="p-6 text-sm text-rose-300">{profileError}</p> : profileDetails && (
               <div className="space-y-5 p-5 sm:p-6">
-                <div className="flex items-center gap-4">
-                  <UserAvatar username={profileDetails.username} src={profileDetails.profileImage} size="xl" />
-                  <div className="min-w-0"><h3 className="truncate text-lg font-semibold text-[#f0e9df]">{profileDetails.username}</h3><div className="mt-1.5"><MemberBadges badges={profileDetails.badges} role={profileDetails.role} /></div></div>
+                <div className="flex flex-col items-center gap-3 text-center">
+                  <UserAvatar username={profileDetails.username} src={profileDetails.profileImage} size="profile" className="ring-4 ring-white/[0.06] shadow-[0_12px_40px_rgba(0,0,0,.22)]" />
+                  {(profileDetails.badges?.length || profileDetails.role === 'admin') ? <MemberBadges badges={profileDetails.badges} role={profileDetails.role} /> : null}
+                  <h3 className="max-w-full break-all text-xl font-semibold text-[#f0e9df]">{profileDetails.username}</h3>
                 </div>
 
                 {profileTarget === user.id ? (
