@@ -4,7 +4,6 @@ const ChatroomUserSchema = new mongoose.Schema({
   username: { type: String, required: true, unique: true, trim: true, lowercase: true, minlength: 3, maxlength: 24 },
   passwordHash: { type: String, required: true, select: false },
   role: { type: String, enum: ['user', 'admin'], default: 'user' },
-  starredUserIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'ChatroomUser' }],
   profileImage: { type: String, trim: true, maxlength: 500, default: '' },
   dateOfBirth: { type: Date, default: null },
   birthdayVisible: { type: Boolean, default: false },

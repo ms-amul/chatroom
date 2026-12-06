@@ -2,20 +2,19 @@
 
 import { FormEvent, KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { io, Socket } from 'socket.io-client';
 import {
-  Cake, Check, ChevronLeft, LoaderCircle,
-  LogOut, MapPin, MessageCircle, MoreHorizontal, Pencil, Search, Send, Shield, Star,
+  Cake, ChevronDown, LoaderCircle, Menu,
+  LogOut, MapPin, MessageCircle, MoreHorizontal, Pencil, Search, Send, Shield,
   UserRound, Wifi, WifiOff, X
 } from 'lucide-react';
 import AuthPanel, { ChatroomUser } from '@/app/components/AuthPanel';
 import MemberBadges from '@/app/components/MemberBadges';
 import UserAvatar from '@/app/components/UserAvatar';
+import { BADGE_LABELS, MEMBER_BADGES, type MemberBadge } from '@/lib/badges';
 
 interface Contact {
   id: string;
   username: string;
-  starred: boolean;
   unreadCount: number;
   lastMessage?: string;
   profileImage?: string;
@@ -42,12 +41,10 @@ interface ChatMessage {
   senderUsername: string;
   text: string;
   sentAt: string;
+  roomId?: string;
 }
 
-interface PresenceUser {
-  id: string;
-  username: string;
-}
+interface ChatRoomInfo { id: string; name: string; description: string; visibility: 'public' | 'private'; memberCount: number; joined: boolean; isDefault: boolean; canManage: boolean }
 
 interface ConversationSummary {
   userId: string;
@@ -64,7 +61,17 @@ export default function ChatRoom() {
   const [messages, setMessages] = useState<Record<string, ChatMessage[]>>({});
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
-  const [peopleTab, setPeopleTab] = useState<'conversations' | 'starred' | 'all'>('conversations');
+  const [peopleTab, setPeopleTab] = useState<'conversations' | 'rooms' | 'all'>('conversations');
+  const [rooms, setRooms] = useState<ChatRoomInfo[]>([]);
+  const [activeRoomId, setActiveRoomId] = useState<string | null>(null);
+  const [roomMessages, setRoomMessages] = useState<Record<string, ChatMessage[]>>({});
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [birthdayOpen, setBirthdayOpen] = useState(false);
+  const [roomCreateOpen, setRoomCreateOpen] = useState(false);
+  const [roomNameDraft, setRoomNameDraft] = useState('');
+  const [roomPrivateDraft, setRoomPrivateDraft] = useState(false);
+  const [privateMemberDraft, setPrivateMemberDraft] = useState<string[]>([]);
+  const [badgeDraft, setBadgeDraft] = useState('');
   const [profileTarget, setProfileTarget] = useState<string | null>(null);
   const [profileDetails, setProfileDetails] = useState<ProfileDetails | null>(null);
   const [profileLoading, setProfileLoading] = useState(false);
@@ -79,25 +86,24 @@ export default function ChatRoom() {
   const [contactsLoading, setContactsLoading] = useState(true);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [messageError, setMessageError] = useState('');
-  const socketRef = useRef<Socket | WebSocket | null>(null);
-  const pendingSendsRef = useRef(new Map<string, string>());
+  const socketRef = useRef<WebSocket | null>(null);
   const selectedIdRef = useRef<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
 
   const selectedContact = contacts.find(contact => contact.id === selectedId) || null;
+  const selectedRoom = rooms.find(room => room.id === activeRoomId) || null;
   const unreadTotal = contacts.reduce((total, contact) => total + contact.unreadCount, 0);
   const visibleContacts = useMemo(() => {
     const query = search.trim().toLowerCase();
     return contacts
       .filter(contact => {
         if (peopleTab === 'conversations' && !contact.lastMessage && !messages[contact.id]?.length) return false;
-        if (peopleTab === 'starred' && !contact.starred) return false;
         return contact.username.toLowerCase().includes(query);
       })
-      .sort((left, right) => Number(onlineIds.has(right.id)) - Number(onlineIds.has(left.id)) || Number(right.starred) - Number(left.starred) || right.unreadCount - left.unreadCount || left.username.localeCompare(right.username));
+      .sort((left, right) => Number(onlineIds.has(right.id)) - Number(onlineIds.has(left.id)) || right.unreadCount - left.unreadCount || left.username.localeCompare(right.username));
   }, [contacts, messages, onlineIds, peopleTab, search]);
-  const activeMessages = selectedId ? messages[selectedId] || [] : [];
+  const activeMessages = selectedRoom ? roomMessages[selectedRoom.id] || [] : selectedId ? messages[selectedId] || [] : [];
   const upcomingBirthdays = useMemo(() => contacts
     .filter(contact => contact.birthday)
     .map(contact => {
@@ -108,15 +114,12 @@ export default function ChatRoom() {
       if (next < today) next = new Date(today.getFullYear() + 1, month - 1, day);
       return { contact, next, days: Math.round((next.getTime() - today.getTime()) / 86_400_000) };
     })
-    .sort((left, right) => left.days - right.days)
-    .slice(0, 5), [contacts]);
+    .sort((left, right) => left.days - right.days), [contacts]);
 
   const markConversationRead = (peerId: string) => {
     const realtime = socketRef.current;
     if (realtime instanceof WebSocket && realtime.readyState === WebSocket.OPEN) {
       realtime.send(JSON.stringify({ type: 'chat:read', userId: peerId }));
-    } else if (realtime && 'emit' in realtime) {
-      realtime.emit('chat:read', { userId: peerId });
     }
   };
 
@@ -163,6 +166,12 @@ export default function ChatRoom() {
         markConversationRead(peerId);
       }
     };
+    const handleRoomMessage = (roomId: string, message: ChatMessage) => {
+      setRoomMessages(current => {
+        const existing = current[roomId] || [];
+        return existing.some(item => item.id === message.id) ? current : { ...current, [roomId]: [...existing, { ...message, roomId }] };
+      });
+    };
     const handleUnread = (notice: { userId: string; unreadCount: number }) => {
       if (selectedIdRef.current === notice.userId) return;
       setContacts(current => current.map(contact => contact.id === notice.userId ? { ...contact, unreadCount: notice.unreadCount } : contact));
@@ -181,10 +190,6 @@ export default function ChatRoom() {
       }
     };
 
-    const useVercelTransport = process.env.NEXT_PUBLIC_CHAT_TRANSPORT === 'vercel'
-      || (process.env.NODE_ENV === 'production' && process.env.NEXT_PUBLIC_CHAT_TRANSPORT !== 'socketio');
-
-    if (useVercelTransport) {
       let reconnectDelay = 1000;
       let reconnectTimer: number | undefined;
       let heartbeatTimer: number | undefined;
@@ -218,18 +223,10 @@ export default function ChatRoom() {
               });
             } else if (message.type === 'chat:message') {
               handleIncomingMessage(message.message);
+            } else if (message.type === 'room:message') {
+              handleRoomMessage(message.roomId, message.message);
             } else if (message.type === 'chat:unread') {
               handleUnread(message);
-            } else if (message.type === 'chat:sent') {
-              const sentText = pendingSendsRef.current.get(message.clientId);
-              pendingSendsRef.current.delete(message.clientId);
-              if (!message.success) {
-                setMessageError(message.error || 'Message could not be sent.');
-                if (sentText) setDraft(current => current || sentText);
-              } else {
-                setDraft('');
-                if (composerRef.current) composerRef.current.style.height = '42px';
-              }
             } else if (message.type === 'chat:error') {
               setSocketIssue(message.error || 'Realtime service error.');
             }
@@ -265,35 +262,15 @@ export default function ChatRoom() {
         const realtime = socketRef.current;
         if (realtime instanceof WebSocket) realtime.close();
       };
-    } else {
-      const socket = io({ auth: { token }, reconnection: true, reconnectionAttempts: Infinity, timeout: 10000 });
-      socketRef.current = socket;
-      socket.on('connect', () => {
-        setSocketStatus('connected');
-        setSocketIssue('');
-        void syncActiveConversation();
-      });
-      socket.on('disconnect', () => {
-        setSocketStatus('disconnected');
-        setOnlineIds(new Set());
-      });
-      socket.on('connect_error', (error: Error) => {
-        setSocketStatus('disconnected');
-        setSocketIssue(error.message);
-      });
-      socket.on('presence:list', (presence: PresenceUser[]) => handlePresence(presence.map(person => person.id)));
-      socket.on('chat:message', handleIncomingMessage);
-      socket.on('chat:unread', handleUnread);
-      disposeRealtime = () => socket.disconnect();
-    }
-
     Promise.all([
       fetch('/api/chat/users', { headers: { Authorization: `Bearer ${token}` } }).then(response => response.json()),
-      fetch('/api/chat/conversations', { headers: { Authorization: `Bearer ${token}` } }).then(response => response.json())
+      fetch('/api/chat/conversations', { headers: { Authorization: `Bearer ${token}` } }).then(response => response.json()),
+      fetch('/api/chat/rooms', { headers: { Authorization: `Bearer ${token}` } }).then(response => response.json())
     ])
-      .then(([usersData, conversationsData]: [
+      .then(([usersData, conversationsData, roomsData]: [
         { success: boolean; users: Array<Omit<Contact, 'unreadCount' | 'lastMessage'>> },
-        { success: boolean; conversations: ConversationSummary[] }
+        { success: boolean; conversations: ConversationSummary[] },
+        { success: boolean; rooms: ChatRoomInfo[] }
       ]) => {
         if (cancelled || !usersData.success) return;
         const summaries = new Map(conversationsData.conversations.map(conversation => [conversation.userId, conversation]));
@@ -301,6 +278,12 @@ export default function ChatRoom() {
           const summary = summaries.get(contact.id);
           return { ...contact, unreadCount: summary?.unreadCount || 0, lastMessage: summary?.lastMessage?.text };
         }));
+        if (roomsData.success) setRooms(roomsData.rooms);
+        const lounge = roomsData.rooms?.find(room => room.isDefault);
+        if (lounge && !selectedIdRef.current) {
+          setActiveRoomId(lounge.id);
+          fetch(`/api/chat/rooms/${lounge.id}/messages`, { headers: { Authorization: `Bearer ${token}` } }).then(response => response.json()).then(data => { if (data.success) setRoomMessages(current => ({ ...current, [lounge.id]: data.messages })); }).catch(() => undefined);
+        }
       })
       .catch(() => undefined)
       .finally(() => { if (!cancelled) setContactsLoading(false); });
@@ -314,7 +297,7 @@ export default function ChatRoom() {
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-  }, [messages, selectedId]);
+  }, [messages, roomMessages, selectedId, activeRoomId]);
 
   const onAuthenticated = (nextToken: string, nextUser: ChatroomUser) => {
     localStorage.setItem('chatroom-token', nextToken);
@@ -326,7 +309,6 @@ export default function ChatRoom() {
   const logout = () => {
     const realtime = socketRef.current;
     if (realtime instanceof WebSocket) realtime.close();
-    else realtime?.disconnect();
     socketRef.current = null;
     localStorage.removeItem('chatroom-token');
     setToken(null);
@@ -337,19 +319,30 @@ export default function ChatRoom() {
     selectedIdRef.current = null;
   };
 
-  const toggleStar = async (contact: Contact) => {
-    const nextStarred = !contact.starred;
-    setContacts(current => current.map(item => item.id === contact.id ? { ...item, starred: nextStarred } : item));
-    try {
-      const response = await fetch('/api/chat/users', {
-        method: 'PATCH',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: contact.id, starred: nextStarred })
-      });
-      if (!response.ok) throw new Error('Unable to update favorite');
-    } catch {
-      setContacts(current => current.map(item => item.id === contact.id ? { ...item, starred: contact.starred } : item));
+  const openRoom = async (room: ChatRoomInfo) => {
+    let joined = room.joined;
+    if (!joined) {
+      const join = await fetch(`/api/chat/rooms/${room.id}`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
+      const result = await join.json();
+      if (!join.ok) { setMessageError(result.error || 'Unable to join this room.'); return; }
+      joined = true;
+      setRooms(current => current.map(item => item.id === room.id ? { ...item, joined: true, memberCount: item.memberCount + 1 } : item));
     }
+    setSelectedId(null); selectedIdRef.current = null; setActiveRoomId(room.id); setSidebarOpen(false); setMessageError('');
+    try {
+      const response = await fetch(`/api/chat/rooms/${room.id}/messages`, { headers: { Authorization: `Bearer ${token}` } });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Unable to load room history.');
+      setRoomMessages(current => ({ ...current, [room.id]: data.messages }));
+    } catch (error) { setMessageError(error instanceof Error ? error.message : 'Unable to load room history.'); }
+  };
+
+  const createRoom = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const response = await fetch('/api/chat/rooms', { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ name: roomNameDraft, visibility: roomPrivateDraft ? 'private' : 'public', memberIds: privateMemberDraft }) });
+    const data = await response.json();
+    if (!response.ok) { setMessageError(data.error || 'Unable to create room.'); return; }
+    setRooms(current => [...current, data.room]); setRoomCreateOpen(false); setRoomNameDraft(''); setRoomPrivateDraft(false); setPrivateMemberDraft([]); void openRoom(data.room);
   };
 
   const openProfile = async (userId: string) => {
@@ -400,9 +393,22 @@ export default function ChatRoom() {
     }
   };
 
+  const updateMemberBadge = async (badge: string, grant: boolean) => {
+    if (!profileDetails || !profileTarget || profileTarget === user?.id || !MEMBER_BADGES.includes(badge as MemberBadge)) return;
+    const badges = grant ? [...new Set([...(profileDetails.badges || []), badge])] : (profileDetails.badges || []).filter(value => value !== badge);
+    const response = await fetch('/api/admin/users/' + profileTarget, { method: 'PATCH', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ badges }) });
+    const data = await response.json();
+    if (!response.ok) { setProfileError(data.error || 'Unable to update member badges.'); return; }
+    setProfileDetails(current => current ? { ...current, badges: data.user.badges } : current);
+    setContacts(current => current.map(contact => contact.id === profileTarget ? { ...contact, badges: data.user.badges } : contact));
+    setBadgeDraft('');
+  };
+
   const openConversation = async (contact: Contact) => {
     selectedIdRef.current = contact.id;
     setSelectedId(contact.id);
+    setActiveRoomId(null);
+    setSidebarOpen(false);
     setDraft('');
     setMessageError('');
     setHistoryLoading(true);
@@ -425,10 +431,11 @@ export default function ChatRoom() {
   const sendMessage = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const text = draft.trim();
-    if (!text || !selectedContact) return;
+    if (!text || (!selectedContact && !selectedRoom)) return;
     setMessageError('');
     try {
-      const response = await fetch('/api/chat/conversations/' + selectedContact.id, {
+      const endpoint = selectedRoom ? `/api/chat/rooms/${selectedRoom.id}/messages` : '/api/chat/conversations/' + selectedContact!.id;
+      const response = await fetch(endpoint, {
         method: 'POST',
         headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
         body: JSON.stringify({ text })
@@ -436,11 +443,14 @@ export default function ChatRoom() {
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.error || 'Message could not be sent.');
       const savedMessage = data.message as ChatMessage;
-      setMessages(current => {
-        const existing = current[selectedContact.id] || [];
-        return existing.some(message => message.id === savedMessage.id) ? current : { ...current, [selectedContact.id]: [...existing, savedMessage] };
-      });
-      setContacts(current => current.map(contact => contact.id === selectedContact.id ? { ...contact, lastMessage: savedMessage.text } : contact));
+      if (selectedRoom) setRoomMessages(current => ({ ...current, [selectedRoom.id]: [...(current[selectedRoom.id] || []), { ...savedMessage, roomId: selectedRoom.id }] }));
+      else {
+        setMessages(current => {
+          const existing = current[selectedContact!.id] || [];
+          return existing.some(message => message.id === savedMessage.id) ? current : { ...current, [selectedContact!.id]: [...existing, savedMessage] };
+        });
+        setContacts(current => current.map(contact => contact.id === selectedContact!.id ? { ...contact, lastMessage: savedMessage.text } : contact));
+      }
       setDraft('');
       if (composerRef.current) composerRef.current.style.height = '42px';
     } catch (error) {
@@ -461,14 +471,15 @@ export default function ChatRoom() {
   if (!user || !token) return <AuthPanel onAuthenticated={onAuthenticated} />;
 
   return (
-    <main className="flex h-[100dvh] overflow-hidden bg-[#090b0e] text-[#eee9e2]">
-      <aside className={`flex w-full shrink-0 flex-col border-r border-white/[0.08] bg-[#0f1216] md:w-[330px] md:max-w-[38vw] ${selectedId ? 'hidden md:flex' : 'flex'}`}>
+    <main className="relative flex h-[100dvh] overflow-hidden bg-[#090b0e] text-[#eee9e2]">
+      {sidebarOpen && <button className="fixed inset-0 z-30 cursor-default bg-black/60 backdrop-blur-[2px]" aria-label="Close sidebar" onClick={() => setSidebarOpen(false)} />}
+      <aside className={`fixed inset-y-0 left-0 z-40 flex w-[min(88vw,360px)] shrink-0 flex-col border-r border-white/[0.08] bg-[#0f1216] shadow-[24px_0_80px_rgba(0,0,0,.45)] transition-transform duration-300 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
         <header className="flex h-[72px] shrink-0 items-center justify-between border-b border-white/[0.07] px-4 sm:px-5">
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-amber-300 to-orange-500 text-[#29170d]"><MessageCircle className="h-4 w-4" /></div>
             <div>
               <h1 className="flex items-center gap-2 text-sm font-semibold tracking-tight">
-                Chatroom
+                <button onClick={() => setSidebarOpen(false)} className="rounded-md">Chatroom</button>
                 {unreadTotal > 0 && <span className="rounded-full bg-amber-400 px-1.5 py-0.5 text-[10px] font-bold leading-none text-[#25170c]">{unreadTotal}</span>}
               </h1>
               <p className="mt-0.5 text-[10px] text-[#89857f]">Live conversations · 7-day history</p>
@@ -490,7 +501,7 @@ export default function ChatRoom() {
         <nav aria-label="Chat sections" className="mx-3 mb-3 grid grid-cols-3 gap-1 rounded-xl border border-white/[0.08] bg-[#111519] p-1">
           {([
             { id: 'conversations', label: 'Chats', count: contacts.filter(contact => Boolean(contact.lastMessage || messages[contact.id]?.length)).length, title: 'Conversations' },
-            { id: 'starred', label: 'Starred', count: contacts.filter(contact => contact.starred).length, title: 'Starred friends' },
+            { id: 'rooms', label: 'Rooms', count: rooms.length, title: 'Chat rooms' },
             { id: 'all', label: 'All users', count: contacts.length, title: 'All users' }
           ] as const).map(tab => (
             <button key={tab.id} type="button" onClick={() => setPeopleTab(tab.id)} aria-pressed={peopleTab === tab.id} title={tab.title}
@@ -502,9 +513,14 @@ export default function ChatRoom() {
         </nav>
 
         <div className="flex items-center justify-between px-5 pb-2 pt-1">
-          <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#79756f]">People</span>
+          <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#79756f]">{peopleTab === 'rooms' ? 'Chat rooms' : 'People'}</span>
           <span className="text-[10px] tabular-nums text-[#79756f]">{onlineIds.size}</span>
         </div>
+
+        {peopleTab === 'rooms' ? <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
+          {rooms.map(room => <button key={room.id} onClick={() => void openRoom(room)} className={`mb-1 flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left transition-colors ${activeRoomId === room.id ? 'bg-[#2a2119]' : 'hover:bg-white/[0.035]'}`}><span className="grid h-9 w-9 place-items-center rounded-xl border border-white/[0.07] bg-white/[0.03] text-[#e7ae6b]">#</span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{room.name}{room.visibility === 'private' && <span className="ml-1 text-[9px] text-[#827c74]">Private</span>}</span><span className="mt-0.5 block truncate text-[10px] text-[#817c75]">{room.memberCount} members · {room.description || 'Room chat'}</span></span></button>)}
+          {user.role === 'admin' && <button onClick={() => setRoomCreateOpen(true)} className="mx-2 mt-2 w-[calc(100%-1rem)] rounded-xl border border-dashed border-white/[0.12] py-2.5 text-xs text-[#c9a276] hover:border-amber-300/30 hover:bg-amber-300/[0.04]">+ Create a room</button>}
+        </div> : <>
 
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-3">
           {contactsLoading ? (
@@ -519,13 +535,11 @@ export default function ChatRoom() {
                     ? 'Realtime service is offline'
                     : peopleTab === 'conversations'
                       ? 'No conversations yet. Choose All users to start a chat.'
-                      : peopleTab === 'starred'
-                        ? 'No starred friends yet. Star someone from All users.'
-                        : 'No other users are registered yet.'}
+                      : 'No other users are registered yet.'}
               </p>
               <p className="mt-1 text-[11px] leading-5 text-[#77736d]">
                 {socketStatus === 'unconfigured'
-                  ? 'Set NEXT_PUBLIC_CHAT_TRANSPORT=vercel in Vercel, then redeploy.'
+                  ? 'Enable Fluid Compute and confirm MONGODB_URI and JWT_SECRET are set in Vercel.'
                   : socketStatus === 'disconnected'
                     ? socketIssue || 'Check that Fluid Compute and the realtime route are enabled.'
                     : peopleTab === 'all'
@@ -545,21 +559,17 @@ export default function ChatRoom() {
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-                      <span className="max-w-full truncate text-sm font-medium text-[#e7e1d9]">{contact.username}</span>
                       <MemberBadges badges={contact.badges} role={contact.role} />
+                      <span className="max-w-full truncate text-sm font-medium text-[#e7e1d9]">{contact.username}</span>
                       {contact.unreadCount > 0 && <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-amber-400 px-1 text-[10px] font-bold text-[#25170c]" aria-label={contact.unreadCount + ' unread messages'}>{contact.unreadCount}</span>}
-                      {contact.starred && <Star className="h-3 w-3 shrink-0 fill-amber-400 text-amber-400" />}
                     </span>
                     <span className="mt-0.5 block truncate text-xs text-[#8b867f]">{preview}</span>
                   </span>
                 </button>
-                <button onClick={() => toggleStar(contact)} aria-label={contact.starred ? `Unstar ${contact.username}` : `Star ${contact.username}`} title={contact.starred ? 'Remove favorite' : 'Add favorite'} className="mr-1 rounded-lg p-2 text-[#77736d] transition-colors hover:text-amber-400">
-                  <Star className={`h-4 w-4 ${contact.starred ? 'fill-amber-400 text-amber-400' : ''}`} />
-                </button>
               </div>
             );
           })}
-        </div>
+        </div></>}
 
         <footer className="flex shrink-0 items-center justify-between border-t border-white/[0.07] px-4 py-3">
           <button type="button" onClick={() => void openProfile(user.id)} className="flex min-w-0 items-center gap-2.5 rounded-xl text-left transition-opacity hover:opacity-80" aria-label="Edit your profile">
@@ -576,20 +586,21 @@ export default function ChatRoom() {
         </footer>
       </aside>
 
-      <section className={`min-w-0 flex-1 flex-col ${selectedId ? 'flex' : 'hidden md:flex'}`}>
-        {selectedContact ? (
+      <section className="min-w-0 flex-1 flex flex-col">
+        {selectedContact || selectedRoom ? (
           <>
             <header className="flex h-[72px] shrink-0 items-center gap-3 border-b border-white/[0.07] bg-[#0f1216] px-3 sm:px-6">
-              <button onClick={() => { selectedIdRef.current = null; setSelectedId(null); }} className="rounded-lg p-2 text-[#99928a] hover:bg-white/[0.05] md:hidden" aria-label="Back to people"><ChevronLeft className="h-5 w-5" /></button>
-              <span className="relative">
+              <button onClick={() => setSidebarOpen(true)} className="rounded-lg p-2 text-[#99928a] hover:bg-white/[0.05]" aria-label="Open sidebar"><Menu className="h-5 w-5" /></button>
+              {selectedContact ? <span className="relative">
                 <UserAvatar username={selectedContact.username} src={selectedContact.profileImage} size="md" />
                 <span className={"absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-[#0f1216] " + (onlineIds.has(selectedContact.id) ? "bg-emerald-400" : "bg-[#77736d]")} />
-              </span>
+              </span> : <span className="grid h-10 w-10 place-items-center rounded-xl border border-white/[0.07] bg-white/[0.03] text-lg text-[#e7ae6b]">#</span>}
               <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-1.5"><h2 className="truncate text-sm font-semibold">{selectedContact.username}</h2><MemberBadges badges={selectedContact.badges} role={selectedContact.role} /></div>
-                <p className={"text-[11px] " + (onlineIds.has(selectedContact.id) ? "text-emerald-400" : "text-[#8b867f]")}>{onlineIds.has(selectedContact.id) ? "Online now" : "Offline"}</p>
+                {selectedContact ? <><div className="flex flex-wrap items-center gap-1.5"><MemberBadges badges={selectedContact.badges} role={selectedContact.role} /><h2 className="truncate text-sm font-semibold">{selectedContact.username}</h2></div><p className={"text-[11px] " + (onlineIds.has(selectedContact.id) ? "text-emerald-400" : "text-[#8b867f]")}>{onlineIds.has(selectedContact.id) ? "Online now" : "Offline"}</p></> : <><h2 className="truncate text-sm font-semibold">{selectedRoom!.name}</h2><p className="text-[11px] text-[#8b867f]">{selectedRoom!.memberCount} members · {selectedRoom!.visibility === 'private' ? 'Private room' : 'Everyone can join'}</p></>}
               </div>
-              <button onClick={() => void openProfile(selectedContact.id)} className="rounded-lg border border-white/[0.07] p-2 text-[#aaa39a] transition-colors hover:border-amber-300/20 hover:bg-white/[0.05] hover:text-amber-200" aria-label="View profile and account details" title="Profile and details"><MoreHorizontal className="h-5 w-5" /></button>
+              <button onClick={() => setBirthdayOpen(true)} className="rounded-lg border border-white/[0.07] p-2 text-[#aaa39a] transition-colors hover:border-amber-300/20 hover:bg-white/[0.05] hover:text-amber-200" aria-label="Member birthdays" title="Member birthdays"><Cake className="h-4 w-4" /></button>
+              {selectedContact && <button onClick={() => void openProfile(selectedContact.id)} className="rounded-lg border border-white/[0.07] p-2 text-[#aaa39a] transition-colors hover:border-amber-300/20 hover:bg-white/[0.05] hover:text-amber-200" aria-label="View profile and account details" title="Profile and details"><MoreHorizontal className="h-5 w-5" /></button>}
+              <button onClick={() => { setSelectedId(null); selectedIdRef.current = null; setActiveRoomId(null); }} className="rounded-lg p-2 text-[#99928a] hover:bg-white/[0.05]" aria-label="Minimize chat" title="Minimize chat"><ChevronDown className="h-5 w-5" /></button>
             </header>
 
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5 sm:px-8">
@@ -599,8 +610,8 @@ export default function ChatRoom() {
                 ) : activeMessages.length === 0 ? (
                   <div className="my-auto text-center">
                     <span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-white/[0.08] bg-white/[0.025] text-[#efa64b]"><MessageCircle className="h-6 w-6" /></span>
-                    <h3 className="text-sm font-semibold text-[#e7e1d9]">You’re connected with {selectedContact.username}</h3>
-                    <p className="mt-1 text-xs text-[#8b867f]">Say hello to start a conversation.</p>
+                    <h3 className="text-sm font-semibold text-[#e7e1d9]">{selectedRoom ? `Welcome to ${selectedRoom.name}` : `Your chat with ${selectedContact?.username}`}</h3>
+                    <p className="mt-1 text-xs text-[#8b867f]">{selectedRoom ? selectedRoom.description || 'Start the conversation with everyone in this room.' : 'Say hello to start a conversation.'}</p>
                   </div>
                 ) : (
                   <div className="space-y-3">
@@ -609,11 +620,11 @@ export default function ChatRoom() {
                       return (
                         <div key={message.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
                           <div className={`max-w-[86%] break-words rounded-2xl px-3.5 py-2 sm:max-w-[70%] ${mine ? 'rounded-br-md bg-gradient-to-br from-amber-300 via-orange-400 to-orange-500 text-[#28180d]' : 'rounded-bl-md border border-white/[0.06] bg-[#171b20] text-[#e8e1d9]'}`}>
+                            {selectedRoom && <div className={`mb-1 flex items-center gap-1 text-[9px] font-semibold ${mine ? 'text-[#573720]' : 'text-[#bd9d78]'}`}><MemberBadges badges={mine ? user.badges : contacts.find(contact => contact.id === message.senderId)?.badges} role={mine ? user.role : contacts.find(contact => contact.id === message.senderId)?.role} /><span>{mine ? 'You' : message.senderUsername}</span></div>}
                             <div className="flex items-end gap-2">
                             <p className="whitespace-pre-wrap text-sm leading-5">{message.text}</p>
                               <div className={`mb-0.5 flex shrink-0 items-center gap-0.5 text-[9px] leading-none ${mine ? 'text-[#51321b]/75' : 'text-[#88827b]'}`}>
                                 <time>{new Date(message.sentAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</time>
-                                {mine && <Check className="h-3 w-3" />}
                               </div>
                             </div>
                           </div>
@@ -640,17 +651,18 @@ export default function ChatRoom() {
                     </button>
                   </div>
                                     <div className="flex items-center justify-between px-2 pt-1 text-[9px] text-[#8b867f]">
-                    <span className="hidden sm:inline">Enter to send <span className="text-[#625e58]">?</span> Shift + Enter for a new line</span>
+                    <span className="hidden sm:inline">Enter to send <span className="text-[#625e58]">&middot;</span> Shift + Enter for a new line</span>
                     <span className="tabular-nums sm:ml-auto">{draft.length}<span className="text-[#625e58]">/2000</span></span>
                   </div>
               </form>
             </div>
           </>
         ) : (
-          <div className="hidden h-full flex-col items-center justify-center overflow-y-auto px-5 py-8 text-center md:flex">
+          <div className="flex h-full flex-col items-center justify-center overflow-y-auto px-5 py-8 text-center">
             <span className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-white/[0.08] bg-white/[0.025] text-[#efa64b]"><MessageCircle className="h-6 w-6" /></span>
             <h2 className="text-base font-semibold text-[#e7e1d9]">Your conversations</h2>
             <p className="mt-1 max-w-xs text-sm text-[#8b867f]">Choose someone to open your conversation.</p>
+            <div className="mt-4 flex items-center gap-2"><button onClick={() => setSidebarOpen(true)} className="inline-flex items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.025] px-3 py-2 text-xs text-[#d5cec5] hover:bg-white/[0.06]"><Menu className="h-4 w-4" />Open chats</button><button onClick={() => setBirthdayOpen(true)} className="inline-flex items-center gap-2 rounded-xl border border-amber-300/15 bg-amber-300/[0.05] px-3 py-2 text-xs text-[#e8bd8d] hover:bg-amber-300/[0.1]"><Cake className="h-4 w-4" />Birthdays</button></div>
             {unreadTotal > 0 && <p className="mt-2 text-xs text-[#efa64b]">{unreadTotal} unread message{unreadTotal === 1 ? '' : 's'} from past conversations</p>}
 
             <section className="mt-8 w-full max-w-lg rounded-2xl border border-white/[0.07] bg-[#101317] p-4 text-left shadow-[0_18px_60px_rgba(0,0,0,0.2)] sm:p-5">
@@ -660,17 +672,19 @@ export default function ChatRoom() {
               </div>
               {upcomingBirthdays.length ? <div className="divide-y divide-white/[0.05]">
                 {upcomingBirthdays.map(({ contact, next, days }) => (
-                  <div key={contact.id} className="flex items-center gap-3 py-2.5 first:pt-1 last:pb-0">
+                  <button key={contact.id} onClick={() => { setBirthdayOpen(false); void openConversation(contact); }} className="flex w-full items-center gap-3 py-2.5 text-left first:pt-1 last:pb-0 hover:bg-white/[0.025]">
                     <UserAvatar username={contact.username} src={contact.profileImage} size="sm" />
                     <div className="min-w-0 flex-1"><p className="truncate text-xs font-medium text-[#d8d1c8]">{contact.username}</p><MemberBadges badges={contact.badges} role={contact.role} /></div>
                     <div className="text-right"><time className="block text-[11px] font-medium text-[#e6bd8d]">{next.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</time><span className="text-[9px] text-[#77736d]">{days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : `In ${days} days`}</span></div>
-                  </div>
+                  </button>
                 ))}
               </div> : <p className="rounded-xl bg-white/[0.025] px-3 py-3 text-[11px] leading-5 text-[#858079]">No upcoming birthdays are shared yet. You can add yours from your profile.</p>}
             </section>
           </div>
         )}
       </section>
+      {roomCreateOpen && <div className="profile-overlay fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-0 backdrop-blur-sm sm:items-center sm:p-5" onMouseDown={event => { if (event.target === event.currentTarget) setRoomCreateOpen(false); }}><section role="dialog" aria-modal="true" aria-labelledby="room-create-title" className="profile-panel max-h-[90dvh] w-full overflow-y-auto rounded-t-3xl border border-white/[0.09] bg-[#101317] p-5 shadow-[0_28px_100px_rgba(0,0,0,.55)] sm:max-w-md sm:rounded-3xl"><div className="mb-5 flex items-center justify-between"><div><p className="text-[9px] font-semibold uppercase tracking-[.18em] text-[#c8874e]">Workspace</p><h2 id="room-create-title" className="mt-1 text-sm font-semibold">Create a room</h2></div><button onClick={() => setRoomCreateOpen(false)} className="rounded-lg p-2 text-[#aaa39a] hover:bg-white/[.05]" aria-label="Close"><X className="h-4 w-4" /></button></div><form onSubmit={createRoom} className="space-y-4"><label className="block"><span className="mb-1.5 block text-[11px] text-[#c5bfb7]">Room name</span><input required minLength={2} maxLength={48} value={roomNameDraft} onChange={event => setRoomNameDraft(event.target.value)} placeholder="Design lounge" className="h-10 w-full rounded-xl border border-white/[.08] bg-[#171b20] px-3 text-sm outline-none focus:border-orange-400/50" /></label><label className="flex items-center gap-2.5 rounded-xl border border-white/[.07] bg-white/[.02] p-3 text-xs text-[#d4cdc4]"><input type="checkbox" checked={roomPrivateDraft} onChange={event => setRoomPrivateDraft(event.target.checked)} className="accent-orange-400" />Private, invite-only room</label>{roomPrivateDraft && <div className="max-h-40 space-y-1 overflow-y-auto rounded-xl border border-white/[.06] p-2"><p className="px-1 pb-1 text-[10px] text-[#8f887f]">Invite members</p>{contacts.map(contact => <label key={contact.id} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-[#cfc8bf] hover:bg-white/[.03]"><input type="checkbox" checked={privateMemberDraft.includes(contact.id)} onChange={event => setPrivateMemberDraft(current => event.target.checked ? [...current, contact.id] : current.filter(id => id !== contact.id))} className="accent-orange-400" />{contact.username}</label>)}</div>}<button className="h-10 w-full rounded-xl bg-gradient-to-r from-amber-300 to-orange-500 text-xs font-semibold text-[#28180d]">Create room</button></form></section></div>}
+      {birthdayOpen && <div className="profile-overlay fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-0 backdrop-blur-sm sm:items-center sm:p-5" onMouseDown={event => { if (event.target === event.currentTarget) setBirthdayOpen(false); }}><section role="dialog" aria-modal="true" aria-labelledby="birthday-title" className="profile-panel max-h-[85dvh] w-full overflow-y-auto rounded-t-3xl border border-white/[.09] bg-[#101317] shadow-[0_28px_100px_rgba(0,0,0,.55)] sm:max-w-md sm:rounded-3xl"><header className="sticky top-0 z-10 flex items-center justify-between border-b border-white/[.07] bg-[#101317]/95 px-5 py-4 backdrop-blur-xl"><div className="flex items-center gap-2"><Cake className="h-4 w-4 text-[#efad61]" /><div><p className="text-[9px] uppercase tracking-[.16em] text-[#a58d72]">Community</p><h2 id="birthday-title" className="text-sm font-semibold">Member birthdays</h2></div></div><button onClick={() => setBirthdayOpen(false)} className="rounded-lg p-2 text-[#aaa39a] hover:bg-white/[.05]" aria-label="Close birthdays"><X className="h-4 w-4" /></button></header><div className="divide-y divide-white/[.05] p-3">{upcomingBirthdays.length ? upcomingBirthdays.map(({ contact, next, days }) => <button key={contact.id} onClick={() => { setBirthdayOpen(false); void openConversation(contact); }} className="flex w-full items-center gap-3 rounded-xl px-2 py-3 text-left hover:bg-white/[.035]"><UserAvatar username={contact.username} src={contact.profileImage} size="sm" /><span className="min-w-0 flex-1"><span className="flex flex-wrap items-center gap-1"><MemberBadges badges={contact.badges} role={contact.role} /><span className="truncate text-xs font-medium">{contact.username}</span></span><span className="mt-1 block text-[10px] text-[#858079]">{days === 0 ? 'Birthday today · Send a message' : days === 1 ? 'Birthday tomorrow' : `Birthday in ${days} days`}</span></span><time className="text-[11px] text-[#e6bd8d]">{next.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</time></button>) : <p className="p-6 text-center text-xs text-[#8b867f]">No members have shared a birthday yet.</p>}</div></section></div>}
       {profileTarget && (
         <div className="profile-overlay fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-0 backdrop-blur-sm sm:items-center sm:p-5" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setProfileTarget(null); }}>
           <section role="dialog" aria-modal="true" aria-labelledby="profile-title" className="profile-panel max-h-[92dvh] w-full overflow-y-auto rounded-t-3xl border border-white/[0.09] bg-[#101317] shadow-[0_28px_100px_rgba(0,0,0,0.55)] sm:max-w-lg sm:rounded-3xl">
@@ -695,6 +709,7 @@ export default function ChatRoom() {
                   </form>
                 ) : (
                   <div className="space-y-4 border-t border-white/[0.07] pt-5">
+                    {user.role === 'admin' && <section className="rounded-xl border border-white/[0.07] bg-white/[0.02] p-3"><p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-[#a69a89]">Member badges</p><div className="flex flex-wrap items-center gap-1.5">{(profileDetails.badges || []).map(badge => <button key={badge} onClick={() => void updateMemberBadge(badge, false)} className="rounded-full hover:opacity-70" title="Remove badge"><MemberBadges badges={[badge]} /><span className="ml-0.5 text-[9px] text-[#8a8176]">×</span></button>)}<select aria-label="Grant member badge" value={badgeDraft} onChange={event => { const value = event.target.value; setBadgeDraft(value); if (value) void updateMemberBadge(value, true); }} className="h-6 rounded-full border border-white/[0.09] bg-[#171b20] px-2 text-[9px] text-[#c5bfb7]"><option value="">+ Grant badge</option>{MEMBER_BADGES.filter(value => !(profileDetails.badges || []).includes(value)).map(value => <option key={value} value={value}>{BADGE_LABELS[value]}</option>)}</select></div></section>}
                     <div className="grid grid-cols-2 gap-3">
                       <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3"><p className="text-[9px] uppercase tracking-wider text-[#77736d]">Birthday</p><p className="mt-1 text-xs text-[#d5cec5]">{profileDetails.dateOfBirth ? new Date(profileDetails.dateOfBirth).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : profileDetails.birthday ? new Date('2000-' + profileDetails.birthday + 'T00:00:00Z').toLocaleDateString(undefined, { month: 'long', day: 'numeric', timeZone: 'UTC' }) : 'Not shared'}</p></div>
                       <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3"><p className="text-[9px] uppercase tracking-wider text-[#77736d]">Member since</p><p className="mt-1 text-xs text-[#d5cec5]">{profileDetails.createdAt ? new Date(profileDetails.createdAt).toLocaleDateString(undefined, { month: 'short', year: 'numeric' }) : '—'}</p></div>

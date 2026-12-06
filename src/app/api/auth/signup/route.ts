@@ -6,6 +6,7 @@ import { connectDB } from '@/lib/mongodb';
 import User from '@/models/User';
 import { getRequestNetworkInfo } from '@/lib/networkInfo';
 import { profileImageSchema } from '@/lib/profile';
+import { ensureLoungeMembership } from '@/lib/chatRooms';
 
 const signupSchema = z.object({
   username: z.string().trim().min(3).max(24).regex(/^[a-zA-Z0-9_]+$/),
@@ -28,6 +29,7 @@ export async function POST(request: NextRequest) {
       username, passwordHash, profileImage: parsed.data.profileImage, lastIp: network.ip,
       lastIpLocation: { city: network.city || '', region: network.region || '', country: network.country || '', latitude: network.latitude || '', longitude: network.longitude || '' }
     });
+    await ensureLoungeMembership(user._id.toString());
     return NextResponse.json({
       success: true,
       token: createToken(user._id.toString()),

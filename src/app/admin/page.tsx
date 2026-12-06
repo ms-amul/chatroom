@@ -194,9 +194,9 @@ export default function AdminPage() {
                   <UserAvatar username={person.username} src={person.profileImage} size="sm" />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <MemberBadges badges={person.badges} role={person.role} />
                       <p className="truncate text-sm font-medium">{person.username}</p>
                       <span className={`rounded px-1.5 py-0.5 text-[9px] font-semibold uppercase ${person.role === 'admin' ? 'bg-orange-400/10 text-[#efad61]' : 'bg-white/[0.06] text-[#9b958d]'}`}>{person.role}</span>
-                      <MemberBadges badges={person.badges} />
                     </div>
                     <p className="mt-1 text-[10px] text-[#817c75]">Joined {new Date(person.createdAt).toLocaleDateString()} · Active {timeAgo(person.lastActive)}</p>
                     <div className="mt-2 flex flex-wrap items-center gap-1.5">

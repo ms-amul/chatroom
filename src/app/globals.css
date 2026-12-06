@@ -63,6 +63,38 @@ body {
   filter: brightness(1.18);
 }
 
+@keyframes crown-shine {
+  0%, 100% { filter: drop-shadow(0 0 0 rgba(252, 211, 77, 0)); transform: translateY(0); }
+  50% { filter: drop-shadow(0 0 4px rgba(252, 211, 77, .65)); transform: translateY(-1px); }
+}
+@keyframes heartbeat {
+  0%, 100% { transform: scale(1); }
+  45% { transform: scale(1.2); }
+  60% { transform: scale(1.04); }
+}
+@keyframes rank-pulse {
+  0%, 100% { filter: drop-shadow(0 0 0 rgba(148, 163, 184, 0)); }
+  50% { filter: drop-shadow(0 0 4px rgba(148, 163, 184, .55)); }
+}
+.animate-crown-shine { animation: crown-shine 2.8s ease-in-out infinite; }
+.animate-heartbeat { animation: heartbeat 1.8s ease-in-out infinite; }
+.animate-rank-pulse { animation: rank-pulse 3s ease-in-out infinite; }
+@keyframes gem-float {
+  0%, 100% { transform: translateY(0) rotate(0); filter: drop-shadow(0 0 1px rgba(251,146,60,.2)); }
+  50% { transform: translateY(-1px) rotate(8deg); filter: drop-shadow(0 0 5px rgba(251,146,60,.65)); }
+}
+@keyframes verified-glint {
+  0%, 100% { filter: drop-shadow(0 0 0 rgba(56,189,248,0)); }
+  50% { filter: drop-shadow(0 0 5px rgba(56,189,248,.8)); }
+}
+@keyframes soft-spark {
+  0%, 100% { transform: scale(1); opacity: .85; }
+  50% { transform: scale(1.12); opacity: 1; }
+}
+.animate-gem-float { animation: gem-float 2.6s ease-in-out infinite; }
+.animate-verified-glint { animation: verified-glint 2.4s ease-in-out infinite; }
+.animate-soft-spark { animation: soft-spark 3.2s ease-in-out infinite; }
+
 @keyframes badge-glow {
   0%, 100% { box-shadow: 0 0 0 rgba(239, 173, 97, 0); }
   50% { box-shadow: 0 0 10px rgba(239, 173, 97, 0.08); }

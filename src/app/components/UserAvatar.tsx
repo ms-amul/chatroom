@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 const sizes = { sm: 'h-8 w-8 text-xs', md: 'h-10 w-10 text-sm', lg: 'h-16 w-16 text-xl', xl: 'h-20 w-20 text-2xl' };
 
@@ -11,9 +11,10 @@ export default function UserAvatar({ username, src, size = 'md', className = '' 
   className?: string;
 }) {
   const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [src]);
   return <span className={'relative inline-flex aspect-square shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#24211e] font-semibold uppercase text-[#e2bd91] ring-1 ring-inset ring-white/[0.08] ' + sizes[size] + ' ' + className}>
     {src && !failed
-      ? <img src={src} alt={username + ' profile'} onError={() => setFailed(true)} referrerPolicy="no-referrer" className="absolute inset-0 h-full w-full object-cover" />
+      ? <img src={src} alt={username + ' profile'} onError={() => setFailed(true)} referrerPolicy="no-referrer" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
       : <span>{username.slice(0, 1)}</span>}
   </span>;
 }

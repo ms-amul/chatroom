@@ -5,6 +5,7 @@ import { connectDB } from '@/lib/mongodb';
 import { createToken } from '@/lib/auth';
 import User from '@/models/User';
 import { getRequestNetworkInfo } from '@/lib/networkInfo';
+import { ensureLoungeMembership } from '@/lib/chatRooms';
 
 const bootstrapSchema = z.object({
   username: z.string().trim().min(3).max(24).regex(/^[a-zA-Z0-9_]+$/),
@@ -34,6 +35,7 @@ export async function POST(request: NextRequest) {
       username, passwordHash, role: 'admin', lastIp: network.ip,
       lastIpLocation: { city: network.city || '', region: network.region || '', country: network.country || '', latitude: network.latitude || '', longitude: network.longitude || '' }
     });
+    await ensureLoungeMembership(admin._id.toString());
 
     return NextResponse.json({
       success: true,

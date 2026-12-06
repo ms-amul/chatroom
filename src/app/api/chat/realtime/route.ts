@@ -5,6 +5,8 @@ import { getRequestNetworkInfo } from '@/lib/networkInfo';
 import { verifyToken } from '@/lib/auth';
 import { connectDB } from '@/lib/mongodb';
 import ChatMessage from '@/models/ChatMessage';
+import ChatRoom from '@/models/ChatRoom';
+import ChatRoomMessage from '@/models/ChatRoomMessage';
 import User from '@/models/User';
 
 export const dynamic = 'force-dynamic';
@@ -12,6 +14,11 @@ export const maxDuration = 300;
 
 const presenceTtlMs = 45_000;
 const pollIntervalMs = 2_000;
+
+function realtimeCursorNow() {
+  const timestamp = Math.floor(Date.now() / 1000).toString(16).padStart(8, '0');
+  return new mongoose.Types.ObjectId(timestamp + '0000000000000000');
+}
 
 const PresenceSchema = new mongoose.Schema({
   userId: { type: mongoose.Schema.Types.ObjectId, required: true, index: true },
@@ -55,7 +62,8 @@ export async function GET(request: NextRequest) {
     let authTimer: ReturnType<typeof setTimeout> | null = setTimeout(() => socket.close(4401, 'Authentication required'), 10_000);
     let pollTimer: ReturnType<typeof setInterval> | null = null;
     let polling = false;
-    let lastMessageId = new mongoose.Types.ObjectId();
+    let lastMessageId = realtimeCursorNow();
+    let lastRoomMessageId = realtimeCursorNow();
     let previousOnlineIds = new Set<string>();
 
     webSocket.on('message', async (data: WebSocketData) => {
@@ -92,7 +100,8 @@ export async function GET(request: NextRequest) {
           user = { id: account._id.toString(), username: account.username };
           await ChatPresence.create({ userId: user.id, socketId, username: user.username, expiresAt: new Date(Date.now() + presenceTtlMs) });
           previousOnlineIds = new Set(await getOnlineUserIds());
-          lastMessageId = new mongoose.Types.ObjectId();
+          lastMessageId = realtimeCursorNow();
+          lastRoomMessageId = realtimeCursorNow();
           if (authTimer) clearTimeout(authTimer);
           authTimer = null;
           send(socket, { type: 'auth:ok', user });
@@ -128,6 +137,17 @@ export async function GET(request: NextRequest) {
                   const unreadCount = await ChatMessage.countDocuments({ senderId: stored.senderId, recipientId: user.id, readAt: null, expiresAt: { $gt: now } });
                   send(socket, { type: 'chat:unread', userId: stored.senderId.toString(), unreadCount });
                 }
+              }
+              const joinedRooms = await ChatRoom.find({ members: user.id }).distinct('_id');
+              const newRoomMessages = joinedRooms.length ? await ChatRoomMessage.find({
+                _id: { $gt: lastRoomMessageId }, roomId: { $in: joinedRooms }, expiresAt: { $gt: now }
+              }).sort({ _id: 1 }).limit(100).lean() : [];
+              for (const stored of newRoomMessages) {
+                lastRoomMessageId = new mongoose.Types.ObjectId(String(stored._id));
+                send(socket, { type: 'room:message', roomId: stored.roomId.toString(), message: {
+                  id: stored._id.toString(), senderId: stored.senderId.toString(), senderUsername: stored.senderUsername,
+                  text: stored.text, sentAt: stored.sentAt.toISOString()
+                } });
               }
               await User.updateOne({ _id: user.id }, { $set: { lastActive: now } });
             } catch (error) {

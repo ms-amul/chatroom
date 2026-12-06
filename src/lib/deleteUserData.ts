@@ -7,11 +7,7 @@ export async function deleteUsersAndChats(userIds: string[]) {
   if (!objectIds.length) return 0;
 
   await Promise.all([
-    ChatMessage.deleteMany({ $or: [{ senderId: { $in: objectIds } }, { recipientId: { $in: objectIds } }] }),
-    User.updateMany(
-      { starredUserIds: { $in: objectIds } },
-      { $pull: { starredUserIds: { $in: objectIds } } }
-    )
+    ChatMessage.deleteMany({ $or: [{ senderId: { $in: objectIds } }, { recipientId: { $in: objectIds } }] })
   ]);
 
   const result = await User.deleteMany({ _id: { $in: objectIds } });
