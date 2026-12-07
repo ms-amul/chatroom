@@ -310,15 +310,30 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
     }
     if (senderName && typeof document !== 'undefined' && document.hidden && 'Notification' in window && Notification.permission === 'granted') {
       try {
-        const notice = new Notification(`${senderName} · Goszip`, {
+        const title = `${senderName} · Goszip`;
+        const options: NotificationOptions = {
           body: messagePreview || 'New personal message',
           icon: '/icon.svg',
           tag: tag || `msg-${senderName}`
-        });
-        notice.onclick = () => {
-          window.focus();
-          notice.close();
         };
+        if ('serviceWorker' in navigator) {
+          void navigator.serviceWorker.getRegistration().then(registration => {
+            if (registration) {
+              return registration.showNotification(title, options);
+            }
+            const notice = new Notification(title, options);
+            notice.onclick = () => {
+              window.focus();
+              notice.close();
+            };
+          }).catch(() => {});
+        } else {
+          const notice = new Notification(title, options);
+          notice.onclick = () => {
+            window.focus();
+            notice.close();
+          };
+        }
       } catch {
         // Ignore OS notification errors where restricted.
       }
@@ -327,13 +342,17 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
 
   useEffect(() => {
     if (!user || !token) return;
+    if ('serviceWorker' in navigator) {
+      void navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
     let keepaliveUrl = '';
     const isCoarsePointer = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
-    const ensureMobileKeepalive = () => {
-      if (!isCoarsePointer || youtubePlayer) return;
+    const ensureKeepaliveAudio = (force = false) => {
+      if (!force && !isCoarsePointer && !document.hidden) return;
       if (!keepaliveAudioRef.current) {
-        // Tiny 0.5s 8kHz mono silent PCM WAV keeps mobile Chrome audio pipeline awake on Home screen.
-        const sampleCount = 4000;
+        // Ultra-low-amplitude 18Hz sub-audible WAV keeps mobile/background Chromium tabs active without pausing JS/sockets.
+        const sampleRate = 8000;
+        const sampleCount = 8000;
         const buffer = new ArrayBuffer(44 + sampleCount);
         const view = new DataView(buffer);
         const writeStr = (offset: number, str: string) => {
@@ -346,17 +365,19 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
         view.setUint32(16, 16, true);
         view.setUint16(20, 1, true);
         view.setUint16(22, 1, true);
-        view.setUint32(24, 8000, true);
-        view.setUint32(28, 8000, true);
+        view.setUint32(24, sampleRate, true);
+        view.setUint32(28, sampleRate, true);
         view.setUint16(32, 1, true);
         view.setUint16(34, 8, true);
         writeStr(36, 'data');
         view.setUint32(40, sampleCount, true);
-        for (let i = 44; i < 44 + sampleCount; i += 1) view.setUint8(i, 128);
+        for (let i = 0; i < sampleCount; i += 1) {
+          view.setUint8(44 + i, 128 + Math.round(Math.sin((2 * Math.PI * 18 * i) / sampleRate) * 2));
+        }
         keepaliveUrl = URL.createObjectURL(new Blob([buffer], { type: 'audio/wav' }));
         const audio = new Audio(keepaliveUrl);
         audio.loop = true;
-        audio.volume = 0.001;
+        audio.volume = 0.002;
         keepaliveAudioRef.current = audio;
       }
       if (keepaliveAudioRef.current.paused) {
@@ -379,7 +400,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
         if (audioCtxRef.current?.state === 'suspended') {
           void audioCtxRef.current.resume().catch(() => {});
         }
-        ensureMobileKeepalive();
+        ensureKeepaliveAudio(isCoarsePointer);
         if (!notifRequestedRef.current && 'Notification' in window && Notification.permission === 'default') {
           notifRequestedRef.current = true;
           void Notification.requestPermission().catch(() => {});
@@ -388,21 +409,27 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
         // Audio unlock will retry on next user gesture.
       }
     };
+    const onVisibilityKeepalive = () => {
+      if (document.hidden || isCoarsePointer) {
+        ensureKeepaliveAudio(true);
+      } else if (keepaliveAudioRef.current && !keepaliveAudioRef.current.paused && !isCoarsePointer) {
+        keepaliveAudioRef.current.pause();
+      }
+    };
     window.addEventListener('pointerup', unlockBackgroundAudio, { passive: true });
     window.addEventListener('keydown', unlockBackgroundAudio, { passive: true });
-    if (youtubePlayer && keepaliveAudioRef.current && !keepaliveAudioRef.current.paused) {
-      keepaliveAudioRef.current.pause();
-    }
+    document.addEventListener('visibilitychange', onVisibilityKeepalive);
     return () => {
       window.removeEventListener('pointerup', unlockBackgroundAudio);
       window.removeEventListener('keydown', unlockBackgroundAudio);
+      document.removeEventListener('visibilitychange', onVisibilityKeepalive);
       if (keepaliveAudioRef.current) {
         keepaliveAudioRef.current.pause();
         keepaliveAudioRef.current = null;
       }
       if (keepaliveUrl) URL.revokeObjectURL(keepaliveUrl);
     };
-  }, [user, token, youtubePlayer]);
+  }, [user, token]);
 
   useEffect(() => {
     socketStatusRef.current = socketStatus;
@@ -493,6 +520,8 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
   useEffect(() => {
     if (!youtubePlayer) return;
     let wakeLockSentinel: { release: () => Promise<void> } | null = null;
+    let lastBackgroundTransitionAt = 0;
+    const retryTimers: number[] = [];
     const requestWakeLock = async () => {
       if (document.visibilityState !== 'visible') return;
       try {
@@ -518,19 +547,38 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
         // Ignore MediaSession errors on unsupported browsers.
       }
     }
-    const keepActiveOnStateChange = () => {
+    const scheduleResumePlay = () => {
+      lastBackgroundTransitionAt = Date.now();
       sendYoutubeCommand('playVideo');
+      retryTimers.push(...[150, 450, 1000].map(delay => window.setTimeout(() => sendYoutubeCommand('playVideo'), delay)));
+    };
+    const keepActiveOnStateChange = () => {
       if (document.visibilityState === 'visible') {
         void requestWakeLock();
       } else {
         wakeLockSentinel = null;
+        scheduleResumePlay();
+      }
+    };
+    const onIframeMessage = (event: MessageEvent) => {
+      if (!/^https:\/\/(?:www\.)?youtube(?:-nocookie)?\.com$/i.test(event.origin)) return;
+      try {
+        const data = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
+        if (data?.event === 'onStateChange' && data.info === 2 && (document.hidden || Date.now() - lastBackgroundTransitionAt < 2500)) {
+          sendYoutubeCommand('playVideo');
+        }
+      } catch {
+        // Ignore unrelated postMessage frames.
       }
     };
     document.addEventListener('visibilitychange', keepActiveOnStateChange);
-    window.addEventListener('blur', keepActiveOnStateChange);
+    window.addEventListener('blur', scheduleResumePlay);
+    window.addEventListener('message', onIframeMessage);
     return () => {
+      retryTimers.forEach(id => window.clearTimeout(id));
       document.removeEventListener('visibilitychange', keepActiveOnStateChange);
-      window.removeEventListener('blur', keepActiveOnStateChange);
+      window.removeEventListener('blur', scheduleResumePlay);
+      window.removeEventListener('message', onIframeMessage);
       if ('mediaSession' in navigator) {
         try {
           navigator.mediaSession.playbackState = 'none';
@@ -1718,7 +1766,17 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
               <button type="button" onClick={() => { setYoutubePlayer(null); setYoutubePos(null); setYoutubePlayerMinimized(false); }} className="rounded-md p-1 text-[#aaa39a] hover:bg-white/[.08]" aria-label="Stop and close player" title="Close player"><X className="h-3.5 w-3.5" /></button>
             </header>
             <div className="aspect-video bg-black">
-              <iframe ref={youtubeIframeRef} className="h-full w-full" src={`https://www.youtube-nocookie.com/embed/${youtubePlayer.videoId}?autoplay=1&playsinline=1&rel=0&enablejsapi=1`} title={youtubePlayer.title} allow="autoplay; encrypted-media; picture-in-picture; fullscreen; web-share" allowFullScreen />
+              <iframe
+                ref={youtubeIframeRef}
+                onLoad={() => {
+                  youtubeIframeRef.current?.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 1 }), '*');
+                }}
+                className="h-full w-full"
+                src={`https://www.youtube-nocookie.com/embed/${youtubePlayer.videoId}?autoplay=1&playsinline=1&rel=0&enablejsapi=1${typeof window !== 'undefined' ? `&origin=${encodeURIComponent(window.location.origin)}` : ''}`}
+                title={youtubePlayer.title}
+                allow="autoplay; encrypted-media; picture-in-picture; fullscreen; web-share"
+                allowFullScreen
+              />
             </div>
           </aside>
           {youtubePlayerMinimized && (
