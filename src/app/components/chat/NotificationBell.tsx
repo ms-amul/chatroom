@@ -51,7 +51,7 @@ export default function NotificationBell({
         aria-expanded={notifOpen}
         aria-label={`${totalCount} unread notification${totalCount === 1 ? '' : 's'}`}
         title="Unread notifications"
-        className="notification-pill flex items-center gap-2 rounded-full border border-amber-300/35 py-1.5 pl-2.5 pr-1.5 text-xs shadow-[0_12px_32px_rgba(0,0,0,0.38),inset_0_1px_0_rgba(255,255,255,0.16)] backdrop-blur-2xl transition-transform hover:scale-[1.03]"
+        className="notification-pill flex items-center gap-2 rounded-full border border-amber-300/35 py-1.5 pl-2.5 pr-1.5 text-xs shadow-[0_8px_20px_rgba(0,0,0,0.32)] transition-transform hover:scale-[1.03]"
       >
         <span className="relative flex items-center justify-center text-[#f1b46a]">
           <Bell className="h-3.5 w-3.5" />
@@ -66,7 +66,7 @@ export default function NotificationBell({
         <div
           role="dialog"
           aria-label="Unread notifications"
-          className="notification-popover absolute right-0 mt-2 w-[min(88vw,320px)] overflow-hidden rounded-2xl border border-amber-300/30 p-1.5 shadow-[0_22px_54px_rgba(0,0,0,0.46),inset_0_1px_0_rgba(255,255,255,0.18)] backdrop-blur-2xl"
+          className="notification-popover absolute right-0 mt-2 w-[min(88vw,320px)] overflow-hidden rounded-2xl border border-amber-300/30 p-1.5 shadow-[0_16px_36px_rgba(0,0,0,0.4)]"
         >
           <div className="flex items-center justify-between px-2.5 py-2">
             <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#c8874e]">

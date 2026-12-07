@@ -6,7 +6,7 @@ import type { LiveMedia } from './types';
 export default function ImageLightbox({ media, onClose }: { media: LiveMedia; onClose: () => void }) {
   return (
     <div
-      className="profile-overlay fixed inset-0 z-[60] grid place-items-center bg-black/85 p-4 backdrop-blur-md"
+      className="profile-overlay fixed inset-0 z-[60] grid place-items-center bg-black/90 p-4"
       role="presentation"
       onMouseDown={event => {
         if (event.target === event.currentTarget) onClose();

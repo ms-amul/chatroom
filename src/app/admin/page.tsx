@@ -482,7 +482,7 @@ export default function AdminPage() {
 
       {clearConfirmOpen && (
         <div
-          className="profile-overlay fixed inset-0 z-50 grid place-items-center bg-black/65 p-4 backdrop-blur-sm"
+          className="profile-overlay fixed inset-0 z-50 grid place-items-center bg-black/75 p-4"
           role="presentation"
           onMouseDown={event => { if (event.target === event.currentTarget && !clearingWall) setClearConfirmOpen(false); }}
         >
@@ -518,7 +518,7 @@ export default function AdminPage() {
       )}
       {purgeStorageOpen && (
         <div
-          className="profile-overlay fixed inset-0 z-50 grid place-items-center bg-black/65 p-4 backdrop-blur-sm"
+          className="profile-overlay fixed inset-0 z-50 grid place-items-center bg-black/75 p-4"
           role="presentation"
           onMouseDown={event => { if (event.target === event.currentTarget && !purgingStorage) setPurgeStorageOpen(false); }}
         >

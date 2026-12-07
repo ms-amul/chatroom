@@ -94,12 +94,12 @@ export default function ChatComposer({
   }, [draft, composerRef]);
 
   return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 px-3 pb-[max(0.625rem,env(safe-area-inset-bottom))] pt-2 sm:px-6 sm:pb-3.5">
-      <form onSubmit={onSend} className="pointer-events-auto mx-auto max-w-3xl">
+    <div className="chat-footer-dock shrink-0 px-3 pb-[max(0.625rem,env(safe-area-inset-bottom))] pt-2.5 sm:px-6 sm:pb-3.5">
+      <form onSubmit={onSend} className="mx-auto max-w-3xl">
         {replyTarget && (
           <div
             key={replyTarget.id}
-            className="reply-banner reply-banner-in mb-2 flex items-center justify-between gap-2 rounded-xl border border-amber-300/25 bg-[#1b1f25]/95 px-3 py-1.5 text-xs shadow-[0_6px_18px_rgba(239,173,97,0.08)]"
+            className="reply-banner reply-banner-in mb-2 flex items-center justify-between gap-2 rounded-xl border border-amber-300/25 bg-[#151920] px-3 py-1.5 text-xs"
           >
             <div className="flex min-w-0 flex-1 items-center gap-2 border-l-2 border-amber-400 pl-2">
               <CornerUpLeft className="h-3.5 w-3.5 shrink-0 text-[#efa64b]" />
@@ -350,7 +350,7 @@ export default function ChatComposer({
                     onClick={onRestoreYouTube}
                     aria-label="Open YouTube player controls"
                     title={`Playing: ${youtubePlayer.title} · Click to open controls`}
-                    className="dock-item-in ios-glass-pill relative inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-red-400 transition-transform hover:scale-105 active:scale-95"
+                    className="dock-item-in ios-glass-chip relative inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-red-400 transition-transform hover:scale-105 active:scale-95"
                   >
                     <Youtube className="h-3.5 w-3.5" />
                     <span className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-red-400 animate-ping" />

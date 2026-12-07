@@ -53,7 +53,7 @@ export default function RoomSettingsModal({
 }: RoomSettingsModalProps) {
   return (
     <div
-      className="profile-overlay fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-0 backdrop-blur-sm sm:items-center sm:p-5"
+      className="profile-overlay fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 sm:items-center sm:p-5"
       onMouseDown={event => {
         if (event.target === event.currentTarget) onClose();
       }}

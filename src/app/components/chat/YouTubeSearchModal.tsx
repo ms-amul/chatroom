@@ -30,7 +30,7 @@ export default function YouTubeSearchModal({
 
   return (
     <div
-      className="profile-overlay fixed inset-0 z-[70] grid place-items-center bg-black/65 p-4 backdrop-blur-sm"
+      className="profile-overlay fixed inset-0 z-[70] grid place-items-center bg-black/75 p-4"
       role="presentation"
       onMouseDown={event => {
         if (event.target === event.currentTarget) onClose();

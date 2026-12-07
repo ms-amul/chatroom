@@ -29,7 +29,9 @@ const fraunces = Fraunces({
 
 const siteUrl = getSiteUrl();
 const googleSiteVerification =
-  process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION || process.env.GOOGLE_SITE_VERIFICATION || undefined;
+  process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION ||
+  process.env.GOOGLE_SITE_VERIFICATION ||
+  "I5hRM2gxU2sOa4H5cAwgB6WvUp0xhAtb8fpRSuFd1no";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
@@ -78,13 +80,9 @@ export const metadata: Metadata = {
     title: SITE_TITLE,
     description: SITE_DESCRIPTION,
   },
-  ...(googleSiteVerification
-    ? {
-        verification: {
-          google: googleSiteVerification,
-        },
-      }
-    : {}),
+  verification: {
+    google: googleSiteVerification,
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

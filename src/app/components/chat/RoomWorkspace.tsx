@@ -114,11 +114,11 @@ export default function RoomWorkspace({
       <div
         ref={hasOverlayChat ? undefined : messageListRef}
         onScroll={hasOverlayChat ? undefined : onScroll}
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[122px] pt-[74px] sm:px-8 sm:pb-[130px] sm:pt-[78px]"
+        className="relative z-0 min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4 pt-[74px] sm:px-8 sm:pb-5 sm:pt-[78px]"
       >
         <div className="mx-auto flex min-h-full max-w-3xl flex-col">
           {(selectedRoom.bannerText || selectedRoom.bannerImageUrl) && (
-            <section className="room-sticky-banner sticky top-[70px] z-10 mb-4 shrink-0 overflow-hidden rounded-2xl border border-amber-200/[.14] bg-[#14171c]/92 text-left shadow-[0_10px_28px_rgba(0,0,0,0.32)] backdrop-blur-md">
+            <section className="room-sticky-banner sticky top-[70px] z-10 mb-4 shrink-0 overflow-hidden rounded-2xl border border-amber-200/[.14] bg-[#14171c] text-left">
               {selectedRoom.bannerImageUrl && (
                 <img src={selectedRoom.bannerImageUrl} alt="Room banner" className="max-h-24 w-full object-cover sm:max-h-28" />
               )}

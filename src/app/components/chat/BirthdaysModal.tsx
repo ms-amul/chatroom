@@ -14,7 +14,7 @@ interface BirthdaysModalProps {
 export default function BirthdaysModal({ upcomingBirthdays, onSelectContact, onClose }: BirthdaysModalProps) {
   return (
     <div
-      className="profile-overlay fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-0 backdrop-blur-sm sm:items-center sm:p-5"
+      className="profile-overlay fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 sm:items-center sm:p-5"
       onMouseDown={event => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -25,7 +25,7 @@ export default function BirthdaysModal({ upcomingBirthdays, onSelectContact, onC
         aria-labelledby="birthday-title"
         className="profile-panel max-h-[85dvh] w-full overflow-y-auto rounded-t-3xl border border-white/[.09] bg-[#101317] shadow-[0_28px_100px_rgba(0,0,0,.55)] sm:max-w-md sm:rounded-3xl"
       >
-        <header className="sticky top-0 z-10 flex items-center justify-between border-b border-white/[.07] bg-[#101317]/95 px-5 py-4 backdrop-blur-xl">
+        <header className="sticky top-0 z-10 flex items-center justify-between border-b border-white/[.07] bg-[#101317] px-5 py-4">
           <div className="flex items-center gap-2">
             <Cake className="h-4 w-4 text-[#efad61]" />
             <div>

@@ -90,7 +90,7 @@ export default function ProfileModal({
 
   return (
     <div
-      className="profile-overlay fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-0 backdrop-blur-sm sm:items-center sm:p-5"
+      className="profile-overlay fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 sm:items-center sm:p-5"
       role="presentation"
       onMouseDown={event => {
         if (event.target === event.currentTarget && !profileSaving) onClose();
@@ -106,7 +106,7 @@ export default function ProfileModal({
       >
         <header
           className={`sticky top-0 z-10 flex items-center justify-between px-5 py-4 sm:px-6 ${
-            isOwn ? 'border-b border-white/[0.07] bg-[#101317]/95 backdrop-blur-xl' : 'ios-glass-panel-header'
+            isOwn ? 'border-b border-white/[0.07] bg-[#101317]' : 'ios-glass-panel-header'
           }`}
         >
           <div>

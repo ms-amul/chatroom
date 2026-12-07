@@ -6,7 +6,7 @@ import type { Contact } from './types';
 export function LogoutConfirmModal({ onConfirm, onCancel }: { onConfirm: () => void; onCancel: () => void }) {
   return (
     <div
-      className="profile-overlay fixed inset-0 z-[80] grid place-items-center bg-black/60 p-4 backdrop-blur-sm"
+      className="profile-overlay fixed inset-0 z-[80] grid place-items-center bg-black/70 p-4"
       role="presentation"
       onMouseDown={event => {
         if (event.target === event.currentTarget) onCancel();
@@ -52,7 +52,7 @@ export function LogoutConfirmModal({ onConfirm, onCancel }: { onConfirm: () => v
 export function StaffAccessModal({ onClose }: { onClose: () => void }) {
   return (
     <div
-      className="profile-overlay fixed inset-0 z-50 grid place-items-center bg-black/65 p-4 backdrop-blur-sm"
+      className="profile-overlay fixed inset-0 z-50 grid place-items-center bg-black/75 p-4"
       role="presentation"
       onMouseDown={event => {
         if (event.target === event.currentTarget) onClose();
@@ -108,7 +108,7 @@ export function DeleteChatModal({
 }) {
   return (
     <div
-      className="profile-overlay fixed inset-0 z-[80] grid place-items-center bg-black/65 p-4 backdrop-blur-sm"
+      className="profile-overlay fixed inset-0 z-[80] grid place-items-center bg-black/75 p-4"
       role="presentation"
       onMouseDown={event => {
         if (event.target === event.currentTarget && !deletingChat) onCancel();

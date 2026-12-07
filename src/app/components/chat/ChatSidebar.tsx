@@ -84,7 +84,7 @@ export default function ChatSidebar({
     <>
       {sidebarOpen && (
         <button
-          className="fixed inset-0 z-30 cursor-default bg-black/60 backdrop-blur-[2px] md:hidden"
+          className="fixed inset-0 z-30 cursor-default bg-black/70 md:hidden"
           aria-label="Close sidebar"
           onClick={onCloseSidebar}
         />
@@ -332,7 +332,7 @@ export default function ChatSidebar({
                 <div
                   role="menu"
                   aria-label="Theme"
-                  className="theme-menu absolute bottom-12 right-0 z-40 w-44 space-y-1.5 rounded-2xl border border-white/[0.12] bg-[#15181d]/90 p-2.5 shadow-2xl backdrop-blur-2xl"
+                  className="theme-menu absolute bottom-12 right-0 z-40 w-44 space-y-1.5 rounded-2xl border border-white/[0.12] bg-[#15181d] p-2.5 shadow-2xl"
                 >
                   {([
                     ['light', Sun, 'Light'],
