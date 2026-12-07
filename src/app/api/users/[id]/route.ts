@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 import { NextRequest, NextResponse } from 'next/server';
 import { getRequestUser } from '@/lib/auth';
 import { connectDB } from '@/lib/mongodb';
-import { dateOnly } from '@/lib/profile';
+import { computeAge, dateOnly } from '@/lib/profile';
 import User from '@/models/User';
 
 export const dynamic = 'force-dynamic';
@@ -24,6 +24,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         id: person._id.toString(), username: person.username, role: person.role,
         profileImage: person.profileImage || '', gender: person.gender || '', badges: person.badges || [],
         birthday: dob ? dob.slice(5) : null,
+        age: computeAge(person.dateOfBirth),
         dateOfBirth: isSelf || current.role === 'admin' ? dob : null,
         createdAt: person.createdAt
       }

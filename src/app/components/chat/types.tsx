@@ -20,6 +20,7 @@ export interface Contact {
 export interface ProfileDetails extends ChatroomUser {
   createdAt?: string;
   lastActive?: string | null;
+  age?: number | null;
   dateOfBirth?: string | null;
   birthday?: string | null;
   ip?: string;

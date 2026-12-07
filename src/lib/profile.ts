@@ -19,3 +19,25 @@ export function dateOnly(value?: Date | string | null) {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? null : date.toISOString().slice(0, 10);
 }
+
+export function computeAge(value?: Date | string | null): number | null {
+  const dob = dateOnly(value);
+  if (!dob) return null;
+  const [year, month, day] = dob.split('-').map(Number);
+  if (!year || !month || !day) return null;
+  const now = new Date();
+  let age = now.getUTCFullYear() - year;
+  const currentMonth = now.getUTCMonth() + 1;
+  const currentDay = now.getUTCDate();
+  if (currentMonth < month || (currentMonth === month && currentDay < day)) {
+    age -= 1;
+  }
+  return age >= 0 && age <= 130 ? age : null;
+}
+
+export function formatGenderLabel(value?: string | null): string {
+  if (value === 'male') return 'Male';
+  if (value === 'female') return 'Female';
+  if (value === 'trans' || value === 'other') return 'Trans / Other';
+  return 'Not shared';
+}

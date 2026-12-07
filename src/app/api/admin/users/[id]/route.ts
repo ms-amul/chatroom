@@ -5,6 +5,7 @@ import { connectDB } from '@/lib/mongodb';
 import { deleteUsersAndChats } from '@/lib/deleteUserData';
 import User from '@/models/User';
 import { MEMBER_BADGES } from '@/lib/badges';
+import { computeAge } from '@/lib/profile';
 import { lookupIpLocation } from '@/lib/networkInfo';
 
 export const dynamic = 'force-dynamic';
@@ -26,6 +27,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         id: person._id.toString(), username: person.username, role: person.role,
         createdAt: person.createdAt, lastActive: person.lastActive,
         profileImage: person.profileImage || '', gender: person.gender || '', badges: person.badges || [],
+        age: computeAge(person.dateOfBirth),
         dateOfBirth: person.dateOfBirth || null,
         ip: person.lastIp || '',
         location: {

@@ -75,50 +75,54 @@ export default function DirectChatOverlay({
         chatClosing ? 'chat-genie-out' : 'chat-genie-in'
       }`}
     >
-      <header className="flex min-h-14 shrink-0 items-center gap-3 border-b border-white/[0.07] bg-[#0f1216] px-4 py-2 sm:px-5">
+      <header className="flex shrink-0 items-center justify-between gap-2.5 px-3 pb-1.5 pt-2.5 sm:px-5 sm:pt-3">
         <button
           type="button"
           onClick={() => onOpenProfile(selectedContact.id)}
-          className="relative inline-flex shrink-0 items-center justify-center rounded-full"
           aria-label={`View ${selectedContact.username}'s profile`}
+          className="ios-glass-pill flex min-w-0 max-w-[calc(100%-5.75rem)] items-center gap-2.5 rounded-full py-1.5 pl-2 pr-4 text-left"
         >
-          <UserAvatar username={selectedContact.username} src={selectedContact.profileImage} gender={selectedContact.gender} size="sm" />
-          <span
-            className={
-              'absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-[#0f1216] ' +
-              (isOnline ? 'bg-emerald-400' : 'bg-[#77736d]')
-            }
-          />
-        </button>
-        <div className="min-w-0 flex-1">
-          <button type="button" onClick={() => onOpenProfile(selectedContact.id)} className="block min-w-0 max-w-full text-left">
+          <span className="relative inline-flex shrink-0 items-center justify-center rounded-full">
+            <UserAvatar username={selectedContact.username} src={selectedContact.profileImage} gender={selectedContact.gender} size="sm" />
+            <span
+              className={
+                'absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-[#161a20] ' +
+                (isOnline ? 'bg-emerald-400' : 'bg-[#77736d]')
+              }
+            />
+          </span>
+          <span className="min-w-0 flex-1">
             <span className="flex min-w-0 items-center gap-1.5">
               <MemberBadges badges={selectedContact.badges} role={selectedContact.role} />
-              <h2 className="min-w-0 truncate text-sm font-semibold leading-tight">{selectedContact.username}</h2>
+              <span className="min-w-0 truncate text-sm font-semibold leading-tight text-[#f0e9df]">{selectedContact.username}</span>
             </span>
-            <p className={'mt-0.5 truncate text-[9px] leading-tight ' + (isOnline ? 'text-emerald-400' : 'text-[#8b867f]')}>
+            <span className={'mt-0.5 block truncate text-[9px] leading-tight ' + (isOnline ? 'text-emerald-400' : 'text-[#8b867f]')}>
               {isOnline ? 'Online now' : lastSeenLabel(selectedContact.lastActive)}
-            </p>
+            </span>
+          </span>
+        </button>
+
+        <div className="ios-glass-pill flex shrink-0 items-center gap-0.5 rounded-full p-1">
+          <button
+            type="button"
+            onClick={() => onOpenProfile(selectedContact.id)}
+            className="grid h-8 w-8 place-items-center rounded-full text-[#cfc7bd] transition-colors hover:bg-amber-300/[.14] hover:text-amber-200"
+            aria-label="View profile and account details"
+            title="Profile and details"
+          >
+            <MoreHorizontal className="h-4 w-4" />
+          </button>
+          <span aria-hidden="true" className="h-4 w-px bg-amber-300/20" />
+          <button
+            type="button"
+            onClick={onMinimize}
+            className="grid h-8 w-8 place-items-center rounded-full text-[#cfc7bd] transition-colors hover:bg-amber-300/[.14] hover:text-amber-200"
+            aria-label="Minimize chat"
+            title="Minimize chat to dock"
+          >
+            <Minimize2 className="h-3.5 w-3.5" />
           </button>
         </div>
-        <button
-          type="button"
-          onClick={() => onOpenProfile(selectedContact.id)}
-          className="rounded-lg border border-white/[0.07] p-1.5 text-[#aaa39a] transition-colors hover:border-amber-300/20 hover:bg-white/[0.05] hover:text-amber-200"
-          aria-label="View profile and account details"
-          title="Profile and details"
-        >
-          <MoreHorizontal className="h-4 w-4" />
-        </button>
-        <button
-          type="button"
-          onClick={onMinimize}
-          className="rounded-lg border border-white/[0.07] p-1.5 text-[#aaa39a] transition-colors hover:border-amber-300/20 hover:bg-white/[0.05] hover:text-amber-200"
-          aria-label="Minimize chat"
-          title="Minimize chat to dock"
-        >
-          <Minimize2 className="h-3.5 w-3.5" />
-        </button>
       </header>
 
       <div

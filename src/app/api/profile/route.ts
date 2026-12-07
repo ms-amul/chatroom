@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getRequestUser } from '@/lib/auth';
 import { connectDB } from '@/lib/mongodb';
-import { dateOfBirthSchema, dateOnly, genderSchema, profileImageSchema } from '@/lib/profile';
+import { computeAge, dateOfBirthSchema, dateOnly, genderSchema, profileImageSchema } from '@/lib/profile';
 import User from '@/models/User';
 
 export const dynamic = 'force-dynamic';
@@ -26,6 +26,7 @@ export async function GET(request: NextRequest) {
       profile: {
         id: user._id.toString(), username: user.username, role: user.role,
         profileImage: user.profileImage || '', gender: user.gender || '', badges: user.badges || [],
+        age: computeAge(user.dateOfBirth),
         dateOfBirth: dateOnly(user.dateOfBirth)
       }
     });
@@ -63,6 +64,7 @@ export async function PATCH(request: NextRequest) {
       profile: {
         id: user._id.toString(), username: user.username, role: user.role,
         profileImage: user.profileImage || '', gender: user.gender || '', badges: user.badges || [],
+        age: computeAge(user.dateOfBirth),
         dateOfBirth: dateOnly(user.dateOfBirth)
       }
     });

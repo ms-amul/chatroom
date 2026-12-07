@@ -9,8 +9,8 @@
 - **Public rooms:** listed for every authenticated member. A member must join before reading or posting. Admins can enable a notification switch per custom or Staff room (not needed for the default Lounge) so members outside that room receive alert chimes and see one compact grouped card per room inside `NotificationBell` (with sender avatars and latest message preview).
 - **Private rooms:** password-gated rooms created by administrators (passwords stored as bcrypt hashes). The Staff Room is visible to everyone in the roster while membership/access stays admin-configured with user search. Administrators can soft-delete custom rooms.
 - **Direct chats:** persistent one-to-one messages that can be sent while the recipient is offline. Opening a direct chat overlays `DirectChatOverlay` above the current room and can be minimized (up to two simultaneously) to the bottom dock beside the mobile menu trigger.
-- **People:** searchable rank-sorted member list with presence badges and unread counts. Both participants can permanently clear a conversation from the Chats list with confirmation.
-- **Birthdays & Gender:** opt-in month/day visibility on the Lounge wall (`BirthdaysModal`). Optional gender (`male`, `female`, `trans` / `other`) drives subtle static outline glow rings around `UserAvatar`.
+- **People & Sidebar tabs:** sidebar tabs appear in order: **Chats**, **Rooms**, **All users** (defaulting to Chats while the Lounge workspace stays active behind it). Searchable rank-sorted member list with presence badges and unread counts. Both participants can permanently clear a conversation from the Chats list with confirmation.
+- **Birthdays, Age & Gender:** opt-in month/day visibility on the Lounge wall (`BirthdaysModal`); viewing a member's profile renders **Gender** and server-computed **Age** tiles before **Birthday** (without exposing the birth year) and **Member since**. Optional gender (`male`, `female`, `trans` / `other` / unset) drives subtle outline glow rings around `UserAvatar` (blue / pink / yellow).
 
 ## Client architecture & component breakdown
 

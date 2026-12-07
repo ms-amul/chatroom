@@ -7,7 +7,7 @@ import type { ChatroomUser } from '@/app/components/AuthPanel';
 import MemberBadges from '@/app/components/MemberBadges';
 import UserAvatar from '@/app/components/UserAvatar';
 import { BADGE_LABELS, MEMBER_BADGES } from '@/lib/badges';
-import type { UserGender } from '@/lib/profile';
+import { formatGenderLabel, type UserGender } from '@/lib/profile';
 import { GENDER_OPTIONS, type ProfileDetails } from './types';
 
 const ProfileImagePicker = dynamic(() => import('@/app/components/ProfileImagePicker'), {
@@ -79,9 +79,15 @@ export default function ProfileModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="profile-title"
-        className="profile-panel max-h-[92dvh] w-full overflow-y-auto rounded-t-3xl border border-white/[0.09] bg-[#101317] shadow-[0_28px_100px_rgba(0,0,0,0.55)] sm:max-w-lg sm:rounded-3xl"
+        className={`profile-panel max-h-[92dvh] w-full overflow-y-auto rounded-t-3xl sm:max-w-lg sm:rounded-3xl ${
+          isOwn ? 'border border-white/[0.09] bg-[#101317] shadow-[0_28px_100px_rgba(0,0,0,0.55)]' : 'ios-glass-panel'
+        }`}
       >
-        <header className="sticky top-0 z-10 flex items-center justify-between border-b border-white/[0.07] bg-[#101317]/95 px-5 py-4 backdrop-blur-xl sm:px-6">
+        <header
+          className={`sticky top-0 z-10 flex items-center justify-between px-5 py-4 sm:px-6 ${
+            isOwn ? 'border-b border-white/[0.07] bg-[#101317]/95 backdrop-blur-xl' : 'ios-glass-panel-header'
+          }`}
+        >
           <div>
             <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-[#c8874e]">Member profile</p>
             <h2 id="profile-title" className="mt-1 text-sm font-semibold text-[#eee9e2]">
@@ -235,7 +241,7 @@ export default function ProfileModal({
               ) : (
                 <div className="space-y-4 border-t border-white/[0.07] pt-5">
                   {user.role === 'admin' && (
-                    <section className="rounded-xl border border-white/[0.07] bg-white/[0.02] p-3">
+                    <section className="ios-glass-tile rounded-2xl p-3.5">
                       <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-[#a69a89]">Member badge · one at a time</p>
                       <div className="flex flex-wrap items-center gap-1.5">
                         {(profileDetails.badges || []).slice(0, 1).map(badge => (
@@ -270,9 +276,31 @@ export default function ProfileModal({
                     </section>
                   )}
                   <div className="grid grid-cols-2 gap-3">
-                    <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3">
-                      <p className="text-[9px] uppercase tracking-wider text-[#77736d]">Birthday</p>
-                      <p className="mt-1 text-xs text-[#d5cec5]">
+                    <div className="ios-glass-tile rounded-2xl p-3.5">
+                      <p className="text-[9px] font-semibold uppercase tracking-wider text-[#c8874e]">Gender</p>
+                      <p className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-[#eee9e2]">
+                        <span
+                          aria-hidden="true"
+                          className={`h-2 w-2 shrink-0 rounded-full ${
+                            profileDetails.gender === 'male'
+                              ? 'bg-sky-400'
+                              : profileDetails.gender === 'female'
+                                ? 'bg-pink-400'
+                                : 'bg-yellow-400'
+                          }`}
+                        />
+                        {formatGenderLabel(profileDetails.gender)}
+                      </p>
+                    </div>
+                    <div className="ios-glass-tile rounded-2xl p-3.5">
+                      <p className="text-[9px] font-semibold uppercase tracking-wider text-[#c8874e]">Age</p>
+                      <p className="mt-1.5 text-xs font-medium tabular-nums text-[#eee9e2]">
+                        {typeof profileDetails.age === 'number' ? `${profileDetails.age} yrs` : 'Not shared'}
+                      </p>
+                    </div>
+                    <div className="ios-glass-tile rounded-2xl p-3.5">
+                      <p className="text-[9px] font-semibold uppercase tracking-wider text-[#c8874e]">Birthday</p>
+                      <p className="mt-1.5 text-xs font-medium text-[#eee9e2]">
                         {profileDetails.dateOfBirth
                           ? new Date(profileDetails.dateOfBirth).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
                           : profileDetails.birthday
@@ -280,15 +308,15 @@ export default function ProfileModal({
                             : 'Not shared'}
                       </p>
                     </div>
-                    <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3">
-                      <p className="text-[9px] uppercase tracking-wider text-[#77736d]">Member since</p>
-                      <p className="mt-1 text-xs text-[#d5cec5]">
+                    <div className="ios-glass-tile rounded-2xl p-3.5">
+                      <p className="text-[9px] font-semibold uppercase tracking-wider text-[#c8874e]">Member since</p>
+                      <p className="mt-1.5 text-xs font-medium text-[#eee9e2]">
                         {profileDetails.createdAt ? new Date(profileDetails.createdAt).toLocaleDateString(undefined, { month: 'short', year: 'numeric' }) : '—'}
                       </p>
                     </div>
                   </div>
                   {profileDetails.ip !== undefined && (
-                    <section className="rounded-2xl border border-amber-200/[0.1] bg-gradient-to-br from-amber-300/[0.06] to-transparent p-4">
+                    <section className="ios-glass-tile rounded-2xl p-4">
                       <div className="mb-3 flex items-center gap-2">
                         <MapPin className="h-4 w-4 text-[#efad61]" />
                         <h3 className="text-xs font-semibold text-[#e8dfd3]">Recent sign-in location</h3>

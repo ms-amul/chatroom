@@ -120,13 +120,13 @@ export default function ChatSidebar({
 
         <nav aria-label="Chat sections" className="chat-section-tabs mx-3 mb-3 grid grid-cols-3 gap-1 rounded-xl border border-white/[0.08] bg-[#111519] p-1">
           {([
-            { id: 'rooms', label: 'Rooms', count: rooms.length, title: 'Chat rooms' },
             {
               id: 'conversations',
               label: 'Chats',
               count: contacts.filter(contact => Boolean(contact.lastMessage || messages[contact.id]?.length)).length,
               title: 'Conversations',
             },
+            { id: 'rooms', label: 'Rooms', count: rooms.length, title: 'Chat rooms' },
             { id: 'all', label: 'All users', count: contacts.length, title: 'All users' },
           ] as const).map(tab => (
             <button

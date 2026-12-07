@@ -130,7 +130,13 @@ export default function ChatComposer({
           }}
         />
 
-        <div className="chat-composer flex items-end gap-2 rounded-2xl border border-white/[0.09] bg-[#171b20] p-1.5 shadow-[0_8px_30px_rgba(0,0,0,0.18)] transition-colors focus-within:border-orange-400/55 focus-within:ring-2 focus-within:ring-orange-400/10">
+        <div
+          className={`chat-composer flex min-w-0 items-end gap-2 rounded-2xl border p-1.5 shadow-[0_8px_30px_rgba(0,0,0,0.18)] transition-colors ${
+            recordingState !== 'idle'
+              ? 'recording-composer-active border-rose-400/50 bg-[#171b20]'
+              : 'border-white/[0.09] bg-[#171b20] focus-within:border-orange-400/55 focus-within:ring-2 focus-within:ring-orange-400/10'
+          }`}
+        >
           {recordingState === 'idle' ? (
             <>
               <div className="relative mb-0.5" data-composer-menu>
@@ -217,48 +223,33 @@ export default function ChatComposer({
                     )}
                   </div>
                 )}
-              </div>
-
-              {showEffects && (
-                <div className="relative mb-0.5" data-composer-menu>
-                  <button
-                    type="button"
-                    onClick={onToggleEffectsMenu}
-                    className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-[#a49a8d] transition-colors hover:bg-white/[.06] hover:text-amber-200"
-                    aria-label="Send screen effect"
-                    aria-expanded={effectsMenuOpen}
-                    title="DM screen effects (5m)"
+                {showEffects && effectsMenuOpen && (
+                  <div
+                    role="menu"
+                    aria-label="Special effects"
+                    className="effects-popover absolute bottom-11 left-0 z-30 w-60 rounded-2xl border border-white/[.12] bg-[#15181d]/95 p-2 shadow-2xl backdrop-blur-xl"
                   >
-                    <Sparkles className="h-4 w-4" />
-                  </button>
-                  {effectsMenuOpen && (
-                    <div
-                      role="menu"
-                      aria-label="Special effects"
-                      className="effects-popover absolute bottom-11 left-0 z-30 w-60 rounded-2xl border border-white/[.12] bg-[#15181d]/95 p-2 shadow-2xl backdrop-blur-xl"
-                    >
-                      <p className="mb-1.5 px-1 text-[9px] font-semibold uppercase tracking-[0.14em] text-[#9b948b]">
-                        DM screen effects · 5m
-                      </p>
-                      <div className="grid grid-cols-4 gap-1.5">
-                        {CHAT_EFFECTS.map(fx => (
-                          <button
-                            key={fx.emoji}
-                            type="button"
-                            role="menuitem"
-                            onClick={() => onTriggerEffect(fx.emoji)}
-                            aria-label={fx.label}
-                            title={fx.label}
-                            className="grid h-10 place-items-center rounded-xl border border-white/[.06] bg-white/[.03] text-lg transition-transform hover:scale-110 hover:border-amber-300/35 hover:bg-amber-300/[.08] active:scale-95"
-                          >
-                            {fx.emoji}
-                          </button>
-                        ))}
-                      </div>
+                    <p className="mb-1.5 px-1 text-[9px] font-semibold uppercase tracking-[0.14em] text-[#9b948b]">
+                      DM screen effects · 5m
+                    </p>
+                    <div className="grid grid-cols-4 gap-1.5">
+                      {CHAT_EFFECTS.map(fx => (
+                        <button
+                          key={fx.emoji}
+                          type="button"
+                          role="menuitem"
+                          onClick={() => onTriggerEffect(fx.emoji)}
+                          aria-label={fx.label}
+                          title={fx.label}
+                          className="grid h-10 place-items-center rounded-xl border border-white/[.06] bg-white/[.03] text-lg transition-transform hover:scale-110 hover:border-amber-300/35 hover:bg-amber-300/[.08] active:scale-95"
+                        >
+                          {fx.emoji}
+                        </button>
+                      ))}
                     </div>
-                  )}
-                </div>
-              )}
+                  </div>
+                )}
+              </div>
 
               <textarea
                 ref={composerRef}
@@ -288,25 +279,27 @@ export default function ChatComposer({
               </button>
             </>
           ) : (
-            <div className="flex min-h-[40px] flex-1 items-center gap-2.5 pl-2.5 pr-0.5 sm:min-h-[38px]" role="status" aria-live="polite">
+            <div className="flex min-h-[40px] min-w-0 flex-1 items-center gap-2 overflow-hidden pl-2 sm:min-h-[38px]" role="status" aria-live="polite">
               <span
-                className={`h-2.5 w-2.5 shrink-0 rounded-full ${
+                className={`h-2 w-2 shrink-0 rounded-full ${
                   recordingState === 'recording' ? 'bg-rose-500 animate-pulse' : 'bg-amber-400 animate-pulse'
                 }`}
               />
-              <span className="shrink-0 text-xs font-medium text-[#eee9e2]">
+              <span className="shrink-0 tabular-nums text-xs font-semibold text-[#eee9e2]">
                 {recordingState === 'requesting'
-                  ? 'Starting mic…'
+                  ? 'Starting…'
                   : recordingState === 'uploading'
-                    ? 'Sending voice…'
-                    : 'Recording'}
+                    ? 'Sending…'
+                    : formatRecordingSeconds(recordingSeconds)}
               </span>
-              <span className="shrink-0 tabular-nums text-xs text-[#e8bd8d]">{formatRecordingSeconds(recordingSeconds)}</span>
-              <div className="flex h-6 flex-1 items-center gap-1 overflow-hidden px-1" aria-hidden="true">
+              <span className="hidden shrink-0 text-[11px] text-[#a49a8d] sm:inline">
+                {recordingState === 'recording' ? 'Recording' : ''}
+              </span>
+              <div className="flex h-6 min-w-0 flex-1 items-center justify-center gap-[3px] overflow-hidden px-1" aria-hidden="true">
                 {RECORDER_WAVE_HEIGHTS.map((height, index) => (
                   <span
                     key={index}
-                    className={`w-1 rounded-full bg-gradient-to-t from-orange-400 to-amber-200 ${
+                    className={`w-[3px] shrink-0 rounded-full bg-gradient-to-t from-rose-400 via-orange-400 to-amber-200 ${
                       recordingState === 'recording' ? 'recorder-bar' : 'opacity-40'
                     }`}
                     style={{
@@ -322,10 +315,9 @@ export default function ChatComposer({
                 disabled={recordingState === 'uploading'}
                 aria-label="Cancel voice recording"
                 title="Cancel recording"
-                className="flex h-9 shrink-0 items-center gap-1 rounded-xl border border-white/[.1] bg-white/[.04] px-2.5 text-xs font-medium text-[#d4cdc4] transition-colors hover:border-rose-400/35 hover:bg-rose-500/15 hover:text-rose-200 disabled:cursor-not-allowed disabled:opacity-40"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-rose-500/35 bg-rose-500/15 text-rose-400 transition-colors hover:bg-rose-500/25 hover:text-rose-300 disabled:cursor-not-allowed disabled:opacity-40"
               >
-                <X className="h-3.5 w-3.5" />
-                <span>Cancel</span>
+                <X className="h-4 w-4 stroke-[2.3]" />
               </button>
               <button
                 type="button"
