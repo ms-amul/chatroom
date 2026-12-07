@@ -2712,6 +2712,27 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
           badgeDraft={badgeDraft}
           onBadgeDraftChange={setBadgeDraft}
           onUpdateMemberBadge={(badge, grant) => void updateMemberBadge(badge, grant)}
+          onMessageUser={targetProfile => {
+            closeProfileModal();
+            const existing = contacts.find(contact => contact.id === targetProfile.id);
+            const targetContact: Contact = existing || {
+              id: targetProfile.id,
+              username: targetProfile.username,
+              unreadCount: 0,
+              lastActive: targetProfile.lastActive ?? null,
+              profileImage: targetProfile.profileImage,
+              gender: targetProfile.gender,
+              badges: targetProfile.badges,
+              role: targetProfile.role,
+              birthday: targetProfile.birthday ?? null,
+            };
+            if (!existing) {
+              setContacts(current =>
+                current.some(item => item.id === targetContact.id) ? current : sortUsersByRank([...current, targetContact])
+              );
+            }
+            void openConversation(targetContact);
+          }}
           onSaveProfile={saveProfile}
           onClose={closeProfileModal}
         />

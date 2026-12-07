@@ -187,6 +187,7 @@ export default function MessageThread({
                         src={senderContact?.profileImage}
                         gender={senderContact?.gender}
                         size="xxs"
+                        thinRing={inRoom}
                       />
                     </button>
                   )}

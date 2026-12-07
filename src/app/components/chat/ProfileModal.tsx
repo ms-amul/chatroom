@@ -1,14 +1,33 @@
 'use client';
 
-import type { FormEvent } from 'react';
+import type { CSSProperties, FormEvent } from 'react';
 import dynamic from 'next/dynamic';
-import { Bell, Check, LoaderCircle, MapPin, Pencil, X } from 'lucide-react';
+import { Bell, Check, LoaderCircle, MapPin, MessageCircle, Pencil, X } from 'lucide-react';
 import type { ChatroomUser } from '@/app/components/AuthPanel';
 import MemberBadges from '@/app/components/MemberBadges';
 import UserAvatar from '@/app/components/UserAvatar';
 import { BADGE_LABELS, MEMBER_BADGES } from '@/lib/badges';
 import { formatGenderLabel, type UserGender } from '@/lib/profile';
 import { GENDER_OPTIONS, type ProfileDetails } from './types';
+
+const PROFILE_CONFETTI_NET_PIECES = [
+  { left: '8%', top: '14%', w: 7, h: 3, color: '#f5b55e', dx: '12px', dy: '-14px', rot: '130deg', dur: '8.5s', delay: '-2.1s', op: 0.46, radius: '999px' },
+  { left: '19%', top: '28%', w: 5, h: 5, color: '#fb7185', dx: '-10px', dy: '12px', rot: '-110deg', dur: '10.2s', delay: '-4.8s', op: 0.38, radius: '2px' },
+  { left: '14%', top: '68%', w: 8, h: 3, color: '#38bdf8', dx: '14px', dy: '-10px', rot: '150deg', dur: '9.4s', delay: '-1.3s', op: 0.42, radius: '999px' },
+  { left: '28%', top: '12%', w: 4, h: 4, color: '#a78bfa', dx: '-12px', dy: '14px', rot: '95deg', dur: '11.4s', delay: '-6.2s', op: 0.44, radius: '999px' },
+  { left: '34%', top: '78%', w: 6, h: 3, color: '#34d399', dx: '10px', dy: '-12px', rot: '-140deg', dur: '8.8s', delay: '-3.5s', op: 0.36, radius: '2px' },
+  { left: '72%', top: '16%', w: 7, h: 3, color: '#fbbf24', dx: '-14px', dy: '12px', rot: '160deg', dur: '9.6s', delay: '-5.1s', op: 0.46, radius: '999px' },
+  { left: '84%', top: '24%', w: 5, h: 5, color: '#38bdf8', dx: '11px', dy: '-15px', rot: '-125deg', dur: '10.8s', delay: '-2.7s', op: 0.4, radius: '2px' },
+  { left: '89%', top: '58%', w: 8, h: 3, color: '#f472b6', dx: '-13px', dy: '-11px', rot: '145deg', dur: '8.9s', delay: '-7.4s', op: 0.42, radius: '999px' },
+  { left: '78%', top: '76%', w: 4, h: 4, color: '#34d399', dx: '9px', dy: '13px', rot: '-95deg', dur: '11.1s', delay: '-4.1s', op: 0.38, radius: '999px' },
+  { left: '63%', top: '82%', w: 7, h: 3, color: '#a78bfa', dx: '-11px', dy: '-13px', rot: '135deg', dur: '9.2s', delay: '-1.8s', op: 0.4, radius: '2px' },
+  { left: '42%', top: '8%', w: 5, h: 3, color: '#fb7185', dx: '10px', dy: '10px', rot: '115deg', dur: '10.4s', delay: '-5.6s', op: 0.34, radius: '999px' },
+  { left: '58%', top: '10%', w: 5, h: 5, color: '#f5b55e', dx: '-9px', dy: '12px', rot: '-120deg', dur: '9.8s', delay: '-3.2s', op: 0.36, radius: '2px' },
+  { left: '6%', top: '44%', w: 5, h: 5, color: '#f5b55e', dx: '13px', dy: '8px', rot: '120deg', dur: '10.6s', delay: '-6.8s', op: 0.38, radius: '2px' },
+  { left: '93%', top: '40%', w: 4, h: 4, color: '#fbbf24', dx: '-12px', dy: '-10px', rot: '-150deg', dur: '9.1s', delay: '-0.9s', op: 0.42, radius: '999px' },
+  { left: '24%', top: '52%', w: 6, h: 2.5, color: '#fbbf24', dx: '8px', dy: '-10px', rot: '105deg', dur: '11.8s', delay: '-8.2s', op: 0.32, radius: '999px' },
+  { left: '76%', top: '48%', w: 6, h: 2.5, color: '#a78bfa', dx: '-9px', dy: '10px', rot: '-105deg', dur: '11.3s', delay: '-3.9s', op: 0.32, radius: '999px' },
+] as const;
 
 const ProfileImagePicker = dynamic(() => import('@/app/components/ProfileImagePicker'), {
   loading: () => <div className="h-24 animate-pulse rounded-xl border border-white/[0.06] bg-white/[0.02]" />,
@@ -36,6 +55,7 @@ interface ProfileModalProps {
   badgeDraft: string;
   onBadgeDraftChange: (value: string) => void;
   onUpdateMemberBadge: (badge: string, grant: boolean) => void;
+  onMessageUser: (details: ProfileDetails) => void;
   onSaveProfile: (event: FormEvent<HTMLFormElement>) => void;
   onClose: () => void;
 }
@@ -62,6 +82,7 @@ export default function ProfileModal({
   badgeDraft,
   onBadgeDraftChange,
   onUpdateMemberBadge,
+  onMessageUser,
   onSaveProfile,
   onClose,
 }: ProfileModalProps) {
@@ -115,18 +136,56 @@ export default function ProfileModal({
         ) : (
           profileDetails && (
             <div className="space-y-5 p-5 sm:p-6">
-              <div className="flex flex-col items-center gap-2.5 text-center">
-                <UserAvatar
-                  username={isOwn ? usernameDraft || profileDetails.username : profileDetails.username}
-                  src={isOwn ? profileImageDraft : profileDetails.profileImage}
-                  gender={isOwn ? genderDraft : profileDetails.gender}
-                  size="profile"
-                  className="shadow-[0_12px_40px_rgba(0,0,0,.22)]"
-                />
-                <h3 className="max-w-full break-all text-xl font-semibold text-[#f0e9df]">{profileDetails.username}</h3>
-                {profileDetails.badges?.length || profileDetails.role === 'admin' ? (
-                  <MemberBadges badges={profileDetails.badges} role={profileDetails.role} variant="pill" />
-                ) : null}
+              <div className="profile-confetti-hero relative overflow-hidden rounded-2xl px-4 py-5">
+                <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+                  <div className="profile-confetti-glow" />
+                  <div className="profile-confetti-net" />
+                  {PROFILE_CONFETTI_NET_PIECES.map((piece, index) => (
+                    <span
+                      key={index}
+                      className="profile-confetti-piece"
+                      style={
+                        {
+                          left: piece.left,
+                          top: piece.top,
+                          width: `${piece.w}px`,
+                          height: `${piece.h}px`,
+                          borderRadius: piece.radius,
+                          backgroundColor: piece.color,
+                          '--pc-dx': piece.dx,
+                          '--pc-dy': piece.dy,
+                          '--pc-rot': piece.rot,
+                          '--pc-dur': piece.dur,
+                          '--pc-delay': piece.delay,
+                          '--pc-op': piece.op,
+                        } as CSSProperties
+                      }
+                    />
+                  ))}
+                </div>
+                <div className="relative z-10 flex flex-col items-center gap-2.5 text-center">
+                  <UserAvatar
+                    username={isOwn ? usernameDraft || profileDetails.username : profileDetails.username}
+                    src={isOwn ? profileImageDraft : profileDetails.profileImage}
+                    gender={isOwn ? genderDraft : profileDetails.gender}
+                    size="profile"
+                    className="shadow-[0_12px_40px_rgba(0,0,0,.22)]"
+                  />
+                  <h3 className="max-w-full break-all text-xl font-semibold text-[#f0e9df]">{profileDetails.username}</h3>
+                  {profileDetails.badges?.length || profileDetails.role === 'admin' ? (
+                    <MemberBadges badges={profileDetails.badges} role={profileDetails.role} variant="pill" />
+                  ) : null}
+                  {!isOwn && (
+                    <button
+                      type="button"
+                      onClick={() => onMessageUser(profileDetails)}
+                      className="ios-glass-pill mt-0.5 inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-medium text-[#eee9e2] hover:brightness-105 active:scale-[0.98]"
+                    >
+                      <MessageCircle className="h-3.5 w-3.5 text-[#efa64b]" />
+                      <span>Message</span>
+                    </button>
+                  )}
+                </div>
               </div>
 
               {isOwn ? (

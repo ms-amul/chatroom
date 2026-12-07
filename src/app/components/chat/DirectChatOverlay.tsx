@@ -75,12 +75,12 @@ export default function DirectChatOverlay({
         chatClosing ? 'chat-genie-out' : 'chat-genie-in'
       }`}
     >
-      <header className="flex shrink-0 items-center justify-between gap-2.5 px-3 pb-1.5 pt-2.5 sm:px-5 sm:pt-3">
+      <header className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-2.5 px-3 pb-1.5 pt-2.5 sm:px-5 sm:pt-3">
         <button
           type="button"
           onClick={() => onOpenProfile(selectedContact.id)}
           aria-label={`View ${selectedContact.username}'s profile`}
-          className="ios-glass-pill flex min-w-0 max-w-[calc(100%-5.75rem)] items-center gap-2.5 rounded-full py-1.5 pl-2 pr-4 text-left"
+          className="ios-glass-pill pointer-events-auto flex min-w-0 max-w-[calc(100%-5.75rem)] items-center gap-2.5 rounded-full py-1.5 pl-2 pr-4 text-left"
         >
           <span className="relative inline-flex shrink-0 items-center justify-center rounded-full">
             <UserAvatar username={selectedContact.username} src={selectedContact.profileImage} gender={selectedContact.gender} size="sm" />
@@ -102,7 +102,7 @@ export default function DirectChatOverlay({
           </span>
         </button>
 
-        <div className="ios-glass-pill flex shrink-0 items-center gap-0.5 rounded-full p-1">
+        <div className="ios-glass-pill pointer-events-auto flex shrink-0 items-center gap-0.5 rounded-full p-1">
           <button
             type="button"
             onClick={() => onOpenProfile(selectedContact.id)}
@@ -128,7 +128,7 @@ export default function DirectChatOverlay({
       <div
         ref={messageListRef}
         onScroll={onScroll}
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-3 pb-5 sm:px-8"
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[122px] pt-[74px] sm:px-8 sm:pb-[130px] sm:pt-[78px]"
       >
         <div className="mx-auto flex min-h-full max-w-3xl flex-col">
           <div className="flex flex-1 flex-col justify-end">

@@ -94,8 +94,8 @@ export default function ChatComposer({
   }, [draft, composerRef]);
 
   return (
-    <div className="shrink-0 border-t border-white/[0.07] bg-[#0f1216] px-3 pb-[max(0.625rem,env(safe-area-inset-bottom))] pt-2.5 sm:px-6 sm:pb-3.5">
-      <form onSubmit={onSend} className="mx-auto max-w-3xl">
+    <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 px-3 pb-[max(0.625rem,env(safe-area-inset-bottom))] pt-2 sm:px-6 sm:pb-3.5">
+      <form onSubmit={onSend} className="pointer-events-auto mx-auto max-w-3xl">
         {replyTarget && (
           <div
             key={replyTarget.id}
@@ -131,10 +131,8 @@ export default function ChatComposer({
         />
 
         <div
-          className={`chat-composer flex min-w-0 items-end gap-2 rounded-2xl border p-1.5 shadow-[0_8px_30px_rgba(0,0,0,0.18)] transition-colors ${
-            recordingState !== 'idle'
-              ? 'recording-composer-active border-rose-400/50 bg-[#171b20]'
-              : 'border-white/[0.09] bg-[#171b20] focus-within:border-orange-400/55 focus-within:ring-2 focus-within:ring-orange-400/10'
+          className={`chat-composer ios-glass-composer flex min-w-0 items-end gap-2 rounded-2xl p-1.5 transition-colors ${
+            recordingState !== 'idle' ? 'recording-composer-active' : ''
           }`}
         >
           {recordingState === 'idle' ? (
@@ -143,7 +141,7 @@ export default function ChatComposer({
                 <button
                   type="button"
                   onClick={onToggleShareMenu}
-                  className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-[#a49a8d] transition-colors hover:bg-white/[.06] hover:text-amber-200"
+                  className="ios-glass-menu-tile grid h-9 w-9 shrink-0 place-items-center rounded-xl text-[#d4cdc4] hover:text-amber-200"
                   aria-label="Share image, voice message, or YouTube video"
                   aria-expanded={shareMenuOpen}
                   title="Share media, voice, or YouTube"
@@ -153,7 +151,7 @@ export default function ChatComposer({
                 {shareMenuOpen && (
                   <div
                     role="menu"
-                    className="share-media-menu absolute bottom-11 left-0 z-30 w-56 space-y-1.5 rounded-2xl border border-white/[.1] bg-[#15181d]/95 p-1.5 shadow-2xl backdrop-blur-xl"
+                    className="share-media-menu ios-glass-popover absolute bottom-12 left-0 z-30 w-60 space-y-1.5 rounded-2xl p-1.5"
                   >
                     <button
                       type="button"
@@ -162,7 +160,7 @@ export default function ChatComposer({
                         onToggleShareMenu();
                         imageInputRef.current?.click();
                       }}
-                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs text-[#d4cdc4] transition-colors hover:bg-white/[.06]"
+                      className="ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs text-[#e7e1d9]"
                     >
                       <ImagePlus className="h-4 w-4 text-[#e8bd8d]" />
                       <span>
@@ -179,7 +177,7 @@ export default function ChatComposer({
                         onToggleShareMenu();
                         onStartRecording();
                       }}
-                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs text-[#d4cdc4] transition-colors hover:bg-white/[.06]"
+                      className="ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs text-[#e7e1d9]"
                     >
                       <Mic className="h-4 w-4 text-emerald-400" />
                       <span>
@@ -196,7 +194,7 @@ export default function ChatComposer({
                         onToggleShareMenu();
                         onOpenYouTubeModal();
                       }}
-                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs text-[#d4cdc4] transition-colors hover:bg-white/[.06]"
+                      className="ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs text-[#e7e1d9]"
                     >
                       <Youtube className="h-4 w-4 text-red-400" />
                       <span>
@@ -212,7 +210,7 @@ export default function ChatComposer({
                           onToggleShareMenu();
                           onToggleEffectsMenu();
                         }}
-                        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs text-[#d4cdc4] transition-colors hover:bg-white/[.06]"
+                        className="ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs text-[#e7e1d9]"
                       >
                         <Sparkles className="h-4 w-4 text-pink-300" />
                         <span>
@@ -227,9 +225,9 @@ export default function ChatComposer({
                   <div
                     role="menu"
                     aria-label="Special effects"
-                    className="effects-popover absolute bottom-11 left-0 z-30 w-60 rounded-2xl border border-white/[.12] bg-[#15181d]/95 p-2 shadow-2xl backdrop-blur-xl"
+                    className="effects-popover ios-glass-popover absolute bottom-12 left-0 z-30 w-60 rounded-2xl p-2"
                   >
-                    <p className="mb-1.5 px-1 text-[9px] font-semibold uppercase tracking-[0.14em] text-[#9b948b]">
+                    <p className="mb-1.5 px-1 text-[9px] font-semibold uppercase tracking-[0.14em] text-[#c8874e]">
                       DM screen effects · 5m
                     </p>
                     <div className="grid grid-cols-4 gap-1.5">
@@ -241,7 +239,7 @@ export default function ChatComposer({
                           onClick={() => onTriggerEffect(fx.emoji)}
                           aria-label={fx.label}
                           title={fx.label}
-                          className="grid h-10 place-items-center rounded-xl border border-white/[.06] bg-white/[.03] text-lg transition-transform hover:scale-110 hover:border-amber-300/35 hover:bg-amber-300/[.08] active:scale-95"
+                          className="ios-glass-menu-tile grid h-10 place-items-center rounded-xl text-lg active:scale-95"
                         >
                           {fx.emoji}
                         </button>
@@ -273,7 +271,7 @@ export default function ChatComposer({
                 onPointerDown={event => event.preventDefault()}
                 disabled={!draft.trim()}
                 aria-label="Send message"
-                className="mb-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-amber-300 to-orange-500 text-[#28180d] shadow-sm transition-[filter,opacity] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-35"
+                className="ios-send-btn mb-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-amber-300 to-orange-500 text-[#28180d] transition-[filter,opacity,box-shadow] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-35"
               >
                 <Send className="h-4 w-4" />
               </button>
@@ -325,7 +323,7 @@ export default function ChatComposer({
                 disabled={recordingState !== 'recording'}
                 aria-label="Send voice recording"
                 title="Send voice message"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-amber-300 to-orange-500 text-[#28180d] shadow-sm transition-[filter,opacity] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
+                className="ios-send-btn flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-amber-300 to-orange-500 text-[#28180d] transition-[filter,opacity,box-shadow] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 {recordingState === 'uploading' ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
               </button>
@@ -340,7 +338,7 @@ export default function ChatComposer({
               onClick={onOpenSidebar}
               aria-label="Open sidebar"
               title="Open chats and rooms"
-              className="composer-menu-btn inline-flex h-7 w-9 items-center justify-center rounded-lg border border-amber-300/20 text-[#e8bd8d] transition-all hover:border-amber-300/40 active:scale-95 md:hidden"
+              className="composer-menu-btn inline-flex h-7 w-9 items-center justify-center rounded-lg border border-amber-300/25 text-[#e8bd8d] transition-all hover:border-amber-300/45 active:scale-95 md:hidden"
             >
               <Menu className="h-3.5 w-3.5 stroke-[2.2]" />
             </button>
@@ -352,7 +350,7 @@ export default function ChatComposer({
                     onClick={onRestoreYouTube}
                     aria-label="Open YouTube player controls"
                     title={`Playing: ${youtubePlayer.title} · Click to open controls`}
-                    className="dock-item-in relative inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-red-400/35 bg-red-500/15 text-red-400 shadow-sm transition-transform hover:scale-105 active:scale-95"
+                    className="dock-item-in ios-glass-pill relative inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-red-400 transition-transform hover:scale-105 active:scale-95"
                   >
                     <Youtube className="h-3.5 w-3.5" />
                     <span className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-red-400 animate-ping" />
@@ -377,11 +375,11 @@ export default function ChatComposer({
                 ))}
               </div>
             )}
-            <span className="hidden sm:inline">
+            <span className="ios-glass-chip hidden rounded-full px-2.5 py-0.5 sm:inline">
               Enter to send <span className="text-[#625e58]">&middot;</span> Shift + Enter for a new line
             </span>
           </div>
-          <span className="ml-auto tabular-nums">
+          <span className="ios-glass-chip ml-auto rounded-full px-2 py-0.5 tabular-nums">
             {draft.length}
             <span className="text-[#625e58]">/2000</span>
           </span>

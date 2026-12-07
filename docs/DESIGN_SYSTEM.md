@@ -12,7 +12,7 @@ Use this guide for every new Goszip screen and feature. Read it with the product
 ## Tokens and surfaces
 
 - Canvas: `#090b0e`.
-- Sidebar and header: `#0f1216`.
+- Sidebar and panels: `#0f1216`; floating chat headers and composer use translucent frosted glass over `#090b0e`.
 - Raised composer and cards: `#171b20` / `#101317`.
 - Primary accent: amber and orange for focus and primary actions.
 - Text: warm off-white for primary, neutral gray for metadata, rose only for errors.
@@ -26,8 +26,8 @@ Use this guide for every new Goszip screen and feature. Read it with the product
 - Keep the selected sidebar tab and active chat or room in URL parameters; reuse in-memory histories when a member switches between already loaded destinations.
 - Members land in the Lounge by default. Opening a personal direct chat keeps the active room mounted behind it and renders `DirectChatOverlay` on top; minimizing shrinks it down to the bottom-left dock beside the mobile hamburger (first slot reserved for minimized YouTube playback, plus up to two minimized chat PFPs).
 - Keep chat content centered and readable; message width should remain bounded on desktop and nearly full width on phones.
-- Avatars (`UserAvatar`) use a square source, circular 1:1 crop, fixed size tokens, and subtle static GPU glowy gender rings (`avatar-ring-male` blue, `avatar-ring-female` pink, `avatar-ring-neutral` yellow).
-- `DirectChatOverlay` uses a split floating iOS liquid-glass header (`.ios-glass-pill`): one large frosted glass pill for avatar, badges, username, and online/last-seen status, paired with a separate right-hand glass capsule for profile options and minimize, both accented with subtle warm-amber contour glow in dark and light modes.
+- Avatars (`UserAvatar`) use a square source, circular 1:1 crop, fixed size tokens, and subtle static GPU glowy gender rings (`avatar-ring-male` blue, `avatar-ring-female` pink, `avatar-ring-neutral` yellow), switching automatically to hairline `.avatar-ring-thin` (`0.75px`) inside room chat feeds (`size="xxs"` / `thinRing`).
+- Both `RoomWorkspace` and `DirectChatOverlay` use transparent floating split iOS liquid-glass headers (`.ios-glass-pill`) and a transparent floating composer footer (`.ios-glass-composer`, `.ios-send-btn`, `.ios-glass-popover`, `.ios-glass-menu-tile`, `.ios-glass-chip`) so messages scroll cleanly and blur behind top pills and bottom input controls, with warm-amber signature contour glow in both dark and light modes.
 - Viewing another member's profile (`ProfileModal`) renders a frosted iOS liquid-glass panel (`.ios-glass-panel`) with water-drop contour-glow tiles (`.ios-glass-tile`) displaying **Gender** and **Age** right before **Birthday** and **Member since**.
 - Put birthdays on the Lounge wall. Do not add birthday cards or icons to direct-message headers.
 - Keep media and special effect actions inside the composer share button (`ImagePlus`). Opening it shows spaced tiles for Image/GIF upload, inline Voice recording (`MediaRecorder`), YouTube link search, and (only in personal DMs) Screen effects; clicking Screen effects opens the 4×4 effect grid for persistent 5-minute DM effects with GPU centerpiece, radial burst, confetti ribbons, parallax rain, and screen-edge auras. Selecting Voice recording transforms the composer input box into a pulsing waveform recorder bar with a Cancel (`X`) button directly before Send.

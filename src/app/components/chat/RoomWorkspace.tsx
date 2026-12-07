@@ -69,49 +69,56 @@ export default function RoomWorkspace({
   composer,
 }: RoomWorkspaceProps) {
   return (
-    <div className="flex min-h-0 flex-1 flex-col" aria-hidden={hasOverlayChat}>
-      <header className="flex min-h-14 shrink-0 items-center gap-3 border-b border-white/[0.07] bg-[#0f1216] px-4 py-2 sm:px-5">
-        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-white/[0.07] bg-white/[0.03] text-[#e7ae6b]">
-          <RoomGlyph icon={selectedRoom.icon} className="h-3.5 w-3.5" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <h2 className="truncate text-sm font-semibold leading-tight">{selectedRoom.name}</h2>
-          <p className="mt-0.5 truncate text-[9px] leading-tight text-[#8b867f]">
-            {selectedRoom.onlineCount} online{selectedRoom.visibility === 'private' ? ' · Private room' : ''}
-          </p>
+    <div className="relative flex min-h-0 flex-1 flex-col" aria-hidden={hasOverlayChat}>
+      <header className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-2.5 px-3 pb-1.5 pt-2.5 sm:px-5 sm:pt-3">
+        <div className="ios-glass-pill pointer-events-auto flex min-w-0 max-w-[calc(100%-5.75rem)] items-center gap-2.5 rounded-full py-1.5 pl-2 pr-4">
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-amber-300/25 bg-amber-300/[.1] text-[#efa64b]">
+            <RoomGlyph icon={selectedRoom.icon} className="h-3.5 w-3.5" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h2 className="truncate text-sm font-semibold leading-tight text-[#f0e9df]">{selectedRoom.name}</h2>
+            <p className="mt-0.5 truncate text-[9px] leading-tight text-[#8b867f]">
+              {selectedRoom.onlineCount} online{selectedRoom.visibility === 'private' ? ' · Private room' : ''}
+            </p>
+          </div>
         </div>
-        {selectedRoom.isDefault && (
-          <button
-            type="button"
-            onClick={onOpenBirthdays}
-            className="rounded-lg border border-white/[0.07] p-1.5 text-[#aaa39a] transition-colors hover:border-amber-300/20 hover:bg-white/[0.05] hover:text-amber-200"
-            aria-label="Member birthdays"
-            title="Member birthdays"
-          >
-            <Cake className="h-3.5 w-3.5" />
-          </button>
-        )}
-        {user.role === 'admin' && (
-          <button
-            type="button"
-            onClick={() => onOpenRoomSettings(selectedRoom)}
-            className="rounded-lg border border-white/[0.07] p-1.5 text-[#aaa39a] transition-colors hover:border-amber-300/20 hover:bg-white/[0.05] hover:text-amber-200"
-            aria-label="Room settings"
-            title="Room banner and icon"
-          >
-            <Settings2 className="h-3.5 w-3.5" />
-          </button>
+        {(selectedRoom.isDefault || user.role === 'admin') && (
+          <div className="ios-glass-pill pointer-events-auto flex shrink-0 items-center gap-0.5 rounded-full p-1">
+            {selectedRoom.isDefault && (
+              <button
+                type="button"
+                onClick={onOpenBirthdays}
+                className="grid h-8 w-8 place-items-center rounded-full text-[#cfc7bd] transition-colors hover:bg-amber-300/[.14] hover:text-amber-200"
+                aria-label="Member birthdays"
+                title="Member birthdays"
+              >
+                <Cake className="h-3.5 w-3.5" />
+              </button>
+            )}
+            {selectedRoom.isDefault && user.role === 'admin' && <span aria-hidden="true" className="h-4 w-px bg-amber-300/20" />}
+            {user.role === 'admin' && (
+              <button
+                type="button"
+                onClick={() => onOpenRoomSettings(selectedRoom)}
+                className="grid h-8 w-8 place-items-center rounded-full text-[#cfc7bd] transition-colors hover:bg-amber-300/[.14] hover:text-amber-200"
+                aria-label="Room settings"
+                title="Room banner and icon"
+              >
+                <Settings2 className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
         )}
       </header>
 
       <div
         ref={hasOverlayChat ? undefined : messageListRef}
         onScroll={hasOverlayChat ? undefined : onScroll}
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-3 pb-5 sm:px-8"
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[122px] pt-[74px] sm:px-8 sm:pb-[130px] sm:pt-[78px]"
       >
         <div className="mx-auto flex min-h-full max-w-3xl flex-col">
           {(selectedRoom.bannerText || selectedRoom.bannerImageUrl) && (
-            <section className="room-sticky-banner sticky top-3 z-10 mb-4 shrink-0 overflow-hidden rounded-2xl border border-amber-200/[.14] bg-[#14171c]/92 text-left shadow-[0_10px_28px_rgba(0,0,0,0.32)] backdrop-blur-md">
+            <section className="room-sticky-banner sticky top-[70px] z-10 mb-4 shrink-0 overflow-hidden rounded-2xl border border-amber-200/[.14] bg-[#14171c]/92 text-left shadow-[0_10px_28px_rgba(0,0,0,0.32)] backdrop-blur-md">
               {selectedRoom.bannerImageUrl && (
                 <img src={selectedRoom.bannerImageUrl} alt="Room banner" className="max-h-24 w-full object-cover sm:max-h-28" />
               )}
@@ -218,7 +225,7 @@ export default function RoomWorkspace({
         </div>
       </div>
 
-      {!hasOverlayChat ? composer : <div className="h-[86px] shrink-0 border-t border-white/[0.07] bg-[#0f1216]" />}
+      {!hasOverlayChat && composer}
     </div>
   );
 }
