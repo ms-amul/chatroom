@@ -3,7 +3,7 @@
 import { FormEvent, KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
-  ArrowLeft, AudioLines, BookOpen, Cake, ChevronDown, ChevronUp, CirclePlay as Youtube, Code2, Coffee, Gamepad2, Hash, Heart, ImagePlus, Lightbulb,
+  AudioLines, BookOpen, Cake, ChevronDown, ChevronUp, CirclePlay as Youtube, Code2, Coffee, Gamepad2, Hash, Heart, ImagePlus, Lightbulb,
   LoaderCircle, LockKeyhole, Menu, Music2, LogOut, MapPin, MessageCircle, Minimize2, MoreHorizontal, Pencil, Play,
   Search, Send, Settings2, Shield, Sparkles, Sun, Moon, Monitor, Trash2, UserRound, Wifi, WifiOff, X
 } from 'lucide-react';
@@ -690,10 +690,10 @@ export default function ChatRoom() {
   if (contactsLoading || roomsLoading) return <InitialLoader />;
 
   return (
-    <main className="relative flex h-[100dvh] overflow-hidden bg-[#090b0e] text-[#eee9e2]">
+    <main className="chat-shell relative flex h-[100dvh] overflow-hidden bg-[#090b0e] text-[#eee9e2]">
       {sidebarOpen && <button className="fixed inset-0 z-30 cursor-default bg-black/60 backdrop-blur-[2px]" aria-label="Close sidebar" onClick={() => setSidebarOpen(false)} />}
-      <aside className={`fixed inset-y-0 left-0 z-40 flex w-[min(88vw,360px)] shrink-0 flex-col border-r border-white/[0.08] bg-[#0f1216] shadow-[24px_0_80px_rgba(0,0,0,.45)] transition-transform duration-300 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
-        <button type="button" onClick={() => setSidebarOpen(false)} aria-label="Close sidebar" title="Close sidebar" className="absolute -right-3 top-1/2 z-50 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full border border-white/[0.12] bg-[#20252b] text-[#c8c1b8] shadow-lg transition-colors hover:bg-[#30363e] hover:text-white"><ArrowLeft className="h-3.5 w-3.5" /></button>
+      <aside className={`chat-sidebar fixed inset-y-0 left-0 z-40 flex w-[min(88vw,360px)] shrink-0 flex-col border-r border-white/[0.08] bg-[#0f1216] shadow-[24px_0_80px_rgba(0,0,0,.45)] transition-transform duration-300 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+        {sidebarOpen && <button type="button" onClick={() => setSidebarOpen(false)} aria-label="Close sidebar" title="Close sidebar" className="absolute -right-3 top-1/2 z-50 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full border border-white/[0.12] bg-[#20252b] text-[#c8c1b8] shadow-lg transition-colors hover:bg-[#30363e] hover:text-white"><span aria-hidden="true" className="-mt-0.5 text-lg font-light leading-none">‹</span></button>}
         <header className="flex h-[72px] shrink-0 items-center justify-between border-b border-white/[0.07] px-4 sm:px-5">
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-amber-300 to-orange-500 text-[#29170d]"><MessageCircle className="h-4 w-4" /></div>
@@ -769,23 +769,21 @@ export default function ChatRoom() {
             </div>
           ) : visibleContacts.map(contact => {
             const active = selectedId === contact.id;
-            const preview = messages[contact.id]?.at(-1)?.text || contact.lastMessage || (onlineIds.has(contact.id) ? 'Online now' : 'Offline');
             return (
-              <div key={contact.id} className={`mb-1 flex items-center rounded-xl transition-colors ${active ? 'bg-[#2a2119]' : 'hover:bg-white/[0.035]'}`}>
+              <div key={contact.id} data-active={active} className="user-list-card mb-1.5 flex items-center rounded-xl transition-colors">
                 <button type="button" onClick={() => void openProfile(contact.id)} className="relative ml-3 shrink-0 rounded-full" aria-label={`View ${contact.username}'s profile`}>
                   <UserAvatar username={contact.username} src={contact.profileImage} size="md" />
                   <span className={"absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-[#0f1216] " + (onlineIds.has(contact.id) ? "bg-emerald-400" : "bg-[#77736d]")} />
                 </button>
-                <button onClick={() => openConversation(contact)} className="flex min-w-0 flex-1 items-center gap-3 px-3 py-3 text-left">
+                <button onClick={() => openConversation(contact)} className="flex min-w-0 flex-1 items-center gap-3 py-2.5 pl-3 pr-2.5 text-left">
                   <span className="min-w-0 flex-1">
                     <span className="flex min-w-0 items-center gap-1.5">
                       <span className="flex min-w-0 flex-1 flex-col items-start">
                         {(contact.badges?.length || contact.role === 'admin') ? <MemberBadges badges={contact.badges} role={contact.role} /> : null}
-                        <span className="block max-w-full break-words text-base font-semibold text-[#e7e1d9]">{contact.username}</span>
+                        <span className="block max-w-full break-words text-sm font-semibold text-[#e7e1d9]">{contact.username}</span>
                       </span>
                       {contact.unreadCount > 0 && <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-amber-400 px-1 text-[10px] font-bold text-[#25170c]" aria-label={contact.unreadCount + ' unread messages'}>{contact.unreadCount}</span>}
                     </span>
-                    <span className="mt-0.5 block truncate text-xs text-[#8b867f]">{preview}</span>
                   </span>
                 </button>
               </div>
@@ -798,7 +796,7 @@ export default function ChatRoom() {
             <UserAvatar username={user.username} src={user.profileImage} size="sm" />
             <span className="min-w-0">
               {(user.badges?.length || user.role === 'admin') ? <MemberBadges badges={user.badges} role={user.role} /> : null}
-              <span className="block max-w-full break-words text-base font-semibold text-[#d3cdc4]">{user.username}</span>
+              <span className="block max-w-full break-words text-sm font-semibold text-[#d3cdc4]">{user.username}</span>
               <span className="mt-0.5 block text-[10px] text-[#77736d]">{unreadTotal ? `${unreadTotal} unread` : 'Edit profile'}</span>
             </span>
           </button>
@@ -848,20 +846,20 @@ export default function ChatRoom() {
                     <p className="mt-1 text-xs text-[#8b867f]">{selectedRoom ? selectedRoom.description || 'Start the conversation with everyone in this room.' : 'Say hello to start a conversation.'}</p>
                   </div>
                 ) : (
-                  <div className="space-y-3">
+                  <div className="space-y-2.5">
                     {activeMessages.map(message => {
                       const mine = message.senderId === user.id;
                       return (
                         <div key={message.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
-                          <div className={`max-w-[86%] break-words rounded-2xl px-3.5 py-2 sm:max-w-[70%] ${mine ? 'sent-message-bubble rounded-br-md' : 'rounded-bl-md border border-white/[0.06] bg-[#171b20] text-[#e8e1d9]'}`}>
-                            {selectedRoom && <div className="mb-1.5 flex flex-col items-start gap-1"><MemberBadges badges={mine ? user.badges : contacts.find(contact => contact.id === message.senderId)?.badges} role={mine ? user.role : contacts.find(contact => contact.id === message.senderId)?.role} /><div className="flex items-center gap-1.5">{!mine && <button type="button" onClick={() => void openProfile(message.senderId)} aria-label={`View ${message.senderUsername}'s profile`}><UserAvatar username={message.senderUsername} src={contacts.find(contact => contact.id === message.senderId)?.profileImage} size="sm" /></button>}<button type="button" onClick={() => !mine && void openProfile(message.senderId)} disabled={mine} className={`text-sm font-semibold leading-5 ${mine ? 'sent-message-name' : 'text-[#bd9d78] hover:underline'}`}>{mine ? 'You' : message.senderUsername}</button></div></div>}
+                          <div className={`max-w-[86%] break-words rounded-xl px-3 py-1.5 sm:max-w-[70%] ${mine ? 'sent-message-bubble rounded-br-md' : 'received-message-bubble rounded-bl-md border border-white/[0.06] bg-[#171b20] text-[#e8e1d9]'}`}>
+                            {selectedRoom && <div className="mb-1 flex flex-col items-start gap-1"><MemberBadges badges={mine ? user.badges : contacts.find(contact => contact.id === message.senderId)?.badges} role={mine ? user.role : contacts.find(contact => contact.id === message.senderId)?.role} /><div className="flex items-center gap-1.5">{!mine && <button type="button" onClick={() => void openProfile(message.senderId)} aria-label={`View ${message.senderUsername}'s profile`}><UserAvatar username={message.senderUsername} src={contacts.find(contact => contact.id === message.senderId)?.profileImage} size="xs" /></button>}<button type="button" onClick={() => !mine && void openProfile(message.senderId)} disabled={mine} className={`text-sm font-semibold leading-5 ${mine ? 'sent-message-name' : 'text-[#bd9d78] hover:underline'}`}>{mine ? 'You' : message.senderUsername}</button></div></div>}
                             <div className="flex items-end gap-2">
                             <div className="min-w-0 flex-1">
                               {message.text && (youtubeVideoId(message.text.trim()) ? <button type="button" onClick={() => setYoutubePreview({ videoId: youtubeVideoId(message.text.trim())!, title: 'YouTube video' })} className="youtube-link-card mt-1 flex w-[min(68vw,280px)] items-center gap-3 overflow-hidden rounded-xl border border-current/10 bg-black/[.06] p-2 text-left"><img src={`https://i.ytimg.com/vi/${youtubeVideoId(message.text.trim())}/mqdefault.jpg`} alt="" className="aspect-video w-24 rounded-lg object-cover" /><span className="min-w-0 flex-1"><span className="block text-[11px] font-semibold">YouTube video</span><span className="mt-1 block truncate text-[9px] opacity-70">Tap to preview · {message.text.trim()}</span></span><Play className="h-4 w-4 shrink-0" /></button> : <p className="whitespace-pre-wrap text-sm leading-5">{message.text}</p>)}
                               {message.media?.kind === 'image' && <button type="button" onClick={() => setViewedImage(message.media!)} className="mt-1 block overflow-hidden rounded-xl border border-current/15 bg-black/[.08]" aria-label="Expand live image"><img src={`data:${message.media.mimeType};base64,${message.media.payload}`} alt="Live image shared in chat" className="h-36 w-36 object-cover" /></button>}
                               {message.media?.kind === 'audio' && (activeAudioId === message.id ? <audio className="mt-1 h-9 max-w-[220px]" controls src={`data:${message.media.mimeType};base64,${message.media.payload}`} onEnded={() => removeLiveMedia(message.id)} aria-label="One-time audio" /> : <button type="button" onClick={() => setActiveAudioId(message.id)} className="mt-1 flex h-9 max-w-[220px] items-center gap-2 rounded-full border border-current/15 bg-black/[.08] px-3 text-[10px]" aria-label="Listen to one-time audio"><AudioLines className="h-4 w-4" />Tap to listen<span className="max-w-24 truncate opacity-70">{message.media.name}</span></button>)}
                             </div>
-                              <div className={`mb-0.5 flex shrink-0 items-center gap-0.5 text-[9px] leading-none ${mine ? 'text-[#51321b]/75' : 'text-[#88827b]'}`}>
+                              <div className={`mb-0.5 flex shrink-0 items-center gap-0.5 text-[9px] leading-none ${mine ? 'sent-message-time' : 'text-[#88827b]'}`}>
                                 <time>{new Date(message.sentAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</time>
                               </div>
                             </div>

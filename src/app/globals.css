@@ -27,6 +27,14 @@ body {
   text-rendering: optimizeLegibility;
 }
 
+html, body { overscroll-behavior-y: none; }
+html:has(.chat-shell), body:has(.chat-shell) { height: 100%; overflow: hidden; }
+.chat-shell { position: fixed; inset: 0; height: 100dvh; width: 100%; overscroll-behavior: none; }
+.chat-shell .overflow-y-auto { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.user-list-card { border: 1px solid rgba(255,255,255,.055); background: #14181d; }
+.user-list-card:hover { border-color: rgba(255,255,255,.1); background: #191e24; }
+.user-list-card[data-active="true"] { border-color: rgba(218,169,111,.2); background: #211d18; }
+
 html[data-theme="light"] [class*="bg-[#090b0e]"],
 html[data-theme="light"] [class*="bg-[#0f1216]"],
 html[data-theme="light"] [class*="bg-[#101317]"] {
@@ -161,10 +169,21 @@ html[data-theme="light"] .share-media-menu {
 html[data-theme="light"] .share-media-menu button { color: #303943 !important; }
 html[data-theme="light"] .youtube-link-card { background: #f1f4f6 !important; border-color: #d8dfe5 !important; color: #26313a !important; }
 html[data-theme="light"] .youtube-floating-player { background: #fff !important; border-color: #d6dde3 !important; }
-html[data-theme="light"] .sent-message-bubble { background: #f1e5d5 !important; border: 1px solid #e6d5bf !important; color: #392f24 !important; box-shadow: 0 2px 8px rgba(58, 45, 29, .06); }
+html[data-theme="light"] .user-list-card { border-color: #e5e9ed; background: #fff; }
+html[data-theme="light"] .user-list-card:hover { border-color: #cbd5dc; background: #f8fafb; }
+html[data-theme="light"] .user-list-card[data-active="true"] { border-color: #dec59f; background: #fff9ef; }
+html[data-theme="light"] .chat-sidebar { box-shadow: none !important; }
+html[data-theme="light"] .chat-composer { background: #fff !important; border-color: #dfe4e8 !important; box-shadow: none !important; }
+html[data-theme="light"] .chat-composer:focus-within { box-shadow: none !important; outline: none !important; }
+html[data-theme="light"] input:not([type="checkbox"]), html[data-theme="light"] textarea, html[data-theme="light"] select { box-shadow: none !important; }
+html[data-theme="light"] .sent-message-bubble { background: #f1e5d5 !important; border: 1px solid #e6d5bf !important; color: #392f24 !important; box-shadow: none !important; }
+html[data-theme="light"] .received-message-bubble { background: #f5f7f8 !important; border-color: #e6eaed !important; color: #303943 !important; }
 html[data-theme="light"] .sent-message-name { color: #76552f !important; }
-html[data-theme="dark"] .sent-message-bubble, html:not([data-theme]) .sent-message-bubble { background: #443a30; border: 1px solid rgba(224, 187, 141, .1); color: #f1e8dc; }
+html[data-theme="light"] .sent-message-time { color: #806647 !important; }
+html[data-theme="dark"] .sent-message-bubble, html:not([data-theme]) .sent-message-bubble { background: #443a30; border: 1px solid rgba(224, 187, 141, .1); color: #f1e8dc; box-shadow: none; }
+html[data-theme="dark"] .sent-message-time, html:not([data-theme]) .sent-message-time { color: #c9b8a3; }
 html[data-theme="dark"] .sent-message-name, html:not([data-theme]) .sent-message-name { color: #d8bd9b; }
+html[data-theme="dark"] .received-message-bubble, html:not([data-theme]) .received-message-bubble { box-shadow: none; }
 html[data-theme="light"] .badge-admin { background-color: #fff0dd !important; color: #864512 !important; }
 html[data-theme="light"] .badge-commander { background-color: #e9edf2 !important; color: #364455 !important; }
 html[data-theme="light"] .badge-king { background-color: #fff3cc !important; color: #75500a !important; }
@@ -175,6 +194,20 @@ html[data-theme="light"] .badge-top_contributor { background-color: #e0f3ed !imp
 html[data-theme="light"] .badge-mentor { background-color: #efe8ff !important; color: #573b8a !important; }
 html[data-theme="light"] .badge-early_member { background-color: #e1f3ff !important; color: #155779 !important; }
 html[data-theme="light"] .badge-supporter { background-color: #fbe9df !important; color: #884323 !important; }
+html[data-theme="light"] .badge-admin { animation: light-admin-glow 2.6s ease-in-out infinite; }
+html[data-theme="light"] .badge-commander { animation: light-commander-glow 2.8s ease-in-out infinite; }
+html[data-theme="light"] .badge-king { animation: light-king-glow 2.5s ease-in-out infinite; }
+html[data-theme="light"] .badge-queen { animation: light-queen-glow 2.6s ease-in-out infinite; }
+html[data-theme="light"] .badge-verified { animation: light-verified-glow 2.8s ease-in-out infinite; }
+html[data-theme="light"] .badge-vip { animation: light-vip-glow 2.5s ease-in-out infinite; }
+html[data-theme="light"] .badge-top_contributor, html[data-theme="light"] .badge-mentor, html[data-theme="light"] .badge-early_member, html[data-theme="light"] .badge-supporter { animation: light-community-glow 3s ease-in-out infinite; }
+@keyframes light-admin-glow { 50% { box-shadow: 0 0 0 2px rgba(204,105,35,.22), 0 0 12px rgba(204,105,35,.28); } }
+@keyframes light-commander-glow { 50% { box-shadow: 0 0 0 2px rgba(83,101,126,.2), 0 0 12px rgba(83,101,126,.24); } }
+@keyframes light-king-glow { 50% { box-shadow: 0 0 0 2px rgba(183,133,22,.24), 0 0 13px rgba(183,133,22,.3); } }
+@keyframes light-queen-glow { 50% { box-shadow: 0 0 0 2px rgba(195,72,133,.2), 0 0 13px rgba(195,72,133,.28); } }
+@keyframes light-verified-glow { 50% { box-shadow: 0 0 0 2px rgba(30,132,165,.2), 0 0 12px rgba(30,132,165,.25); } }
+@keyframes light-vip-glow { 50% { box-shadow: 0 0 0 2px rgba(200,105,45,.23), 0 0 13px rgba(200,105,45,.3); } }
+@keyframes light-community-glow { 50% { box-shadow: 0 0 0 2px rgba(108,83,165,.19), 0 0 12px rgba(108,83,165,.24); } }
 .theme-toggle-icon { animation: theme-icon-in 260ms cubic-bezier(.2,.8,.2,1) both; }
 @keyframes theme-icon-in { from { opacity: 0; transform: rotate(-35deg) scale(.72); } to { opacity: 1; transform: rotate(0) scale(1); } }
 

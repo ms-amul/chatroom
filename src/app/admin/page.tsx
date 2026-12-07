@@ -223,34 +223,36 @@ export default function AdminPage() {
             </label>
           </div>
           {error && <p role="alert" className="mx-4 mt-4 rounded-lg border border-rose-400/20 bg-rose-400/[0.08] px-3 py-2 text-xs text-rose-200">{error}</p>}
-          <div className="divide-y divide-white/[0.06]">
-            {filteredUsers.length === 0 ? <p className="px-5 py-10 text-center text-sm text-[#8e8982]">No accounts found.</p> : filteredUsers.map(person => (
-              <article key={person.id} className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:px-5">
-                <div className="flex min-w-0 flex-1 items-center gap-3">
+          <div className="grid gap-2.5 p-3 sm:grid-cols-2 sm:p-4">
+            {filteredUsers.length === 0 ? <p className="col-span-full px-5 py-10 text-center text-sm text-[#8e8982]">No accounts found.</p> : filteredUsers.map(person => (
+              <article key={person.id} className="min-w-0 rounded-xl border border-white/[0.07] bg-white/[0.02] p-3.5">
+                <div className="flex min-w-0 items-center gap-3">
                   <UserAvatar username={person.username} src={person.profileImage} size="sm" />
                   <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                       <MemberBadges badges={person.badges} role={person.role} />
-                      <p className="truncate text-sm font-medium">{person.username}</p>
-                      <span className={`rounded px-1.5 py-0.5 text-[9px] font-semibold uppercase ${person.role === 'admin' ? 'bg-orange-400/10 text-[#efad61]' : 'bg-white/[0.06] text-[#9b958d]'}`}>{person.role === 'admin' ? 'Owner' : 'Member'}</span>
+                      <p className="min-w-0 break-words text-sm font-semibold">{person.username}</p>
+                      {person.role !== 'admin' && <span className="rounded-md bg-white/[0.06] px-1.5 py-0.5 text-[9px] font-semibold uppercase text-[#9b958d]">Member</span>}
                     </div>
-                    <p className="mt-1 text-[10px] text-[#817c75]">Joined {new Date(person.createdAt).toLocaleDateString()} · Active {timeAgo(person.lastActive)}</p>
-                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                      {person.badges.slice(0, 1).map(badge => <button key={badge} type="button" disabled={busyId === person.id} onClick={() => void saveBadges(person, [])} title={`Remove ${BADGE_LABELS[badge as MemberBadge] || badge}`} className="group flex items-center gap-1 rounded-full transition-opacity hover:opacity-70 disabled:opacity-40"><MemberBadges badges={[badge]} /><X className="h-2.5 w-2.5 text-[#817c75]" /></button>)}
-                      <select aria-label={`Grant a badge to ${person.username}`} value="" disabled={busyId === person.id} onChange={event => grantBadge(person, event.target.value)} className="h-6 rounded-full border border-white/[0.08] bg-[#171b20] px-2 text-[9px] text-[#c5bfb7] outline-none focus:border-orange-400/40 disabled:opacity-40">
-                        <option value="">+ Grant badge</option>
-                        {MEMBER_BADGES.filter(badge => person.badges[0] !== badge).map(badge => <option key={badge} value={badge}>{BADGE_LABELS[badge]}</option>)}
-                      </select>
-                    </div>
+                    <p className="mt-1 text-[10px] text-[#817c75]">Joined {new Date(person.createdAt).toLocaleDateString()} <span className="px-1 text-[#625e58]">·</span> Active {timeAgo(person.lastActive)}</p>
                   </div>
                 </div>
-                <div className="flex items-center gap-2 pl-12 sm:pl-0">
-                  <button disabled={busyId === person.id || person.id === adminId} onClick={() => updateRole(person)} className="rounded-lg border border-white/[0.09] px-3 py-2 text-[11px] font-medium text-[#c5bfb7] transition-colors hover:bg-white/[0.04] disabled:opacity-40">
-                    {busyId === person.id ? 'Saving…' : person.role === 'admin' ? 'Remove owner' : 'Make owner'}
-                  </button>
-                  <button disabled={busyId === person.id || person.id === adminId} onClick={() => deleteUser(person)} aria-label={`Delete ${person.username}`} className="rounded-lg border border-rose-400/15 p-2 text-rose-300 transition-colors hover:bg-rose-400/[0.08] disabled:opacity-40">
-                    {busyId === person.id ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
-                  </button>
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-3">
+                  <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                    {person.badges.slice(0, 1).map(badge => <button key={badge} type="button" disabled={busyId === person.id} onClick={() => void saveBadges(person, [])} title={`Remove ${BADGE_LABELS[badge as MemberBadge] || badge}`} className="group flex items-center gap-1 rounded-full transition-opacity hover:opacity-70 disabled:opacity-40"><MemberBadges badges={[badge]} /><X className="h-2.5 w-2.5 text-[#817c75]" /></button>)}
+                    <select aria-label={`Grant a badge to ${person.username}`} value="" disabled={busyId === person.id} onChange={event => grantBadge(person, event.target.value)} className="h-7 rounded-lg border border-white/[0.08] bg-[#171b20] px-2 text-[10px] text-[#c5bfb7] outline-none focus:border-orange-400/40 disabled:opacity-40">
+                      <option value="">Grant badge</option>
+                      {MEMBER_BADGES.filter(badge => person.badges[0] !== badge).map(badge => <option key={badge} value={badge}>{BADGE_LABELS[badge]}</option>)}
+                    </select>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button disabled={busyId === person.id || person.id === adminId} onClick={() => updateRole(person)} className="rounded-lg border border-white/[0.09] px-2.5 py-1.5 text-[10px] font-medium text-[#c5bfb7] transition-colors hover:bg-white/[0.04] disabled:opacity-40">
+                      {busyId === person.id ? 'Saving…' : person.role === 'admin' ? 'Remove owner' : 'Make owner'}
+                    </button>
+                    <button disabled={busyId === person.id || person.id === adminId} onClick={() => deleteUser(person)} aria-label={`Delete ${person.username}`} title="Delete account" className="rounded-lg border border-rose-400/15 p-1.5 text-rose-300 transition-colors hover:bg-rose-400/[0.08] disabled:opacity-40">
+                      {busyId === person.id ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                    </button>
+                  </div>
                 </div>
               </article>
             ))}

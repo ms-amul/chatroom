@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 
-const sizes = { sm: 'h-8 w-8 text-xs', md: 'h-10 w-10 text-sm', lg: 'h-16 w-16 text-xl', xl: 'h-20 w-20 text-2xl', profile: 'h-32 w-32 text-5xl sm:h-36 sm:w-36 sm:text-6xl' };
+const sizes = { xs: 'h-6 w-6 text-[10px]', sm: 'h-8 w-8 text-xs', md: 'h-10 w-10 text-sm', lg: 'h-16 w-16 text-xl', xl: 'h-20 w-20 text-2xl', profile: 'h-32 w-32 text-5xl sm:h-36 sm:w-36 sm:text-6xl' };
 
 export default function UserAvatar({ username, src, size = 'md', className = '' }: {
   username: string;
