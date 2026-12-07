@@ -3,7 +3,7 @@
 import { FormEvent, KeyboardEvent, PointerEvent as ReactPointerEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
-  AudioLines, Bell, BookOpen, Cake, Check, ChevronLeft, CirclePlay as Youtube, Code2, Coffee, Gamepad2, GripHorizontal, Hash, Heart, ImagePlus,
+  AudioLines, Bell, BookOpen, Cake, Check, ChevronLeft, CirclePlay as Youtube, Code2, Coffee, CornerUpLeft, Gamepad2, GripHorizontal, Hash, Heart, ImagePlus,
   LoaderCircle, LockKeyhole, Menu, Music2, LogOut, MapPin, MessageCircle, Minimize2, MoreHorizontal, Pencil, Play,
   Search, Send, Settings2, Shield, Sparkles, Sun, Moon, Monitor, Trash2, UserRound, X
 } from 'lucide-react';
@@ -14,6 +14,7 @@ import ProfileImagePicker from '@/app/components/ProfileImagePicker';
 import UserAvatar from '@/app/components/UserAvatar';
 import { useThemePreference } from '@/app/components/ThemeProvider';
 import { BADGE_LABELS, MEMBER_BADGES, sortUsersByRank, type MemberBadge } from '@/lib/badges';
+import type { ReplyQuote } from '@/lib/reply';
 
 interface Contact {
   id: string;
@@ -44,6 +45,7 @@ interface ChatMessage {
   recipientId: string;
   senderUsername: string;
   text: string;
+  replyTo?: ReplyQuote | null;
   sentAt: string;
   roomId?: string;
   media?: LiveMedia;
@@ -144,6 +146,11 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
   const [roomSettingsPasswordDraft, setRoomSettingsPasswordDraft] = useState('');
   const [roomSettingsMembersDraft, setRoomSettingsMembersDraft] = useState<string[]>([]);
   const [roomSettingsMemberSearch, setRoomSettingsMemberSearch] = useState('');
+  const [staffAccessModalOpen, setStaffAccessModalOpen] = useState(false);
+  const [replyTarget, setReplyTarget] = useState<ReplyQuote | null>(null);
+  const [deletingMessageId, setDeletingMessageId] = useState<string | null>(null);
+  const [deleteChatTarget, setDeleteChatTarget] = useState<Contact | null>(null);
+  const [deletingChat, setDeletingChat] = useState(false);
   const [badgeDraft, setBadgeDraft] = useState('');
   const [viewedImage, setViewedImage] = useState<LiveMedia | null>(null);
   const [activeAudioId, setActiveAudioId] = useState<string | null>(null);
@@ -381,7 +388,17 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
         keepaliveAudioRef.current = audio;
       }
       if (keepaliveAudioRef.current.paused) {
-        void keepaliveAudioRef.current.play().catch(() => {});
+        void keepaliveAudioRef.current.play().then(() => {
+          if (!youtubePlayer && 'mediaSession' in navigator) {
+            try {
+              navigator.mediaSession.metadata = new MediaMetadata({
+                title: 'Goszip',
+                artist: 'Live Chat Active'
+              });
+              navigator.mediaSession.playbackState = 'playing';
+            } catch { /* Ignore MediaSession errors. */ }
+          }
+        }).catch(() => {});
       }
     };
     const unlockBackgroundAudio = () => {
@@ -429,7 +446,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       }
       if (keepaliveUrl) URL.revokeObjectURL(keepaliveUrl);
     };
-  }, [user, token]);
+  }, [user, token, youtubePlayer]);
 
   useEffect(() => {
     socketStatusRef.current = socketStatus;
@@ -520,8 +537,6 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
   useEffect(() => {
     if (!youtubePlayer) return;
     let wakeLockSentinel: { release: () => Promise<void> } | null = null;
-    let lastBackgroundTransitionAt = 0;
-    const retryTimers: number[] = [];
     const requestWakeLock = async () => {
       if (document.visibilityState !== 'visible') return;
       try {
@@ -534,63 +549,19 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       }
     };
     void requestWakeLock();
-    if ('mediaSession' in navigator) {
-      try {
-        navigator.mediaSession.metadata = new MediaMetadata({
-          title: youtubePlayer.title || 'YouTube video',
-          artist: 'Goszip Player'
-        });
-        navigator.mediaSession.playbackState = 'playing';
-        navigator.mediaSession.setActionHandler('play', () => sendYoutubeCommand('playVideo'));
-        navigator.mediaSession.setActionHandler('pause', () => sendYoutubeCommand('pauseVideo'));
-      } catch {
-        // Ignore MediaSession errors on unsupported browsers.
-      }
-    }
-    const scheduleResumePlay = () => {
-      lastBackgroundTransitionAt = Date.now();
-      sendYoutubeCommand('playVideo');
-      retryTimers.push(...[150, 450, 1000].map(delay => window.setTimeout(() => sendYoutubeCommand('playVideo'), delay)));
-    };
-    const keepActiveOnStateChange = () => {
+    const onVisibility = () => {
       if (document.visibilityState === 'visible') {
         void requestWakeLock();
       } else {
         wakeLockSentinel = null;
-        scheduleResumePlay();
       }
     };
-    const onIframeMessage = (event: MessageEvent) => {
-      if (!/^https:\/\/(?:www\.)?youtube(?:-nocookie)?\.com$/i.test(event.origin)) return;
-      try {
-        const data = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
-        if (data?.event === 'onStateChange' && data.info === 2 && (document.hidden || Date.now() - lastBackgroundTransitionAt < 2500)) {
-          sendYoutubeCommand('playVideo');
-        }
-      } catch {
-        // Ignore unrelated postMessage frames.
-      }
-    };
-    document.addEventListener('visibilitychange', keepActiveOnStateChange);
-    window.addEventListener('blur', scheduleResumePlay);
-    window.addEventListener('message', onIframeMessage);
+    document.addEventListener('visibilitychange', onVisibility);
     return () => {
-      retryTimers.forEach(id => window.clearTimeout(id));
-      document.removeEventListener('visibilitychange', keepActiveOnStateChange);
-      window.removeEventListener('blur', scheduleResumePlay);
-      window.removeEventListener('message', onIframeMessage);
-      if ('mediaSession' in navigator) {
-        try {
-          navigator.mediaSession.playbackState = 'none';
-          navigator.mediaSession.setActionHandler('play', null);
-          navigator.mediaSession.setActionHandler('pause', null);
-        } catch {
-          // Ignore MediaSession cleanup errors.
-        }
-      }
+      document.removeEventListener('visibilitychange', onVisibility);
       if (wakeLockSentinel) void wakeLockSentinel.release().catch(() => {});
     };
-  }, [youtubePlayer, sendYoutubeCommand]);
+  }, [youtubePlayer]);
 
   useEffect(() => {
     if (!notifOpen) return;
@@ -720,14 +691,14 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       if (selectedIdRef.current === notice.userId) return;
       setContacts(current => current.map(contact => contact.id === notice.userId ? { ...contact, unreadCount: notice.unreadCount } : contact));
     };
-    const mergeThreadMessages = (existing: ChatMessage[], incoming: ChatMessage[], roomId?: string) => {
-      const seen = new Map<string, ChatMessage>();
-      for (const item of existing) seen.set(item.id, item);
-      for (const item of incoming) {
+    const syncThreadMessages = (existing: ChatMessage[], incoming: ChatMessage[], roomId?: string) => {
+      const incomingIds = new Set(incoming.map(item => item.id));
+      const volatileMedia = existing.filter(item => Boolean(item.media) && !incomingIds.has(item.id));
+      const next = incoming.map(item => {
         seenMessageIdsRef.current.add(item.id);
-        seen.set(item.id, roomId ? { ...item, roomId } : item);
-      }
-      return [...seen.values()].sort((left, right) => new Date(left.sentAt).getTime() - new Date(right.sentAt).getTime());
+        return roomId ? { ...item, roomId } : item;
+      });
+      return [...next, ...volatileMedia].sort((left, right) => new Date(left.sentAt).getTime() - new Date(right.sentAt).getTime());
     };
     let syncingThread = false;
     const syncActiveThread = async () => {
@@ -740,7 +711,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
           const response = await fetch('/api/chat/conversations/' + peerId, { headers: { Authorization: 'Bearer ' + token } });
           const data = await response.json();
           if (!cancelled && data.success && Array.isArray(data.messages)) {
-            setMessages(current => ({ ...current, [peerId]: mergeThreadMessages(current[peerId] || [], data.messages) }));
+            setMessages(current => ({ ...current, [peerId]: syncThreadMessages(current[peerId] || [], data.messages) }));
             await fetch('/api/chat/conversations/' + peerId, { method: 'PATCH', headers: { Authorization: 'Bearer ' + token } });
             setContacts(current => current.map(contact => contact.id === peerId ? { ...contact, unreadCount: 0 } : contact));
           }
@@ -749,12 +720,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
           const response = await fetch(`/api/chat/rooms/${roomId}/messages`, { headers: { Authorization: `Bearer ${token}` } });
           const data = await response.json();
           if (!cancelled && data.success && Array.isArray(data.messages)) {
-            setRoomMessages(current => ({
-              ...current,
-              [roomId]: data.messages.length === 0
-                ? (current[roomId] || []).filter(item => Boolean(item.media))
-                : mergeThreadMessages(current[roomId] || [], data.messages, roomId)
-            }));
+            setRoomMessages(current => ({ ...current, [roomId]: syncThreadMessages(current[roomId] || [], data.messages, roomId) }));
           }
         }
         const convResponse = await fetch('/api/chat/conversations', { headers: { Authorization: `Bearer ${token}` } });
@@ -766,7 +732,10 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
           let latestUnreadNotice: { username: string; text: string; userId: string } | null = null;
           setContacts(current => current.map(contact => {
             const summary = summaryMap.get(contact.id);
-            if (!summary) return contact;
+            if (!summary) {
+              if (!contact.lastMessage && !contact.unreadCount) return contact;
+              return { ...contact, unreadCount: 0, lastMessage: undefined, lastMessageAt: undefined };
+            }
             const nextUnread = selectedIdRef.current === contact.id ? 0 : summary.unreadCount;
             if (nextUnread > contact.unreadCount) {
               latestUnreadNotice = {
@@ -850,6 +819,24 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
               handleIncomingMessage(message.message);
             } else if (message.type === 'room:message') {
               handleRoomMessage(message.roomId, message.message);
+            } else if (message.type === 'chat:message:deleted') {
+              const peerId = Array.isArray(message.peerIds) ? (message.peerIds as string[]).find(id => id !== user.id) : null;
+              if (peerId) {
+                setMessages(current => ({ ...current, [peerId]: (current[peerId] || []).filter(item => item.id !== message.messageId) }));
+              }
+            } else if (message.type === 'room:message:deleted') {
+              setRoomMessages(current => ({ ...current, [message.roomId]: (current[message.roomId] || []).filter(item => item.id !== message.messageId) }));
+            } else if (message.type === 'chat:cleared') {
+              const peerId = Array.isArray(message.userIds) ? (message.userIds as string[]).find(id => id !== user.id) : null;
+              if (peerId) {
+                loadedConversationIds.current.delete(peerId);
+                setMessages(current => {
+                  const next = { ...current };
+                  delete next[peerId];
+                  return next;
+                });
+                setContacts(current => current.map(contact => contact.id === peerId ? { ...contact, unreadCount: 0, lastMessage: undefined, lastMessageAt: undefined } : contact));
+              }
             } else if (message.type === 'rooms:cleared') {
               setRoomMessages({});
             } else if (message.type === 'media:live') {
@@ -1107,7 +1094,12 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
   async function openRoom(room: ChatRoomInfo) {
     let activeRoom = room;
     if (!activeRoom.joined) {
-      if (activeRoom.requiresPassword) {
+      if (activeRoom.isStaff) {
+        if (user?.role !== 'admin') {
+          setStaffAccessModalOpen(true);
+          return;
+        }
+      } else if (activeRoom.requiresPassword) {
         setRoomPassTarget(activeRoom.id);
         setRoomPassDraft('');
         setRoomJoinError('');
@@ -1119,7 +1111,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       activeRoom = { ...activeRoom, joined: true, memberCount: activeRoom.memberCount + (activeRoom.visibility === 'public' ? 1 : 0), onlineCount: activeRoom.onlineCount + 1 };
       setRooms(current => current.map(item => item.id === activeRoom.id ? activeRoom : item));
     }
-    setSelectedId(null); selectedIdRef.current = null; activeRoomIdRef.current = activeRoom.id; setActiveRoomId(activeRoom.id); setSidebarOpen(false); setMessageError('');
+    setSelectedId(null); selectedIdRef.current = null; activeRoomIdRef.current = activeRoom.id; setActiveRoomId(activeRoom.id); setSidebarOpen(false); setMessageError(''); setReplyTarget(null);
     if (socketRef.current?.readyState === WebSocket.OPEN) socketRef.current.send(JSON.stringify({ type: 'room:join', roomId: activeRoom.id }));
     if (loadedRoomIds.current.has(activeRoom.id)) { setHistoryLoading(false); return; }
     setHistoryLoading(true);
@@ -1286,6 +1278,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
     setActiveRoomId(null);
     setSidebarOpen(false);
     setDraft('');
+    setReplyTarget(null);
     setMessageError('');
     setHistoryLoading(!loadedConversationIds.current.has(contact.id));
     setContacts(current => current.map(item => item.id === contact.id ? { ...item, unreadCount: 0 } : item));
@@ -1329,12 +1322,114 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
     window.history.replaceState(window.history.state, '', url);
   }, [urlReady, peopleTab, selectedId, activeRoomId, roomPassTarget]);
 
+  const tagUserInComposer = (username: string) => {
+    const clean = username.trim();
+    if (!clean) return;
+    setDraft(current => {
+      const prefix = current && !/\s$/.test(current) ? `${current} ` : current;
+      return `${prefix}@${clean} `.slice(0, 2000);
+    });
+    window.requestAnimationFrame(() => {
+      const input = composerRef.current;
+      if (!input) return;
+      input.focus({ preventScroll: true });
+      input.style.height = '38px';
+      input.style.height = `${Math.min(input.scrollHeight, 128)}px`;
+    });
+  };
+
+  const renderMessageText = (text: string) => {
+    const parts = text.split(/(@[A-Za-z0-9_]{3,24}\b)/g);
+    if (parts.length === 1) return text;
+    return parts.map((part, index) => {
+      if (!part.startsWith('@')) return <span key={index}>{part}</span>;
+      const handle = part.slice(1).toLowerCase();
+      const isMe = user?.username.toLowerCase() === handle;
+      const matched = contacts.find(contact => contact.username.toLowerCase() === handle);
+      if (!isMe && !matched) return <span key={index}>{part}</span>;
+      return (
+        <button
+          key={index}
+          type="button"
+          onClick={() => { if (matched) void openProfile(matched.id); }}
+          className={`mention-tag ${isMe ? 'mention-tag-self' : ''} ${matched ? 'cursor-pointer hover:brightness-110' : 'cursor-default'}`}
+        >
+          {part}
+        </button>
+      );
+    });
+  };
+
+  const deleteMessageItem = async (message: ChatMessage) => {
+    if ((!selectedRoom && !selectedContact) || deletingMessageId) return;
+    setDeletingMessageId(message.id);
+    setMessageError('');
+    try {
+      const endpoint = selectedRoom
+        ? `/api/chat/rooms/${selectedRoom.id}/messages?messageId=${encodeURIComponent(message.id)}`
+        : `/api/chat/conversations/${selectedContact!.id}?messageId=${encodeURIComponent(message.id)}`;
+      const response = await fetch(endpoint, { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.error || 'Unable to delete message.');
+      if (selectedRoom) {
+        setRoomMessages(current => ({
+          ...current,
+          [selectedRoom.id]: (current[selectedRoom.id] || []).filter(item => item.id !== message.id)
+        }));
+      } else if (selectedContact) {
+        setMessages(current => ({
+          ...current,
+          [selectedContact.id]: (current[selectedContact.id] || []).filter(item => item.id !== message.id)
+        }));
+      }
+      if (replyTarget?.id === message.id) setReplyTarget(null);
+    } catch (error) {
+      setMessageError(error instanceof Error ? error.message : 'Unable to delete message.');
+    } finally {
+      setDeletingMessageId(null);
+    }
+  };
+
+  const confirmDeleteConversation = async () => {
+    if (!deleteChatTarget || deletingChat) return;
+    const targetId = deleteChatTarget.id;
+    setDeletingChat(true);
+    setMessageError('');
+    try {
+      const response = await fetch(`/api/chat/conversations/${targetId}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.error || 'Unable to delete conversation.');
+      loadedConversationIds.current.delete(targetId);
+      setMessages(current => {
+        const next = { ...current };
+        delete next[targetId];
+        return next;
+      });
+      setContacts(current => current.map(contact => contact.id === targetId ? { ...contact, unreadCount: 0, lastMessage: undefined, lastMessageAt: undefined } : contact));
+      if (selectedIdRef.current === targetId) {
+        selectedIdRef.current = null;
+        setSelectedId(null);
+        setReplyTarget(null);
+      }
+      setDeleteChatTarget(null);
+    } catch (error) {
+      setMessageError(error instanceof Error ? error.message : 'Unable to delete conversation.');
+    } finally {
+      setDeletingChat(false);
+    }
+  };
+
   const sendMessageText = async (rawText: string) => {
     const text = rawText.trim();
     if (!text || (!selectedContact && !selectedRoom)) return;
+    const activeReply = replyTarget;
     stickToBottomRef.current = true;
     setMessageError('');
     setDraft('');
+    setReplyTarget(null);
     if (composerRef.current) {
       composerRef.current.style.height = '38px';
       composerRef.current.focus({ preventScroll: true });
@@ -1344,7 +1439,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       const response = await fetch(endpoint, {
         method: 'POST',
         headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text })
+        body: JSON.stringify({ text, ...(activeReply ? { replyTo: activeReply } : {}) })
       });
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.error || 'Message could not be sent.');
@@ -1510,7 +1605,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
           ) : visibleContacts.map(contact => {
             const active = selectedId === contact.id;
             return (
-              <div key={contact.id} data-active={active} className="user-list-card mb-1 flex min-h-[44px] items-center gap-2.5 rounded-xl px-2.5 py-1.5 transition-colors">
+              <div key={contact.id} data-active={active} className="user-list-card group mb-1 flex min-h-[44px] items-center gap-2.5 rounded-xl px-2.5 py-1.5 transition-colors">
                 <button type="button" onClick={() => void openProfile(contact.id)} className="relative inline-flex shrink-0 items-center justify-center rounded-full" aria-label={`View ${contact.username}'s profile`}>
                   <UserAvatar username={contact.username} src={contact.profileImage} size="sm" />
                   <span className={"absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-[#0f1216] " + (onlineIds.has(contact.id) ? "bg-emerald-400" : "bg-[#77736d]")} />
@@ -1522,6 +1617,17 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
                   </span>
                   {contact.unreadCount > 0 && <span className="flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-amber-400 px-1 text-[9px] font-bold text-[#25170c]" aria-label={contact.unreadCount + ' unread messages'}>{contact.unreadCount}</span>}
                 </button>
+                {peopleTab === 'conversations' && (
+                  <button
+                    type="button"
+                    onClick={event => { event.stopPropagation(); setDeleteChatTarget(contact); }}
+                    aria-label={`Delete chat with ${contact.username}`}
+                    title={`Delete chat with ${contact.username}`}
+                    className="shrink-0 rounded-lg p-1.5 text-[#7c766e] opacity-75 transition-colors hover:bg-rose-400/[.1] hover:text-rose-300 hover:opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                )}
               </div>
             );
           })}
@@ -1662,13 +1768,34 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
                     <div className="space-y-2.5">
                       {activeMessages.map(message => {
                         const mine = message.senderId === user.id;
+                        const canDelete = !message.media && (mine || user.role === 'admin');
                         return (
-                          <div key={message.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
-                            <div className={`max-w-[86%] break-words rounded-xl px-3 py-1.5 sm:max-w-[70%] ${mine ? 'sent-message-bubble rounded-br-md' : 'received-message-bubble rounded-bl-md border border-white/[0.06] bg-[#171b20] text-[#e8e1d9]'}`}>
-                              {selectedRoom && <div className="mb-1 flex min-w-0 items-center gap-1.5">{!mine && <button type="button" onClick={() => void openProfile(message.senderId)} className="inline-flex shrink-0 items-center justify-center rounded-full" aria-label={`View ${message.senderUsername}'s profile`}><UserAvatar username={message.senderUsername} src={contacts.find(contact => contact.id === message.senderId)?.profileImage} size="xxs" /></button>}<MemberBadges badges={mine ? user.badges : contacts.find(contact => contact.id === message.senderId)?.badges} role={mine ? user.role : contacts.find(contact => contact.id === message.senderId)?.role} size="xs" /><button type="button" onClick={() => !mine && void openProfile(message.senderId)} disabled={mine} className={`inline-flex min-w-0 max-w-[150px] items-center text-[11px] font-semibold leading-normal sm:max-w-[220px] ${mine ? 'sent-message-name' : 'text-[#bd9d78] hover:underline'}`}><span className="truncate">{mine ? 'You' : message.senderUsername}</span></button></div>}
+                          <div key={message.id} className={`group flex items-center gap-1.5 ${mine ? 'justify-end' : 'justify-start'}`}>
+                            {mine && (
+                              <div className="flex shrink-0 items-center gap-0.5 opacity-60 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 group-focus-within:opacity-100">
+                                {!message.media && (
+                                  <button type="button" onClick={() => { setReplyTarget({ id: message.id, senderUsername: message.senderUsername, text: message.text.slice(0, 140) || 'Attachment' }); composerRef.current?.focus(); }} aria-label="Reply to message" title="Reply" className="rounded-lg p-1 text-[#8b867f] hover:bg-white/[.06] hover:text-[#f1b46a]">
+                                    <CornerUpLeft className="h-3.5 w-3.5" />
+                                  </button>
+                                )}
+                                {canDelete && (
+                                  <button type="button" disabled={deletingMessageId === message.id} onClick={() => void deleteMessageItem(message)} aria-label="Delete message" title="Delete message" className="rounded-lg p-1 text-[#8b867f] hover:bg-rose-400/[.1] hover:text-rose-300 disabled:opacity-40">
+                                    {deletingMessageId === message.id ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+                                  </button>
+                                )}
+                              </div>
+                            )}
+                            <div className={`max-w-[82%] break-words rounded-xl px-3 py-1.5 sm:max-w-[68%] ${mine ? 'sent-message-bubble rounded-br-md' : 'received-message-bubble rounded-bl-md border border-white/[0.06] bg-[#171b20] text-[#e8e1d9]'}`}>
+                              {selectedRoom && <div className="mb-1 flex min-w-0 items-center gap-1.5">{!mine && <button type="button" onClick={() => void openProfile(message.senderId)} className="inline-flex shrink-0 items-center justify-center rounded-full" aria-label={`View ${message.senderUsername}'s profile`}><UserAvatar username={message.senderUsername} src={contacts.find(contact => contact.id === message.senderId)?.profileImage} size="xxs" /></button>}<MemberBadges badges={mine ? user.badges : contacts.find(contact => contact.id === message.senderId)?.badges} role={mine ? user.role : contacts.find(contact => contact.id === message.senderId)?.role} size="xs" /><button type="button" onClick={() => tagUserInComposer(message.senderUsername)} title={`Tag @${message.senderUsername}`} className={`inline-flex min-w-0 max-w-[150px] items-center text-[11px] font-semibold leading-normal sm:max-w-[220px] ${mine ? 'sent-message-name hover:underline' : 'text-[#bd9d78] hover:underline'}`}><span className="truncate">{mine ? 'You' : message.senderUsername}</span></button></div>}
+                              {message.replyTo && (
+                                <div className="mb-1.5 rounded-r-lg border-l-2 border-amber-400/75 bg-black/[0.14] px-2 py-1 text-[11px] leading-4">
+                                  <p className="truncate text-[10px] font-semibold text-[#e6bd8d]">@{message.replyTo.senderUsername}</p>
+                                  <p className="truncate opacity-80">{message.replyTo.text}</p>
+                                </div>
+                              )}
                               <div className="flex items-end gap-2">
                               <div className="min-w-0 flex-1">
-                                {message.text && (youtubeVideoId(message.text.trim()) ? <button type="button" onClick={() => setYoutubePreview({ videoId: youtubeVideoId(message.text.trim())!, title: 'YouTube video' })} className="youtube-link-card mt-1 flex w-[min(68vw,280px)] items-center gap-3 overflow-hidden rounded-xl border border-current/10 bg-black/[.06] p-2 text-left"><img src={`https://i.ytimg.com/vi/${youtubeVideoId(message.text.trim())}/mqdefault.jpg`} alt="" className="aspect-video w-24 rounded-lg object-cover" /><span className="min-w-0 flex-1"><span className="block text-[11px] font-semibold">YouTube video</span><span className="mt-1 block truncate text-[9px] opacity-70">Tap to preview · {message.text.trim()}</span></span><Play className="h-4 w-4 shrink-0" /></button> : <p className="whitespace-pre-wrap text-sm leading-5">{message.text}</p>)}
+                                {message.text && (youtubeVideoId(message.text.trim()) ? <button type="button" onClick={() => setYoutubePreview({ videoId: youtubeVideoId(message.text.trim())!, title: 'YouTube video' })} className="youtube-link-card mt-1 flex w-[min(68vw,280px)] items-center gap-3 overflow-hidden rounded-xl border border-current/10 bg-black/[.06] p-2 text-left"><img src={`https://i.ytimg.com/vi/${youtubeVideoId(message.text.trim())}/mqdefault.jpg`} alt="" className="aspect-video w-24 rounded-lg object-cover" /><span className="min-w-0 flex-1"><span className="block text-[11px] font-semibold">YouTube video</span><span className="mt-1 block truncate text-[9px] opacity-70">Tap to preview · {message.text.trim()}</span></span><Play className="h-4 w-4 shrink-0" /></button> : <p className="whitespace-pre-wrap text-sm leading-5">{renderMessageText(message.text)}</p>)}
                                 {message.media?.kind === 'image' && <button type="button" onClick={() => setViewedImage(message.media!)} className="mt-1 block overflow-hidden rounded-xl border border-current/15 bg-black/[.08]" aria-label="Expand live image"><img src={`data:${message.media.mimeType};base64,${message.media.payload}`} alt="Live image shared in chat" className="h-36 w-36 object-cover" /></button>}
                                 {message.media?.kind === 'audio' && (activeAudioId === message.id ? <audio className="mt-1 h-9 max-w-[220px]" controls src={`data:${message.media.mimeType};base64,${message.media.payload}`} onEnded={() => removeLiveMedia(message.id)} aria-label="One-time audio" /> : <button type="button" onClick={() => setActiveAudioId(message.id)} className="mt-1 flex h-9 max-w-[220px] items-center gap-2 rounded-full border border-current/15 bg-black/[.08] px-3 text-[10px]" aria-label="Listen to one-time audio"><AudioLines className="h-4 w-4" />Tap to listen<span className="max-w-24 truncate opacity-70">{message.media.name}</span></button>)}
                               </div>
@@ -1677,6 +1804,20 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
                                 </div>
                               </div>
                             </div>
+                            {!mine && (
+                              <div className="flex shrink-0 items-center gap-0.5 opacity-60 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 group-focus-within:opacity-100">
+                                {!message.media && (
+                                  <button type="button" onClick={() => { setReplyTarget({ id: message.id, senderUsername: message.senderUsername, text: message.text.slice(0, 140) || 'Attachment' }); composerRef.current?.focus(); }} aria-label="Reply to message" title="Reply" className="rounded-lg p-1 text-[#8b867f] hover:bg-white/[.06] hover:text-[#f1b46a]">
+                                    <CornerUpLeft className="h-3.5 w-3.5" />
+                                  </button>
+                                )}
+                                {canDelete && (
+                                  <button type="button" disabled={deletingMessageId === message.id} onClick={() => void deleteMessageItem(message)} aria-label="Delete message" title="Delete message" className="rounded-lg p-1 text-[#8b867f] hover:bg-rose-400/[.1] hover:text-rose-300 disabled:opacity-40">
+                                    {deletingMessageId === message.id ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+                                  </button>
+                                )}
+                              </div>
+                            )}
                           </div>
                         );
                       })}
@@ -1690,6 +1831,15 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
 
             <div className="shrink-0 border-t border-white/[0.07] bg-[#0f1216] px-3 pb-[max(0.625rem,env(safe-area-inset-bottom))] pt-2.5 sm:px-6 sm:pb-3.5">
               <form onSubmit={sendMessage} className="mx-auto max-w-3xl">
+                  {replyTarget && (
+                    <div className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-amber-300/20 bg-white/[0.03] px-3 py-1.5 text-xs">
+                      <div className="min-w-0 flex-1 border-l-2 border-amber-400 pl-2">
+                        <p className="truncate text-[10px] font-semibold text-[#e6bd8d]">Replying to @{replyTarget.senderUsername}</p>
+                        <p className="truncate text-[11px] text-[#9b948b]">{replyTarget.text}</p>
+                      </div>
+                      <button type="button" onClick={() => setReplyTarget(null)} aria-label="Cancel reply" className="rounded-lg p-1 text-[#8b867f] hover:bg-white/[.06] hover:text-white"><X className="h-3.5 w-3.5" /></button>
+                    </div>
+                  )}
                   <input ref={imageInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="hidden" onChange={event => { sendLiveMedia(event.target.files?.[0]); event.currentTarget.value = ''; }} />
                   <input ref={audioInputRef} type="file" accept="audio/webm,audio/mp4,audio/mpeg,audio/ogg,audio/wav,audio/x-wav" className="hidden" onChange={event => { sendLiveMedia(event.target.files?.[0]); event.currentTarget.value = ''; }} />
                   <div className="chat-composer flex items-end gap-2 rounded-2xl border border-white/[0.09] bg-[#171b20] p-1.5 shadow-[0_8px_30px_rgba(0,0,0,0.18)] transition-colors focus-within:border-orange-400/55 focus-within:ring-2 focus-within:ring-orange-400/10">
@@ -1797,6 +1947,44 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
         </>
       )}
       {logoutConfirmOpen && <div className="profile-overlay fixed inset-0 z-[80] grid place-items-center bg-black/60 p-4 backdrop-blur-sm" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setLogoutConfirmOpen(false); }}><section role="alertdialog" aria-modal="true" aria-labelledby="logout-title" aria-describedby="logout-description" className="profile-panel w-full max-w-sm rounded-2xl border border-white/[.1] bg-[#101317] p-5 shadow-2xl"><div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl border border-rose-300/15 bg-rose-300/[.07] text-rose-200"><LogOut className="h-4 w-4" /></div><h2 id="logout-title" className="text-base font-semibold">Sign out of Goszip?</h2><p id="logout-description" className="mt-2 text-xs leading-5 text-[#9a948b]">You can sign back in whenever you’re ready.</p><div className="mt-6 flex justify-end gap-2"><button type="button" onClick={() => setLogoutConfirmOpen(false)} className="rounded-lg border border-white/[.1] px-3.5 py-2 text-xs font-medium text-[#c8c1b8] transition-colors hover:bg-white/[.05]">Stay signed in</button><button type="button" onClick={logout} className="rounded-lg bg-rose-400/90 px-3.5 py-2 text-xs font-semibold text-[#261311] transition-colors hover:bg-rose-300">Sign out</button></div></section></div>}
+      {staffAccessModalOpen && (
+        <div className="profile-overlay fixed inset-0 z-50 grid place-items-center bg-black/65 p-4 backdrop-blur-sm" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setStaffAccessModalOpen(false); }}>
+          <section role="dialog" aria-modal="true" aria-labelledby="staff-access-title" className="profile-panel w-full max-w-sm rounded-3xl border border-white/[.09] bg-[#101317] p-5 shadow-2xl">
+            <div className="mb-4 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-amber-300/20 bg-amber-300/[.08] text-[#efa64b]">
+                  <Shield className="h-4 w-4" />
+                </div>
+                <div>
+                  <p className="text-[9px] uppercase tracking-[.16em] text-[#a58d72]">Restricted room</p>
+                  <h2 id="staff-access-title" className="text-sm font-semibold text-[#eee9e2]">Staff Room</h2>
+                </div>
+              </div>
+              <button onClick={() => setStaffAccessModalOpen(false)} className="rounded-lg p-2 text-[#aaa39a] hover:bg-white/[.05]" aria-label="Close"><X className="h-4 w-4" /></button>
+            </div>
+            <p className="text-xs leading-5 text-[#9a948b]">Contact an admin for access to join the Staff Room.</p>
+            <div className="mt-5 flex justify-end">
+              <button type="button" onClick={() => setStaffAccessModalOpen(false)} className="rounded-xl bg-gradient-to-r from-amber-300 to-orange-500 px-4 py-2 text-xs font-semibold text-[#28180d]">Got it</button>
+            </div>
+          </section>
+        </div>
+      )}
+      {deleteChatTarget && (
+        <div className="profile-overlay fixed inset-0 z-[80] grid place-items-center bg-black/65 p-4 backdrop-blur-sm" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget && !deletingChat) setDeleteChatTarget(null); }}>
+          <section role="alertdialog" aria-modal="true" aria-labelledby="delete-chat-title" aria-describedby="delete-chat-description" className="profile-panel w-full max-w-sm rounded-2xl border border-white/[.1] bg-[#101317] p-5 shadow-2xl">
+            <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl border border-rose-300/15 bg-rose-300/[.07] text-rose-200"><Trash2 className="h-4 w-4" /></div>
+            <h2 id="delete-chat-title" className="text-base font-semibold">Delete chat with {deleteChatTarget.username}?</h2>
+            <p id="delete-chat-description" className="mt-2 text-xs leading-5 text-[#9a948b]">This will permanently delete every message in this conversation for both of you. This cannot be undone.</p>
+            <div className="mt-6 flex justify-end gap-2">
+              <button type="button" disabled={deletingChat} onClick={() => setDeleteChatTarget(null)} className="rounded-lg border border-white/[.1] px-3.5 py-2 text-xs font-medium text-[#c8c1b8] transition-colors hover:bg-white/[.05] disabled:opacity-45">Cancel</button>
+              <button type="button" disabled={deletingChat} onClick={() => void confirmDeleteConversation()} className="inline-flex items-center gap-2 rounded-lg bg-rose-400/90 px-3.5 py-2 text-xs font-semibold text-[#261311] transition-colors hover:bg-rose-300 disabled:opacity-60">
+                {deletingChat && <LoaderCircle className="h-3.5 w-3.5 animate-spin" />}
+                {deletingChat ? 'Deleting…' : 'Delete chat'}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
       {profileTarget && (
         <div className="profile-overlay fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-0 backdrop-blur-sm sm:items-center sm:p-5" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget && !profileSaving) closeProfileModal(); }}>
           <section role="dialog" aria-modal="true" aria-labelledby="profile-title" className="profile-panel max-h-[92dvh] w-full overflow-y-auto rounded-t-3xl border border-white/[0.09] bg-[#101317] shadow-[0_28px_100px_rgba(0,0,0,0.55)] sm:max-w-lg sm:rounded-3xl">

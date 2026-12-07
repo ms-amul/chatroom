@@ -9,6 +9,7 @@ import ChatRoom from '@/models/ChatRoom';
 import ChatRoomMessage from '@/models/ChatRoomMessage';
 import User from '@/models/User';
 import { sortUsersByRank } from '@/lib/badges';
+import { sanitizeReplyTo } from '@/lib/reply';
 import { localPeers, rememberDeliveredId, sendSocketEvent as send, type RealtimeSocket as HubRealtimeSocket } from '@/lib/realtimeHub';
 
 export const dynamic = 'force-dynamic';
@@ -206,7 +207,7 @@ export async function GET(request: NextRequest) {
                 if (!peer || rememberDeliveredId(peer, messageId)) {
                   send(socket, { type: 'chat:message', message: {
                     id: messageId, senderId: stored.senderId.toString(), senderUsername: stored.senderUsername,
-                    recipientId: stored.recipientId.toString(), text: stored.text, sentAt: stored.sentAt.toISOString()
+                    recipientId: stored.recipientId.toString(), text: stored.text, replyTo: sanitizeReplyTo(stored.replyTo), sentAt: stored.sentAt.toISOString()
                   } });
                 }
                 if (stored.recipientId.toString() === user.id && stored.readAt == null) {
@@ -227,7 +228,7 @@ export async function GET(request: NextRequest) {
                 if (!peer || rememberDeliveredId(peer, messageId)) {
                   send(socket, { type: 'room:message', roomId: stored.roomId.toString(), message: {
                     id: messageId, senderId: stored.senderId.toString(), senderUsername: stored.senderUsername,
-                    text: stored.text, sentAt: stored.sentAt.toISOString()
+                    text: stored.text, replyTo: sanitizeReplyTo(stored.replyTo), sentAt: stored.sentAt.toISOString()
                   } });
                 }
               }

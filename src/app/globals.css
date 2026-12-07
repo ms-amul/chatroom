@@ -236,6 +236,31 @@ html[data-theme="light"] .sent-message-bubble { background: #f1e5d5 !important; 
 html[data-theme="light"] .received-message-bubble { background: #f5f7f8 !important; border-color: #e6eaed !important; color: #303943 !important; }
 html[data-theme="light"] .sent-message-name { color: #76552f !important; }
 html[data-theme="light"] .sent-message-time { color: #806647 !important; }
+.mention-tag {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 0.375rem;
+  background: rgba(235, 166, 92, 0.16);
+  color: #f4be78;
+  padding: 0 0.3rem;
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px rgba(244, 190, 120, 0.25);
+}
+.mention-tag-self {
+  background: rgba(245, 158, 11, 0.26);
+  color: #ffd599;
+  box-shadow: inset 0 0 0 1px rgba(251, 191, 36, 0.45);
+}
+html[data-theme="light"] .mention-tag {
+  background: rgba(209, 127, 45, 0.14) !important;
+  color: #8c4810 !important;
+  box-shadow: inset 0 0 0 1px rgba(183, 108, 38, 0.28) !important;
+}
+html[data-theme="light"] .mention-tag-self {
+  background: rgba(217, 119, 6, 0.22) !important;
+  color: #703306 !important;
+  box-shadow: inset 0 0 0 1px rgba(180, 83, 9, 0.38) !important;
+}
 html[data-theme="dark"] .sent-message-bubble, html:not([data-theme]) .sent-message-bubble { background: #443a30; border: 1px solid rgba(224, 187, 141, .1); color: #f1e8dc; box-shadow: none; }
 html[data-theme="dark"] .sent-message-time, html:not([data-theme]) .sent-message-time { color: #c9b8a3; }
 html[data-theme="dark"] .sent-message-name, html:not([data-theme]) .sent-message-name { color: #d8bd9b; }

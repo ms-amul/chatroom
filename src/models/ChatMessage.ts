@@ -5,6 +5,15 @@ const ChatMessageSchema = new mongoose.Schema({
   senderUsername: { type: String, required: true },
   recipientId: { type: mongoose.Schema.Types.ObjectId, ref: 'ChatroomUser', required: true },
   text: { type: String, required: true, maxlength: 2000 },
+  replyTo: {
+    type: {
+      id: { type: String, default: '' },
+      senderUsername: { type: String, default: '' },
+      text: { type: String, maxlength: 200, default: '' }
+    },
+    _id: false,
+    default: null
+  },
   sentAt: { type: Date, default: Date.now },
   readAt: { type: Date, default: null },
   expiresAt: {

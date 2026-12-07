@@ -1,3 +1,5 @@
+import type { ReplyQuote } from '@/lib/reply';
+
 export interface RealtimeSocket {
   readyState: number;
   send(data: string): void;
@@ -38,6 +40,7 @@ export function broadcastDirectMessage(message: {
   recipientId: string;
   senderUsername: string;
   text: string;
+  replyTo?: ReplyQuote | null;
   sentAt: string;
 }) {
   for (const peer of localPeers.values()) {
@@ -54,6 +57,7 @@ export function broadcastRoomMessage(roomId: string, message: {
   senderId: string;
   senderUsername: string;
   text: string;
+  replyTo?: ReplyQuote | null;
   sentAt: string;
 }) {
   for (const peer of localPeers.values()) {
@@ -61,6 +65,30 @@ export function broadcastRoomMessage(roomId: string, message: {
       if (rememberDeliveredId(peer, message.id)) {
         sendSocketEvent(peer.socket, { type: 'room:message', roomId, message });
       }
+    }
+  }
+}
+
+export function broadcastDirectMessageDeleted(senderId: string, recipientId: string, messageId: string) {
+  for (const peer of localPeers.values()) {
+    if (peer.userId === senderId || peer.userId === recipientId) {
+      sendSocketEvent(peer.socket, { type: 'chat:message:deleted', messageId, peerIds: [senderId, recipientId] });
+    }
+  }
+}
+
+export function broadcastRoomMessageDeleted(roomId: string, messageId: string) {
+  for (const peer of localPeers.values()) {
+    if (peer.joinedRooms.has(roomId)) {
+      sendSocketEvent(peer.socket, { type: 'room:message:deleted', roomId, messageId });
+    }
+  }
+}
+
+export function broadcastDirectConversationCleared(userA: string, userB: string) {
+  for (const peer of localPeers.values()) {
+    if (peer.userId === userA || peer.userId === userB) {
+      sendSocketEvent(peer.socket, { type: 'chat:cleared', userIds: [userA, userB] });
     }
   }
 }

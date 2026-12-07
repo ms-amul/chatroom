@@ -54,10 +54,7 @@ export async function GET(request: NextRequest) {
       ensureLoungeMembership(userId.toString()),
       ensureStaffRoomMembership(userId.toString(), isAdmin)
     ]);
-    const roomQuery = isAdmin
-      ? { deletedAt: null }
-      : { deletedAt: null, $or: [{ isStaff: { $ne: true } }, { members: userId }] };
-    const rooms = await ChatRoom.find(roomQuery).select('+passwordHash').sort({ isDefault: -1, isStaff: -1, name: 1 }).lean();
+    const rooms = await ChatRoom.find({ deletedAt: null }).select('+passwordHash').sort({ isDefault: -1, isStaff: -1, name: 1 }).lean();
     const onlineIds = new Set<string>((await Presence.find({ expiresAt: { $gt: new Date() } }).distinct('userId')).map((id: mongoose.Types.ObjectId) => id.toString()));
     return NextResponse.json({ success: true, rooms: rooms.map(room => serializeRoom(room, userId.toString(), isAdmin, onlineIds)) });
   } catch (error) {
