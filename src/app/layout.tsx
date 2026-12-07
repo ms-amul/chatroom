@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Fraunces, Geist, Geist_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/app/components/ThemeProvider";
 
@@ -13,19 +13,36 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const plusJakartaSans = Plus_Jakarta_Sans({
+  variable: "--font-home-sans",
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+});
+
+const fraunces = Fraunces({
+  variable: "--font-display",
+  subsets: ["latin"],
+  style: ["normal", "italic"],
+  weight: ["400", "500", "600", "700"],
+});
+
 export const metadata: Metadata = {
-  title: "Goszip | Live conversations",
+  title: "GosZip | Live conversations",
   description: "A focused place for live conversations, community rooms, and direct messages.",
-  applicationName: "Goszip",
+  applicationName: "GosZip",
+  icons: {
+    icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
+    shortcut: "/icon.svg",
+  },
   openGraph: {
-    title: "Goszip | Live conversations",
+    title: "GosZip | Live conversations",
     description: "A focused place for live conversations, community rooms, and direct messages.",
-    siteName: "Goszip",
+    siteName: "GosZip",
     type: "website",
   },
   twitter: {
     card: "summary",
-    title: "Goszip | Live conversations",
+    title: "GosZip | Live conversations",
     description: "A focused place for live conversations, community rooms, and direct messages.",
   },
 };
@@ -34,7 +51,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${plusJakartaSans.variable} ${fraunces.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col"><ThemeProvider>{children}</ThemeProvider></body>
     </html>

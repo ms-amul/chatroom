@@ -57,7 +57,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       success: true,
       token: createToken(admin._id.toString()),
-      user: { id: admin._id.toString(), username: admin.username, role: admin.role, profileImage: admin.profileImage || '', badges: admin.badges || [], dateOfBirth: null, birthdayVisible: false }
+      user: { id: admin._id.toString(), username: admin.username, role: admin.role, profileImage: admin.profileImage || '', badges: admin.badges || [], dateOfBirth: null }
     }, { status: 201 });
   } catch (error) {
     console.error('Chatroom admin bootstrap error:', error);

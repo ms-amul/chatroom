@@ -9,12 +9,12 @@ export async function GET(request: NextRequest) {
     const user = await getRequestUser(request);
     if (!user) return NextResponse.json({ user: null }, { status: 401 });
     await connectDB();
-    const profile = await User.findById(user._id).select('profileImage badges dateOfBirth birthdayVisible');
+    const profile = await User.findById(user._id).select('profileImage badges dateOfBirth');
     return NextResponse.json({
       user: {
         id: user._id.toString(), username: user.username, role: user.role,
         profileImage: profile?.profileImage || '', badges: profile?.badges || [],
-        dateOfBirth: dateOnly(profile?.dateOfBirth), birthdayVisible: profile?.birthdayVisible || false
+        dateOfBirth: dateOnly(profile?.dateOfBirth)
       }
     });
   } catch (error) {

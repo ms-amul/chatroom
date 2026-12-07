@@ -15,7 +15,6 @@ interface AdminUserRecord {
   profileImage?: string;
   badges?: string[];
   dateOfBirth?: Date | null;
-  birthdayVisible?: boolean;
 }
 
 export async function GET(request: NextRequest) {
@@ -28,7 +27,7 @@ export async function GET(request: NextRequest) {
     const query: Record<string, unknown> = {};
     if (search) query.username = { $regex: search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' };
     const users = await User.find(query)
-      .select('_id username role createdAt lastActive profileImage badges dateOfBirth birthdayVisible')
+      .select('_id username role createdAt lastActive profileImage badges dateOfBirth')
       .sort({ createdAt: -1 })
       .limit(250)
       .lean() as unknown as AdminUserRecord[];
@@ -43,8 +42,7 @@ export async function GET(request: NextRequest) {
         lastActive: user.lastActive,
         profileImage: user.profileImage || '',
         badges: user.badges || [],
-        dateOfBirth: user.dateOfBirth || null,
-        birthdayVisible: Boolean(user.birthdayVisible)
+        dateOfBirth: user.dateOfBirth || null
       }))
     });
   } catch (error) {

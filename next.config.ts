@@ -5,6 +5,9 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: process.cwd(),
   },
+  outputFileTracingIncludes: {
+    '/api/pfps': ['./public/pfp/**/*'],
+  },
 };
 
 export default nextConfig;

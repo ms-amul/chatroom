@@ -17,7 +17,6 @@ interface AdminUser {
   profileImage?: string;
   badges: string[];
   dateOfBirth?: string | null;
-  birthdayVisible?: boolean;
 }
 
 interface AdminStats {

@@ -10,8 +10,7 @@ export const dynamic = 'force-dynamic';
 const profileSchema = z.object({
   username: z.string().trim().min(3).max(24).regex(/^[a-zA-Z0-9_]+$/).optional(),
   profileImage: profileImageSchema.optional(),
-  dateOfBirth: z.union([dateOfBirthSchema, z.literal(''), z.null()]).optional(),
-  birthdayVisible: z.boolean().optional()
+  dateOfBirth: z.union([dateOfBirthSchema, z.literal(''), z.null()]).optional()
 });
 
 export async function GET(request: NextRequest) {
@@ -19,14 +18,14 @@ export async function GET(request: NextRequest) {
     const current = await getRequestUser(request);
     if (!current) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     await connectDB();
-    const user = await User.findById(current._id).select('username role profileImage badges dateOfBirth birthdayVisible');
+    const user = await User.findById(current._id).select('username role profileImage badges dateOfBirth');
     if (!user) return NextResponse.json({ error: 'Account not found.' }, { status: 404 });
     return NextResponse.json({
       success: true,
       profile: {
         id: user._id.toString(), username: user.username, role: user.role,
         profileImage: user.profileImage || '', badges: user.badges || [],
-        dateOfBirth: dateOnly(user.dateOfBirth), birthdayVisible: Boolean(user.birthdayVisible)
+        dateOfBirth: dateOnly(user.dateOfBirth)
       }
     });
   } catch {
@@ -53,17 +52,16 @@ export async function PATCH(request: NextRequest) {
     }
     if (parsed.data.profileImage !== undefined) updates.profileImage = parsed.data.profileImage;
     if (parsed.data.dateOfBirth !== undefined) updates.dateOfBirth = parsed.data.dateOfBirth ? new Date(parsed.data.dateOfBirth + 'T00:00:00.000Z') : null;
-    if (parsed.data.birthdayVisible !== undefined) updates.birthdayVisible = parsed.data.birthdayVisible;
     await connectDB();
     const user = await User.findByIdAndUpdate(current._id, { $set: updates }, { new: true })
-      .select('username role profileImage badges dateOfBirth birthdayVisible');
+      .select('username role profileImage badges dateOfBirth');
     if (!user) return NextResponse.json({ error: 'Account not found.' }, { status: 404 });
     return NextResponse.json({
       success: true,
       profile: {
         id: user._id.toString(), username: user.username, role: user.role,
         profileImage: user.profileImage || '', badges: user.badges || [],
-        dateOfBirth: dateOnly(user.dateOfBirth), birthdayVisible: Boolean(user.birthdayVisible)
+        dateOfBirth: dateOnly(user.dateOfBirth)
       }
     });
   } catch {

@@ -10,6 +10,7 @@ import {
 import AuthPanel, { ChatroomUser } from '@/app/components/AuthPanel';
 import InitialLoader from '@/app/components/InitialLoader';
 import MemberBadges from '@/app/components/MemberBadges';
+import ProfileImagePicker from '@/app/components/ProfileImagePicker';
 import UserAvatar from '@/app/components/UserAvatar';
 import { useThemePreference } from '@/app/components/ThemeProvider';
 import { BADGE_LABELS, MEMBER_BADGES, type MemberBadge } from '@/lib/badges';
@@ -31,7 +32,6 @@ interface ProfileDetails extends ChatroomUser {
   lastActive?: string | null;
   dateOfBirth?: string | null;
   birthday?: string | null;
-  birthdayVisible?: boolean;
   ip?: string;
   location?: { city?: string; region?: string; country?: string; latitude?: string; longitude?: string; organization?: string };
   ipLocationConfigured?: boolean;
@@ -94,7 +94,7 @@ function RoomGlyph({ icon, className = 'h-4 w-4' }: { icon: RoomIconKey; classNa
   return <Icon className={className} aria-hidden="true" />;
 }
 
-export default function ChatRoom() {
+export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () => void } = {}) {
   const { theme, setTheme } = useThemePreference();
   const [user, setUser] = useState<ChatroomUser | null>(null);
   const [token, setToken] = useState<string | null>(null);
@@ -149,7 +149,6 @@ export default function ChatRoom() {
   const [profileImageDraft, setProfileImageDraft] = useState('');
   const [usernameDraft, setUsernameDraft] = useState('');
   const [birthDateDraft, setBirthDateDraft] = useState('');
-  const [birthdayVisibleDraft, setBirthdayVisibleDraft] = useState(false);
   const [profileSaving, setProfileSaving] = useState(false);
   const [draft, setDraft] = useState('');
   const [socketStatus, setSocketStatus] = useState<'connecting' | 'connected' | 'disconnected' | 'unconfigured'>('connecting');
@@ -220,9 +219,12 @@ export default function ChatRoom() {
         setToken(savedToken);
         setUser(data.user);
       })
-      .catch(() => localStorage.removeItem('chatroom-token'))
+      .catch(() => {
+        localStorage.removeItem('chatroom-token');
+        onSessionInvalid?.();
+      })
       .finally(() => setSessionLoading(false));
-  }, []);
+  }, [onSessionInvalid]);
 
   useEffect(() => {
     if (!user || !token) return;
@@ -467,6 +469,7 @@ export default function ChatRoom() {
     url.searchParams.delete('chat');
     url.searchParams.delete('room');
     url.searchParams.delete('tab');
+    url.hash = '';
     window.history.replaceState(window.history.state, '', url);
     setToken(null);
     setUser(null);
@@ -579,7 +582,6 @@ export default function ChatRoom() {
       setProfileImageDraft(details.profileImage || '');
       setUsernameDraft(details.username || '');
       setBirthDateDraft(details.dateOfBirth || '');
-      setBirthdayVisibleDraft(Boolean(details.birthdayVisible));
     } catch (error) {
       setProfileError(error instanceof Error ? error.message : 'Unable to load profile.');
     } finally {
@@ -595,7 +597,7 @@ export default function ChatRoom() {
       const response = await fetch('/api/profile', {
         method: 'PATCH',
         headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: usernameDraft.trim(), profileImage: profileImageDraft.trim(), dateOfBirth: birthDateDraft || null, birthdayVisible: birthdayVisibleDraft })
+        body: JSON.stringify({ username: usernameDraft.trim(), profileImage: profileImageDraft.trim(), dateOfBirth: birthDateDraft || null })
       });
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.error || 'Unable to save profile.');
@@ -656,6 +658,7 @@ export default function ChatRoom() {
     if (!urlReady) return;
     const url = new URL(window.location.href);
     url.searchParams.set('tab', peopleTab);
+    url.hash = '';
     if (selectedId) {
       url.searchParams.set('chat', selectedId);
       url.searchParams.delete('room');
@@ -828,38 +831,35 @@ export default function ChatRoom() {
             </div>
           ) : visibleContacts.map(contact => {
             const active = selectedId === contact.id;
+            const hasBadge = Boolean(contact.badges?.length || contact.role === 'admin');
             return (
-              <div key={contact.id} data-active={active} className="user-list-card mb-1.5 flex items-center rounded-xl transition-colors">
-                <button type="button" onClick={() => void openProfile(contact.id)} className="relative ml-3 shrink-0 rounded-full" aria-label={`View ${contact.username}'s profile`}>
+              <div key={contact.id} data-active={active} className="user-list-card mb-1.5 flex min-h-[60px] items-center gap-3 rounded-xl px-3 py-2 transition-colors">
+                <button type="button" onClick={() => void openProfile(contact.id)} className="relative inline-flex shrink-0 items-center justify-center rounded-full" aria-label={`View ${contact.username}'s profile`}>
                   <UserAvatar username={contact.username} src={contact.profileImage} size="md" />
                   <span className={"absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-[#0f1216] " + (onlineIds.has(contact.id) ? "bg-emerald-400" : "bg-[#77736d]")} />
                 </button>
-                <button onClick={() => openConversation(contact)} className="flex min-w-0 flex-1 items-center gap-3 py-2.5 pl-3 pr-2.5 text-left">
-                  <span className="min-w-0 flex-1">
-                    <span className="flex min-w-0 items-center gap-1.5">
-                      <span className="flex min-w-0 flex-1 flex-col items-start">
-                        {(contact.badges?.length || contact.role === 'admin') ? <MemberBadges badges={contact.badges} role={contact.role} /> : null}
-                        <span className="block max-w-full break-words text-sm font-semibold text-[#e7e1d9]">{contact.username}</span>
-                      </span>
-                      {contact.unreadCount > 0 && <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-amber-400 px-1 text-[10px] font-bold text-[#25170c]" aria-label={contact.unreadCount + ' unread messages'}>{contact.unreadCount}</span>}
-                    </span>
+                <button onClick={() => openConversation(contact)} className="flex min-w-0 flex-1 items-center justify-between gap-2 py-0.5 text-left">
+                  <span className="flex min-w-0 flex-1 flex-col items-start justify-center gap-0.5">
+                    {hasBadge && <MemberBadges badges={contact.badges} role={contact.role} />}
+                    <span className="block max-w-full break-words text-sm font-semibold leading-snug text-[#e7e1d9]">{contact.username}</span>
                   </span>
+                  {contact.unreadCount > 0 && <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-amber-400 px-1 text-[10px] font-bold text-[#25170c]" aria-label={contact.unreadCount + ' unread messages'}>{contact.unreadCount}</span>}
                 </button>
               </div>
             );
           })}
         </div></>}
 
-        <footer className="relative flex shrink-0 items-center justify-between border-t border-white/[0.07] px-4 py-3">
-          <button type="button" onClick={() => void openProfile(user.id)} className="flex min-w-0 items-center gap-2.5 rounded-xl text-left transition-opacity hover:opacity-80" aria-label="Edit your profile">
-            <UserAvatar username={user.username} src={user.profileImage} size="sm" />
-            <span className="min-w-0">
-              {(user.badges?.length || user.role === 'admin') ? <MemberBadges badges={user.badges} role={user.role} /> : null}
-              <span className="block max-w-full break-words text-sm font-semibold text-[#d3cdc4]">{user.username}</span>
-              <span className="mt-0.5 block text-[10px] text-[#77736d]">{unreadTotal ? `${unreadTotal} unread` : 'Edit profile'}</span>
+        <footer className="relative flex shrink-0 items-center justify-between gap-2 border-t border-white/[0.07] px-4 py-3">
+          <button type="button" onClick={() => void openProfile(user.id)} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl py-0.5 text-left transition-opacity hover:opacity-80" aria-label="Edit your profile">
+            <UserAvatar username={user.username} src={user.profileImage} size="md" />
+            <span className="flex min-w-0 flex-1 flex-col items-start">
+              {(user.badges?.length || user.role === 'admin') ? <span className="mb-0.5 flex"><MemberBadges badges={user.badges} role={user.role} /></span> : null}
+              <span className="block max-w-full truncate text-sm font-semibold leading-tight text-[#d3cdc4]">{user.username}</span>
+              <span className="mt-0.5 block text-[10px] leading-tight text-[#77736d]">Edit profile{unreadTotal ? ` · ${unreadTotal} unread` : ''}</span>
             </span>
           </button>
-          <div className="flex items-center gap-1">
+          <div className="flex shrink-0 items-center gap-1">
             <div className="relative">
               <button type="button" onClick={() => setThemeMenuOpen(open => !open)} aria-label="Choose theme" aria-expanded={themeMenuOpen} title="Choose theme" className="theme-toggle rounded-lg p-2 text-[#8b867f] transition-colors hover:bg-white/[0.05] hover:text-[#f1ae62]">
                 {theme === 'system' ? <Monitor className="theme-toggle-icon h-4 w-4" /> : theme === 'light' ? <Sun className="theme-toggle-icon h-4 w-4" /> : <Moon className="theme-toggle-icon h-4 w-4" />}
@@ -891,44 +891,46 @@ export default function ChatRoom() {
               {selectedContact && <button onClick={() => void openProfile(selectedContact.id)} className="rounded-lg border border-white/[0.07] p-2 text-[#aaa39a] transition-colors hover:border-amber-300/20 hover:bg-white/[0.05] hover:text-amber-200" aria-label="View profile and account details" title="Profile and details"><MoreHorizontal className="h-5 w-5" /></button>}
             </header>
 
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5 sm:px-8">
-              <div className="mx-auto flex min-h-full max-w-3xl flex-col justify-end">
-                {selectedRoom && (selectedRoom.bannerText || selectedRoom.bannerImageUrl) && <section className="mb-4 overflow-hidden rounded-2xl border border-amber-200/[.1] bg-gradient-to-r from-amber-300/[.07] to-transparent text-left">{selectedRoom.bannerImageUrl && <img src={selectedRoom.bannerImageUrl} alt="Room banner" className="max-h-36 w-full object-cover" />}{selectedRoom.bannerText && <p className="px-4 py-3 text-xs leading-5 text-[#ead8c0]">{selectedRoom.bannerText}</p>}</section>}
-                {selectedRoom?.isDefault && <section className="mb-5 rounded-2xl border border-amber-200/[0.1] bg-gradient-to-br from-amber-300/[0.06] to-transparent p-3.5 text-left"><div className="flex items-center justify-between gap-3"><div className="flex min-w-0 items-center gap-2"><Cake className="h-4 w-4 shrink-0 text-[#efad61]" /><div className="min-w-0"><p className="text-[10px] font-semibold text-[#ead8c0]">Birthday wall</p><p className="mt-0.5 truncate text-[10px] text-[#a89c8c]">{upcomingBirthdays.some(item => item.days === 0) ? upcomingBirthdays.filter(item => item.days === 0).map(item => item.contact.username).join(', ') + ' today' : upcomingBirthdays.length ? `${upcomingBirthdays.length} upcoming member birthday${upcomingBirthdays.length === 1 ? '' : 's'}` : 'Celebrate members who choose to share'}</p></div></div><button onClick={() => setBirthdayOpen(true)} className="shrink-0 rounded-lg border border-amber-200/[0.12] px-2.5 py-1.5 text-[10px] font-medium text-[#e8bd8d] hover:bg-amber-200/[0.06]">View</button></div>{upcomingBirthdays.filter(item => item.days === 0).length > 0 && <div className="mt-2 flex flex-wrap gap-1.5">{upcomingBirthdays.filter(item => item.days === 0).map(item => <button key={item.contact.id} onClick={() => void openConversation(item.contact)} className="rounded-full border border-white/[.08] bg-black/10 px-2 py-1 text-[9px] text-[#dec7aa] hover:bg-white/[.06]">{item.contact.username} · Say happy birthday</button>)}</div>}</section>}
-                {historyLoading ? (
-                  <div className="my-auto flex justify-center"><LoaderCircle className="h-5 w-5 animate-spin text-[#d38a42]" /></div>
-                ) : activeMessages.length === 0 ? (
-                  <div className="my-auto text-center">
-                    <span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-white/[0.08] bg-white/[0.025] text-[#efa64b]"><MessageCircle className="h-6 w-6" /></span>
-                    <h3 className="text-sm font-semibold text-[#e7e1d9]">{selectedRoom ? `Welcome to ${selectedRoom.name}` : `Your chat with ${selectedContact?.username}`}</h3>
-                    <p className="mt-1 text-xs text-[#8b867f]">{selectedRoom ? selectedRoom.description || 'Start the conversation with everyone in this room.' : 'Say hello to start a conversation.'}</p>
-                  </div>
-                ) : (
-                  <div className="space-y-2.5">
-                    {activeMessages.map(message => {
-                      const mine = message.senderId === user.id;
-                      return (
-                        <div key={message.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
-                          <div className={`max-w-[86%] break-words rounded-xl px-3 py-1.5 sm:max-w-[70%] ${mine ? 'sent-message-bubble rounded-br-md' : 'received-message-bubble rounded-bl-md border border-white/[0.06] bg-[#171b20] text-[#e8e1d9]'}`}>
-                            {selectedRoom && <div className="mb-1 flex flex-col items-start gap-1"><MemberBadges badges={mine ? user.badges : contacts.find(contact => contact.id === message.senderId)?.badges} role={mine ? user.role : contacts.find(contact => contact.id === message.senderId)?.role} /><div className="flex items-center gap-1.5">{!mine && <button type="button" onClick={() => void openProfile(message.senderId)} aria-label={`View ${message.senderUsername}'s profile`}><UserAvatar username={message.senderUsername} src={contacts.find(contact => contact.id === message.senderId)?.profileImage} size="xs" /></button>}<button type="button" onClick={() => !mine && void openProfile(message.senderId)} disabled={mine} className={`text-sm font-semibold leading-5 ${mine ? 'sent-message-name' : 'text-[#bd9d78] hover:underline'}`}>{mine ? 'You' : message.senderUsername}</button></div></div>}
-                            <div className="flex items-end gap-2">
-                            <div className="min-w-0 flex-1">
-                              {message.text && (youtubeVideoId(message.text.trim()) ? <button type="button" onClick={() => setYoutubePreview({ videoId: youtubeVideoId(message.text.trim())!, title: 'YouTube video' })} className="youtube-link-card mt-1 flex w-[min(68vw,280px)] items-center gap-3 overflow-hidden rounded-xl border border-current/10 bg-black/[.06] p-2 text-left"><img src={`https://i.ytimg.com/vi/${youtubeVideoId(message.text.trim())}/mqdefault.jpg`} alt="" className="aspect-video w-24 rounded-lg object-cover" /><span className="min-w-0 flex-1"><span className="block text-[11px] font-semibold">YouTube video</span><span className="mt-1 block truncate text-[9px] opacity-70">Tap to preview · {message.text.trim()}</span></span><Play className="h-4 w-4 shrink-0" /></button> : <p className="whitespace-pre-wrap text-sm leading-5">{message.text}</p>)}
-                              {message.media?.kind === 'image' && <button type="button" onClick={() => setViewedImage(message.media!)} className="mt-1 block overflow-hidden rounded-xl border border-current/15 bg-black/[.08]" aria-label="Expand live image"><img src={`data:${message.media.mimeType};base64,${message.media.payload}`} alt="Live image shared in chat" className="h-36 w-36 object-cover" /></button>}
-                              {message.media?.kind === 'audio' && (activeAudioId === message.id ? <audio className="mt-1 h-9 max-w-[220px]" controls src={`data:${message.media.mimeType};base64,${message.media.payload}`} onEnded={() => removeLiveMedia(message.id)} aria-label="One-time audio" /> : <button type="button" onClick={() => setActiveAudioId(message.id)} className="mt-1 flex h-9 max-w-[220px] items-center gap-2 rounded-full border border-current/15 bg-black/[.08] px-3 text-[10px]" aria-label="Listen to one-time audio"><AudioLines className="h-4 w-4" />Tap to listen<span className="max-w-24 truncate opacity-70">{message.media.name}</span></button>)}
-                            </div>
-                              <div className={`mb-0.5 flex shrink-0 items-center gap-0.5 text-[9px] leading-none ${mine ? 'sent-message-time' : 'text-[#88827b]'}`}>
-                                <time>{new Date(message.sentAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</time>
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-3 pb-5 sm:px-8">
+              <div className="mx-auto flex min-h-full max-w-3xl flex-col">
+                {selectedRoom && (selectedRoom.bannerText || selectedRoom.bannerImageUrl) && <section className="room-sticky-banner sticky top-3 z-10 mb-4 shrink-0 overflow-hidden rounded-2xl border border-amber-200/[.14] bg-[#14171c]/92 text-left shadow-[0_10px_28px_rgba(0,0,0,0.32)] backdrop-blur-md">{selectedRoom.bannerImageUrl && <img src={selectedRoom.bannerImageUrl} alt="Room banner" className="max-h-24 w-full object-cover sm:max-h-28" />}{selectedRoom.bannerText && <p className="px-4 py-2.5 text-xs leading-5 text-[#ead8c0]">{selectedRoom.bannerText}</p>}</section>}
+                <div className="flex flex-1 flex-col justify-end">
+                  {selectedRoom?.isDefault && <section className="mb-5 rounded-2xl border border-amber-200/[.1] bg-gradient-to-br from-amber-300/[0.06] to-transparent p-3.5 text-left"><div className="flex items-center justify-between gap-3"><div className="flex min-w-0 items-center gap-2"><Cake className="h-4 w-4 shrink-0 text-[#efad61]" /><div className="min-w-0"><p className="text-[10px] font-semibold text-[#ead8c0]">Birthday wall</p><p className="mt-0.5 truncate text-[10px] text-[#a89c8c]">{upcomingBirthdays.some(item => item.days === 0) ? upcomingBirthdays.filter(item => item.days === 0).map(item => item.contact.username).join(', ') + ' today' : upcomingBirthdays.length ? `${upcomingBirthdays.length} upcoming member birthday${upcomingBirthdays.length === 1 ? '' : 's'}` : 'Celebrate members who choose to share'}</p></div></div><button onClick={() => setBirthdayOpen(true)} className="shrink-0 rounded-lg border border-amber-200/[0.12] px-2.5 py-1.5 text-[10px] font-medium text-[#e8bd8d] hover:bg-amber-200/[0.06]">View</button></div>{upcomingBirthdays.filter(item => item.days === 0).length > 0 && <div className="mt-2 flex flex-wrap gap-1.5">{upcomingBirthdays.filter(item => item.days === 0).map(item => <button key={item.contact.id} onClick={() => void openConversation(item.contact)} className="rounded-full border border-white/[.08] bg-black/10 px-2 py-1 text-[9px] text-[#dec7aa] hover:bg-white/[.06]">{item.contact.username} · Say happy birthday</button>)}</div>}</section>}
+                  {historyLoading ? (
+                    <div className="my-auto flex justify-center"><LoaderCircle className="h-5 w-5 animate-spin text-[#d38a42]" /></div>
+                  ) : activeMessages.length === 0 ? (
+                    <div className="my-auto text-center">
+                      <span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-white/[0.08] bg-white/[0.025] text-[#efa64b]"><MessageCircle className="h-6 w-6" /></span>
+                      <h3 className="text-sm font-semibold text-[#e7e1d9]">{selectedRoom ? `Welcome to ${selectedRoom.name}` : `Your chat with ${selectedContact?.username}`}</h3>
+                      <p className="mt-1 text-xs text-[#8b867f]">{selectedRoom ? selectedRoom.description || 'Start the conversation with everyone in this room.' : 'Say hello to start a conversation.'}</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-2.5">
+                      {activeMessages.map(message => {
+                        const mine = message.senderId === user.id;
+                        return (
+                          <div key={message.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
+                            <div className={`max-w-[86%] break-words rounded-xl px-3 py-1.5 sm:max-w-[70%] ${mine ? 'sent-message-bubble rounded-br-md' : 'received-message-bubble rounded-bl-md border border-white/[0.06] bg-[#171b20] text-[#e8e1d9]'}`}>
+                              {selectedRoom && <div className="mb-1 flex flex-col items-start gap-1"><MemberBadges badges={mine ? user.badges : contacts.find(contact => contact.id === message.senderId)?.badges} role={mine ? user.role : contacts.find(contact => contact.id === message.senderId)?.role} /><div className="flex items-center gap-1.5">{!mine && <button type="button" onClick={() => void openProfile(message.senderId)} aria-label={`View ${message.senderUsername}'s profile`}><UserAvatar username={message.senderUsername} src={contacts.find(contact => contact.id === message.senderId)?.profileImage} size="xs" /></button>}<button type="button" onClick={() => !mine && void openProfile(message.senderId)} disabled={mine} className={`text-sm font-semibold leading-5 ${mine ? 'sent-message-name' : 'text-[#bd9d78] hover:underline'}`}>{mine ? 'You' : message.senderUsername}</button></div></div>}
+                              <div className="flex items-end gap-2">
+                              <div className="min-w-0 flex-1">
+                                {message.text && (youtubeVideoId(message.text.trim()) ? <button type="button" onClick={() => setYoutubePreview({ videoId: youtubeVideoId(message.text.trim())!, title: 'YouTube video' })} className="youtube-link-card mt-1 flex w-[min(68vw,280px)] items-center gap-3 overflow-hidden rounded-xl border border-current/10 bg-black/[.06] p-2 text-left"><img src={`https://i.ytimg.com/vi/${youtubeVideoId(message.text.trim())}/mqdefault.jpg`} alt="" className="aspect-video w-24 rounded-lg object-cover" /><span className="min-w-0 flex-1"><span className="block text-[11px] font-semibold">YouTube video</span><span className="mt-1 block truncate text-[9px] opacity-70">Tap to preview · {message.text.trim()}</span></span><Play className="h-4 w-4 shrink-0" /></button> : <p className="whitespace-pre-wrap text-sm leading-5">{message.text}</p>)}
+                                {message.media?.kind === 'image' && <button type="button" onClick={() => setViewedImage(message.media!)} className="mt-1 block overflow-hidden rounded-xl border border-current/15 bg-black/[.08]" aria-label="Expand live image"><img src={`data:${message.media.mimeType};base64,${message.media.payload}`} alt="Live image shared in chat" className="h-36 w-36 object-cover" /></button>}
+                                {message.media?.kind === 'audio' && (activeAudioId === message.id ? <audio className="mt-1 h-9 max-w-[220px]" controls src={`data:${message.media.mimeType};base64,${message.media.payload}`} onEnded={() => removeLiveMedia(message.id)} aria-label="One-time audio" /> : <button type="button" onClick={() => setActiveAudioId(message.id)} className="mt-1 flex h-9 max-w-[220px] items-center gap-2 rounded-full border border-current/15 bg-black/[.08] px-3 text-[10px]" aria-label="Listen to one-time audio"><AudioLines className="h-4 w-4" />Tap to listen<span className="max-w-24 truncate opacity-70">{message.media.name}</span></button>)}
+                              </div>
+                                <div className={`mb-0.5 flex shrink-0 items-center gap-0.5 text-[9px] leading-none ${mine ? 'sent-message-time' : 'text-[#88827b]'}`}>
+                                  <time>{new Date(message.sentAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</time>
+                                </div>
                               </div>
                             </div>
                           </div>
-                        </div>
-                      );
-                    })}
-                    <div ref={bottomRef} />
-                  </div>
-                )}
-                {messageError && <p role="alert" className="mt-4 text-center text-xs text-rose-300">{messageError}</p>}
+                        );
+                      })}
+                      <div ref={bottomRef} />
+                    </div>
+                  )}
+                  {messageError && <p role="alert" className="mt-4 text-center text-xs text-rose-300">{messageError}</p>}
+                </div>
               </div>
             </div>
 
@@ -988,7 +990,7 @@ export default function ChatRoom() {
             {profileLoading ? <div className="grid min-h-56 place-items-center"><LoaderCircle className="h-5 w-5 animate-spin text-[#efa64b]" /></div> : profileError && !profileDetails ? <p role="alert" className="p-6 text-sm text-rose-300">{profileError}</p> : profileDetails && (
               <div className="space-y-5 p-5 sm:p-6">
                 <div className="flex flex-col items-center gap-3 text-center">
-                  <UserAvatar username={profileDetails.username} src={profileDetails.profileImage} size="profile" className="ring-4 ring-white/[0.06] shadow-[0_12px_40px_rgba(0,0,0,.22)]" />
+                  <UserAvatar username={profileTarget === user.id ? (usernameDraft || profileDetails.username) : profileDetails.username} src={profileTarget === user.id ? profileImageDraft : profileDetails.profileImage} size="profile" className="ring-4 ring-white/[0.06] shadow-[0_12px_40px_rgba(0,0,0,.22)]" />
                   {(profileDetails.badges?.length || profileDetails.role === 'admin') ? <MemberBadges badges={profileDetails.badges} role={profileDetails.role} /> : null}
                   <h3 className="max-w-full break-all text-xl font-semibold text-[#f0e9df]">{profileDetails.username}</h3>
                 </div>
@@ -996,9 +998,8 @@ export default function ChatRoom() {
                 {profileTarget === user.id ? (
                   <form onSubmit={saveProfile} className="space-y-4 border-t border-white/[0.07] pt-5">
                     <label className="block"><span className="mb-1.5 block text-[11px] font-medium text-[#c5bfb7]">Username</span><input required minLength={3} maxLength={24} pattern="[A-Za-z0-9_]+" value={usernameDraft} onChange={event => setUsernameDraft(event.target.value)} className="h-10 w-full rounded-xl border border-white/[0.08] bg-[#171b20] px-3 text-xs text-[#eee9e2] outline-none focus:border-orange-400/50" /></label>
-                    <label className="block"><span className="mb-1.5 block text-[11px] font-medium text-[#c5bfb7]">Profile image URL</span><input type="url" maxLength={500} value={profileImageDraft} onChange={event => setProfileImageDraft(event.target.value)} placeholder="https://…/photo.jpg" className="h-10 w-full rounded-xl border border-white/[0.08] bg-[#171b20] px-3 text-xs text-[#eee9e2] outline-none placeholder:text-[#77736d] focus:border-orange-400/50" /></label>
-                    <label className="block"><span className="mb-1.5 block text-[11px] font-medium text-[#c5bfb7]">Date of birth</span><input type="date" value={birthDateDraft} onChange={event => setBirthDateDraft(event.target.value)} max={new Date().toISOString().slice(0, 10)} className="h-10 w-full rounded-xl border border-white/[0.08] bg-[#171b20] px-3 text-xs text-[#eee9e2] outline-none focus:border-orange-400/50" /></label>
-                    <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-white/[0.06] bg-white/[0.02] p-3"><input type="checkbox" checked={birthdayVisibleDraft} onChange={event => setBirthdayVisibleDraft(event.target.checked)} className="mt-0.5 accent-orange-400" /><span><span className="block text-[11px] font-medium text-[#d4cdc4]">Share my birthday</span><span className="mt-0.5 block text-[10px] leading-4 text-[#817c75]">Only the month and day appear in the birthday list. Your birth year stays private.</span></span></label>
+                    <ProfileImagePicker username={usernameDraft || profileDetails.username} value={profileImageDraft} onChange={setProfileImageDraft} showPreview={false} />
+                    <label className="block"><span className="mb-1.5 block text-[11px] font-medium text-[#c5bfb7]">Date of birth</span><input type="date" value={birthDateDraft} onChange={event => setBirthDateDraft(event.target.value)} max={new Date().toISOString().slice(0, 10)} className="h-10 w-full rounded-xl border border-white/[0.08] bg-[#171b20] px-3 text-xs text-[#eee9e2] outline-none focus:border-orange-400/50" /><span className="mt-1.5 block text-[10px] leading-4 text-[#77736d]">Only the month and day appear on the Lounge birthday wall. Your birth year stays private.</span></label>
                     {profileError && <p role="alert" className="text-xs text-rose-300">{profileError}</p>}
                     <button disabled={profileSaving} className="flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-300 to-orange-500 text-xs font-semibold text-[#28180d] shadow-sm transition-[filter] hover:brightness-110 disabled:opacity-50">{profileSaving ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Pencil className="h-3.5 w-3.5" />}{profileSaving ? 'Saving profile…' : 'Save profile'}</button>
                   </form>

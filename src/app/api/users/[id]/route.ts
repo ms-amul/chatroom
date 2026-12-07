@@ -14,10 +14,10 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const { id } = await params;
     if (!mongoose.isValidObjectId(id)) return NextResponse.json({ error: 'Invalid profile.' }, { status: 400 });
     await connectDB();
-    const person = await User.findById(id).select('username role profileImage badges dateOfBirth birthdayVisible createdAt');
+    const person = await User.findById(id).select('username role profileImage badges dateOfBirth createdAt');
     if (!person) return NextResponse.json({ error: 'User not found.' }, { status: 404 });
     const isSelf = person._id.toString() === current._id.toString();
-    const dob = isSelf || current.role === 'admin' || person.birthdayVisible ? dateOnly(person.dateOfBirth) : null;
+    const dob = dateOnly(person.dateOfBirth);
     return NextResponse.json({
       success: true,
       profile: {
@@ -25,7 +25,6 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         profileImage: person.profileImage || '', badges: person.badges || [],
         birthday: dob ? dob.slice(5) : null,
         dateOfBirth: isSelf || current.role === 'admin' ? dob : null,
-        birthdayVisible: Boolean(person.birthdayVisible),
         createdAt: person.createdAt
       }
     });

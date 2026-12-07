@@ -1,8 +1,8 @@
 'use client';
 
 import { FormEvent, useEffect, useState } from 'react';
-import { ArrowRight, ImagePlus, KeyRound, LockKeyhole, MessageCircle, UserRound } from 'lucide-react';
-import UserAvatar from '@/app/components/UserAvatar';
+import { ArrowRight, KeyRound, LockKeyhole, MessageCircle, UserRound } from 'lucide-react';
+import ProfileImagePicker from '@/app/components/ProfileImagePicker';
 
 export interface ChatroomUser {
   id: string;
@@ -11,7 +11,6 @@ export interface ChatroomUser {
   profileImage?: string;
   badges?: string[];
   dateOfBirth?: string | null;
-  birthdayVisible?: boolean;
 }
 
 interface AuthPanelProps {
@@ -97,17 +96,7 @@ export default function AuthPanel({ onAuthenticated }: AuthPanelProps) {
               </span>
             </label>
             {mode === 'signup' && (
-              <label className="block">
-                <span className="mb-1.5 block text-xs font-medium text-[#c5c0ba]">Profile image link <span className="text-[#77736d]">(optional)</span></span>
-                <span className="flex items-center gap-3">
-                  <UserAvatar username={username || 'you'} src={profileImage} size="md" />
-                  <span className="relative min-w-0 flex-1">
-                    <ImagePlus className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#79736d]" />
-                    <input value={profileImage} onChange={event => setProfileImage(event.target.value)} type="url" maxLength={500} placeholder="https://?/photo.jpg" autoComplete="url" className="chat-input" />
-                  </span>
-                </span>
-                <span className="mt-1.5 block text-[10px] leading-4 text-[#77736d]">Images are cropped to a neat 1:1 avatar. You can edit it later.</span>
-              </label>
+              <ProfileImagePicker username={username} value={profileImage} onChange={setProfileImage} />
             )}
             <label className="block">
               <span className="mb-1.5 block text-xs font-medium text-[#c5c0ba]">Password</span>
@@ -117,7 +106,7 @@ export default function AuthPanel({ onAuthenticated }: AuthPanelProps) {
               </span>
             </label>
 
-            {mode === 'signup' && <p className="rounded-lg border border-white/[0.06] bg-white/[0.025] px-3 py-2 text-[10px] leading-4 text-[#8d8985]">Goszip owners can see the approximate location associated with your recent sign-in IP. Birthday sharing is optional and can be changed later.</p>}
+            {mode === 'signup' && <p className="rounded-lg border border-white/[0.06] bg-white/[0.025] px-3 py-2 text-[10px] leading-4 text-[#8d8985]">Goszip owners can see the approximate location associated with your recent sign-in IP. Adding a birthday in your profile is optional.</p>}
 
             {error && <p role="alert" className="rounded-lg border border-rose-400/20 bg-rose-400/[0.08] px-3 py-2.5 text-xs leading-5 text-rose-200">{error}</p>}
 

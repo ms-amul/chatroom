@@ -7,7 +7,6 @@ const ChatroomUserSchema = new mongoose.Schema({
   role: { type: String, enum: ['user', 'admin'], default: 'user' },
   profileImage: { type: String, trim: true, maxlength: 500, default: '' },
   dateOfBirth: { type: Date, default: null },
-  birthdayVisible: { type: Boolean, default: false },
   badges: { type: [String], enum: ['commander', 'king', 'queen', 'verified', 'vip', 'top_contributor', 'mentor', 'early_member', 'supporter'], default: [] },
   lastIp: { type: String, default: '', select: false },
   lastIpLocation: {

@@ -35,7 +35,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       success: true,
       token: createToken(user._id.toString()),
-      user: { id: user._id.toString(), username: user.username, role: user.role, profileImage: user.profileImage || '', badges: user.badges || [], dateOfBirth: dateOnly(user.dateOfBirth), birthdayVisible: user.birthdayVisible || false }
+      user: { id: user._id.toString(), username: user.username, role: user.role, profileImage: user.profileImage || '', badges: user.badges || [], dateOfBirth: dateOnly(user.dateOfBirth) }
     });
   } catch (error) {
     console.error('Chatroom login error:', error);
