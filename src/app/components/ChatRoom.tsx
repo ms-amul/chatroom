@@ -191,11 +191,11 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
   const unreadTotal = unreadContacts.reduce((total, contact) => total + contact.unreadCount, 0);
   const visibleContacts = useMemo(() => {
     const query = search.trim().toLowerCase();
+    if (peopleTab === 'all') {
+      return query ? contacts.filter(contact => contact.username.toLowerCase().includes(query)) : contacts;
+    }
     return contacts
-      .filter(contact => {
-        if (peopleTab === 'conversations' && !contact.lastMessage && !messages[contact.id]?.length) return false;
-        return contact.username.toLowerCase().includes(query);
-      })
+      .filter(contact => (contact.lastMessage || messages[contact.id]?.length) && contact.username.toLowerCase().includes(query))
       .sort((left, right) => Number(onlineIds.has(right.id)) - Number(onlineIds.has(left.id)) || right.unreadCount - left.unreadCount || left.username.localeCompare(right.username));
   }, [contacts, messages, onlineIds, peopleTab, search]);
   const activeMessages = selectedRoom ? roomMessages[selectedRoom.id] || [] : selectedId ? messages[selectedId] || [] : [];
@@ -215,6 +215,23 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
     const realtime = socketRef.current;
     if (realtime instanceof WebSocket && realtime.readyState === WebSocket.OPEN) {
       realtime.send(JSON.stringify({ type: 'chat:read', userId: peerId }));
+    }
+  };
+
+  const clearAllNotifications = () => {
+    const targets = unreadContacts.map(contact => contact.id);
+    setNotifOpen(false);
+    if (!targets.length) return;
+    const targetSet = new Set(targets);
+    setContacts(current => current.map(contact => targetSet.has(contact.id) ? { ...contact, unreadCount: 0 } : contact));
+    for (const peerId of targets) {
+      markConversationRead(peerId);
+      if (token) {
+        void fetch(`/api/chat/conversations/${peerId}`, {
+          method: 'PATCH',
+          headers: { Authorization: `Bearer ${token}` }
+        }).catch(() => {});
+      }
     }
   };
 
@@ -1136,15 +1153,17 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
         </div></>}
 
         <footer className="relative flex shrink-0 items-center justify-between gap-2 border-t border-white/[0.07] px-4 py-3">
-          <button type="button" onClick={() => void openProfile(user.id)} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl py-0.5 text-left transition-opacity hover:opacity-80" aria-label="Edit your profile">
+          <button type="button" onClick={() => void openProfile(user.id)} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl py-0.5 text-left transition-opacity hover:opacity-80" aria-label="View your profile">
             <UserAvatar username={user.username} src={user.profileImage} size="md" />
-            <span className="flex min-w-0 flex-1 flex-col items-start">
-              {(user.badges?.length || user.role === 'admin') ? <span className="mb-0.5 flex"><MemberBadges badges={user.badges} role={user.role} /></span> : null}
+            <span className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
+              {(user.badges?.length || user.role === 'admin') ? <span className="flex"><MemberBadges badges={user.badges} role={user.role} /></span> : null}
               <span className="block max-w-full truncate text-sm font-semibold leading-tight text-[#d3cdc4]">{user.username}</span>
-              <span className="mt-0.5 block text-[10px] leading-tight text-[#77736d]">Edit profile{unreadTotal ? ` · ${unreadTotal} unread` : ''}</span>
             </span>
           </button>
           <div className="flex shrink-0 items-center gap-1">
+            <button type="button" onClick={() => void openProfile(user.id)} aria-label="Edit profile" title="Edit profile" className="rounded-lg p-2 text-[#8b867f] transition-colors hover:bg-white/[0.05] hover:text-[#f1ae62]">
+              <Pencil className="h-4 w-4" />
+            </button>
             <div className="relative">
               <button type="button" onClick={() => setThemeMenuOpen(open => !open)} aria-label="Choose theme" aria-expanded={themeMenuOpen} title="Choose theme" className="theme-toggle rounded-lg p-2 text-[#8b867f] transition-colors hover:bg-white/[0.05] hover:text-[#f1ae62]">
                 {theme === 'system' ? <Monitor className="theme-toggle-icon h-4 w-4" /> : theme === 'light' ? <Sun className="theme-toggle-icon h-4 w-4" /> : <Moon className="theme-toggle-icon h-4 w-4" />}
@@ -1161,14 +1180,14 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
 
       <section className="relative min-w-0 flex-1 flex flex-col">
         {unreadTotal > 0 && (
-          <div ref={notifContainerRef} className={`absolute right-4 z-30 sm:right-6 ${selectedContact || selectedRoom ? 'top-[84px]' : 'top-4'}`}>
+          <div ref={notifContainerRef} className={`absolute right-3 z-30 sm:right-5 ${selectedContact || selectedRoom ? 'top-[68px]' : 'top-4'}`}>
             <button
               type="button"
               onClick={() => setNotifOpen(open => !open)}
               aria-expanded={notifOpen}
               aria-label={`${unreadTotal} unread personal message${unreadTotal === 1 ? '' : 's'}`}
               title="Unread personal messages"
-              className="notification-pill flex items-center gap-2 rounded-full border border-amber-300/30 bg-[#15181d]/95 py-1.5 pl-2.5 pr-1.5 text-xs shadow-[0_10px_30px_rgba(0,0,0,0.36)] backdrop-blur-xl transition-transform hover:scale-[1.03]"
+              className="notification-pill flex items-center gap-2 rounded-full border border-amber-300/35 py-1.5 pl-2.5 pr-1.5 text-xs shadow-[0_12px_32px_rgba(0,0,0,0.38),inset_0_1px_0_rgba(255,255,255,0.16)] backdrop-blur-2xl transition-transform hover:scale-[1.03]"
             >
               <span className="relative flex items-center justify-center text-[#f1b46a]">
                 <Bell className="h-3.5 w-3.5" />
@@ -1179,12 +1198,12 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
               </span>
             </button>
             {notifOpen && (
-              <div role="dialog" aria-label="Unread personal messages" className="notification-popover absolute right-0 mt-2 w-[min(86vw,300px)] overflow-hidden rounded-2xl border border-white/[.12] bg-[#15181d]/95 p-1.5 shadow-2xl backdrop-blur-xl">
+              <div role="dialog" aria-label="Unread personal messages" className="notification-popover absolute right-0 mt-2 w-[min(86vw,300px)] overflow-hidden rounded-2xl border border-amber-300/30 p-1.5 shadow-[0_22px_54px_rgba(0,0,0,0.46),inset_0_1px_0_rgba(255,255,255,0.18)] backdrop-blur-2xl">
                 <div className="flex items-center justify-between px-2.5 py-2">
                   <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#c8874e]">
                     Personal messages · {unreadTotal}
                   </span>
-                  <button type="button" onClick={() => setNotifOpen(false)} aria-label="Close notifications" className="rounded-md p-1 text-[#8b867f] hover:bg-white/[.06] hover:text-[#eee9e2]">
+                  <button type="button" onClick={() => setNotifOpen(false)} aria-label="Close notifications" className="rounded-md p-1 text-[#aaa39a] hover:bg-white/[.08] hover:text-[#eee9e2]">
                     <X className="h-3.5 w-3.5" />
                   </button>
                 </div>
@@ -1194,7 +1213,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
                       key={sender.id}
                       type="button"
                       onClick={() => { setNotifOpen(false); void openConversation(sender); }}
-                      className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-white/[.06]"
+                      className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-amber-200/[.1]"
                     >
                       <span className="relative inline-flex shrink-0">
                         <UserAvatar username={sender.username} src={sender.profileImage} size="sm" />
@@ -1213,24 +1232,33 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
                     </button>
                   ))}
                 </div>
+                <div className="mt-1.5 border-t border-white/[.1] pt-1.5">
+                  <button
+                    type="button"
+                    onClick={clearAllNotifications}
+                    className="notification-clear-btn flex h-8 w-full items-center justify-center rounded-xl border border-amber-200/20 text-[11px] font-semibold text-[#e6bd8d] transition-colors"
+                  >
+                    Clear all
+                  </button>
+                </div>
               </div>
             )}
           </div>
         )}
         {selectedContact || selectedRoom ? (
           <>
-            <header className="flex h-[72px] shrink-0 items-center gap-3 border-b border-white/[0.07] bg-[#0f1216] px-3 sm:px-6">
-              <button onClick={() => setSidebarOpen(true)} className="rounded-lg p-2 text-[#99928a] hover:bg-white/[0.05] md:hidden" aria-label="Open sidebar"><Menu className="h-5 w-5" /></button>
-              {selectedContact ? <button type="button" onClick={() => void openProfile(selectedContact.id)} className="relative rounded-full" aria-label={`View ${selectedContact.username}'s profile`}>
-                <UserAvatar username={selectedContact.username} src={selectedContact.profileImage} size="md" />
-                <span className={"absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-[#0f1216] " + (onlineIds.has(selectedContact.id) ? "bg-emerald-400" : "bg-[#77736d]")} />
-              </button> : <span className="grid h-10 w-10 place-items-center rounded-xl border border-white/[0.07] bg-white/[0.03] text-[#e7ae6b]"><RoomGlyph icon={selectedRoom!.icon} className="h-4 w-4" /></span>}
+            <header className="flex min-h-14 shrink-0 items-center gap-2.5 border-b border-white/[0.07] bg-[#0f1216] px-2.5 py-1.5 sm:px-5">
+              <button onClick={() => setSidebarOpen(true)} className="rounded-lg p-1.5 text-[#99928a] hover:bg-white/[0.05] md:hidden" aria-label="Open sidebar"><Menu className="h-4 w-4" /></button>
+              {selectedContact ? <button type="button" onClick={() => void openProfile(selectedContact.id)} className="relative inline-flex shrink-0 items-center justify-center rounded-full" aria-label={`View ${selectedContact.username}'s profile`}>
+                <UserAvatar username={selectedContact.username} src={selectedContact.profileImage} size="sm" />
+                <span className={"absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-[#0f1216] " + (onlineIds.has(selectedContact.id) ? "bg-emerald-400" : "bg-[#77736d]")} />
+              </button> : <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-white/[0.07] bg-white/[0.03] text-[#e7ae6b]"><RoomGlyph icon={selectedRoom!.icon} className="h-3.5 w-3.5" /></span>}
               <div className="min-w-0 flex-1">
-                {selectedContact ? <><button type="button" onClick={() => void openProfile(selectedContact.id)} className="flex min-w-0 flex-col items-start text-left"><MemberBadges badges={selectedContact.badges} role={selectedContact.role} /><h2 className="max-w-full break-words text-base font-semibold">{selectedContact.username}</h2></button><p className={"text-[11px] " + (onlineIds.has(selectedContact.id) ? "text-emerald-400" : "text-[#8b867f]")}>{onlineIds.has(selectedContact.id) ? "Online now" : lastSeenLabel(selectedContact.lastActive)}</p></> : <><h2 className="truncate text-sm font-semibold">{selectedRoom!.name}</h2><p className="text-[11px] text-[#8b867f]">{selectedRoom!.onlineCount} online{selectedRoom!.visibility === 'private' ? ' · Private room' : ''}</p></>}
+                {selectedContact ? <><button type="button" onClick={() => void openProfile(selectedContact.id)} className="flex min-w-0 max-w-full flex-col items-start gap-0.5 text-left"><MemberBadges badges={selectedContact.badges} role={selectedContact.role} /><h2 className="max-w-full truncate text-sm font-semibold leading-tight">{selectedContact.username}</h2></button><p className={"mt-0.5 truncate text-[9px] leading-tight " + (onlineIds.has(selectedContact.id) ? "text-emerald-400" : "text-[#8b867f]")}>{onlineIds.has(selectedContact.id) ? "Online now" : lastSeenLabel(selectedContact.lastActive)}</p></> : <><h2 className="truncate text-sm font-semibold leading-tight">{selectedRoom!.name}</h2><p className="mt-0.5 truncate text-[9px] leading-tight text-[#8b867f]">{selectedRoom!.onlineCount} online{selectedRoom!.visibility === 'private' ? ' · Private room' : ''}</p></>}
               </div>
-              {selectedRoom?.isDefault && <button onClick={() => setBirthdayOpen(true)} className="rounded-lg border border-white/[0.07] p-2 text-[#aaa39a] transition-colors hover:border-amber-300/20 hover:bg-white/[0.05] hover:text-amber-200" aria-label="Member birthdays" title="Member birthdays"><Cake className="h-4 w-4" /></button>}
-              {selectedRoom && user.role === 'admin' && <button onClick={() => openRoomSettings(selectedRoom)} className="rounded-lg border border-white/[0.07] p-2 text-[#aaa39a] transition-colors hover:border-amber-300/20 hover:bg-white/[0.05] hover:text-amber-200" aria-label="Room settings" title="Room banner and icon"><Settings2 className="h-4 w-4" /></button>}
-              {selectedContact && <button onClick={() => void openProfile(selectedContact.id)} className="rounded-lg border border-white/[0.07] p-2 text-[#aaa39a] transition-colors hover:border-amber-300/20 hover:bg-white/[0.05] hover:text-amber-200" aria-label="View profile and account details" title="Profile and details"><MoreHorizontal className="h-5 w-5" /></button>}
+              {selectedRoom?.isDefault && <button onClick={() => setBirthdayOpen(true)} className="rounded-lg border border-white/[0.07] p-1.5 text-[#aaa39a] transition-colors hover:border-amber-300/20 hover:bg-white/[0.05] hover:text-amber-200" aria-label="Member birthdays" title="Member birthdays"><Cake className="h-3.5 w-3.5" /></button>}
+              {selectedRoom && user.role === 'admin' && <button onClick={() => openRoomSettings(selectedRoom)} className="rounded-lg border border-white/[0.07] p-1.5 text-[#aaa39a] transition-colors hover:border-amber-300/20 hover:bg-white/[0.05] hover:text-amber-200" aria-label="Room settings" title="Room banner and icon"><Settings2 className="h-3.5 w-3.5" /></button>}
+              {selectedContact && <button onClick={() => void openProfile(selectedContact.id)} className="rounded-lg border border-white/[0.07] p-1.5 text-[#aaa39a] transition-colors hover:border-amber-300/20 hover:bg-white/[0.05] hover:text-amber-200" aria-label="View profile and account details" title="Profile and details"><MoreHorizontal className="h-4 w-4" /></button>}
             </header>
 
             <div ref={messageListRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-3 pb-5 sm:px-8">
@@ -1260,7 +1288,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
                                 {message.media?.kind === 'image' && <button type="button" onClick={() => setViewedImage(message.media!)} className="mt-1 block overflow-hidden rounded-xl border border-current/15 bg-black/[.08]" aria-label="Expand live image"><img src={`data:${message.media.mimeType};base64,${message.media.payload}`} alt="Live image shared in chat" className="h-36 w-36 object-cover" /></button>}
                                 {message.media?.kind === 'audio' && (activeAudioId === message.id ? <audio className="mt-1 h-9 max-w-[220px]" controls src={`data:${message.media.mimeType};base64,${message.media.payload}`} onEnded={() => removeLiveMedia(message.id)} aria-label="One-time audio" /> : <button type="button" onClick={() => setActiveAudioId(message.id)} className="mt-1 flex h-9 max-w-[220px] items-center gap-2 rounded-full border border-current/15 bg-black/[.08] px-3 text-[10px]" aria-label="Listen to one-time audio"><AudioLines className="h-4 w-4" />Tap to listen<span className="max-w-24 truncate opacity-70">{message.media.name}</span></button>)}
                               </div>
-                                <div className={`mb-0.5 flex shrink-0 items-center gap-0.5 text-[9px] leading-none ${mine ? 'sent-message-time' : 'text-[#88827b]'}`}>
+                                <div className={`mb-0.5 flex shrink-0 items-center gap-0.5 text-[8px] leading-none ${mine ? 'sent-message-time' : 'text-[#88827b]'}`}>
                                   <time>{new Date(message.sentAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</time>
                                 </div>
                               </div>
