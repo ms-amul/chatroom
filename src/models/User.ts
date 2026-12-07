@@ -23,5 +23,7 @@ const ChatroomUserSchema = new mongoose.Schema({
 
 ChatroomUserSchema.index({ username: 1 }, { unique: true });
 ChatroomUserSchema.index({ usernameLower: 1 }, { unique: true, sparse: true });
+ChatroomUserSchema.index({ lastActive: -1 });
+ChatroomUserSchema.index({ createdAt: -1 });
 
 export default mongoose.models.ChatroomUser || mongoose.model('ChatroomUser', ChatroomUserSchema, 'chatroom_users');

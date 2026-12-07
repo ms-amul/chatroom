@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import { NextRequest, NextResponse } from 'next/server';
 import { getRequestUser } from '@/lib/auth';
+import { hasValidRoomPass } from '@/lib/chatRooms';
 import {
   DM_MEDIA_TTL_MS,
   MAX_MEDIA_BYTES,
@@ -51,8 +52,10 @@ export async function POST(request: NextRequest) {
       if (!mongoose.isValidObjectId(roomId)) {
         return NextResponse.json({ error: 'Invalid room.' }, { status: 400 });
       }
-      const room = await ChatRoom.findOne({ _id: roomId, deletedAt: null, members: currentUser._id }).select('_id');
-      if (!room) {
+      const room = await ChatRoom.findOne({ _id: roomId, deletedAt: null, members: currentUser._id })
+        .select('_id members isStaff passwordHash passwordUpdatedAt passwordPasses')
+        .lean();
+      if (!room || !hasValidRoomPass(room, currentUser._id.toString())) {
         return NextResponse.json({ error: 'Join this room before sharing media.' }, { status: 403 });
       }
     } else {

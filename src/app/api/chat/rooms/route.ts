@@ -4,7 +4,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getRequestUser } from '@/lib/auth';
 import { connectDB } from '@/lib/mongodb';
-import { ensureLoungeMembership, ensureStaffRoomMembership } from '@/lib/chatRooms';
+import { ensureLoungeMembership, ensureStaffRoomMembership, hasValidRoomPass, type RoomPassLike } from '@/lib/chatRooms';
 import { getCachedPresenceSnapshot } from '@/lib/presenceCache';
 import ChatRoom from '@/models/ChatRoom';
 
@@ -24,13 +24,27 @@ const createSchema = z.object({
   if (room.visibility === 'private' && room.password.length < 4) context.addIssue({ code: 'custom', path: ['password'], message: 'Private rooms need a password of at least 4 characters.' });
 });
 
-function serializeRoom(room: any, userId: string, canManage: boolean, onlineIds: Set<string>) {
-  const joined = room.members.some((id: mongoose.Types.ObjectId) => id.toString() === userId);
-  const memberIds = room.members.map((id: mongoose.Types.ObjectId) => id.toString());
+interface SerializableRoom extends RoomPassLike {
+  _id: mongoose.Types.ObjectId;
+  name: string;
+  description?: string;
+  visibility: 'public' | 'private';
+  icon?: string;
+  members: mongoose.Types.ObjectId[];
+  isDefault?: boolean;
+  isStaff?: boolean;
+  notificationsEnabled?: boolean;
+  bannerText?: string;
+  bannerImageUrl?: string;
+}
+
+function serializeRoom(room: SerializableRoom, userId: string, canManage: boolean, onlineIds: Set<string>) {
+  const joined = hasValidRoomPass(room, userId);
+  const memberIds = room.members.map(id => id.toString());
   return {
     id: String(room._id), name: room.name, description: room.description || '', visibility: room.visibility,
     icon: room.icon || 'hash', memberCount: new Set(memberIds).size,
-    onlineCount: room.members.filter((id: mongoose.Types.ObjectId) => onlineIds.has(id.toString())).length,
+    onlineCount: room.members.filter(id => onlineIds.has(id.toString())).length,
     joined, requiresPassword: Boolean(room.passwordHash), isDefault: Boolean(room.isDefault),
     isStaff: Boolean(room.isStaff),
     notificationsEnabled: !room.isDefault && Boolean(room.notificationsEnabled),
@@ -70,11 +84,14 @@ export async function POST(request: NextRequest) {
     await connectDB();
     const adminId = new mongoose.Types.ObjectId(current._id.toString());
     const passwordHash = parsed.data.visibility === 'private' ? await bcrypt.hash(parsed.data.password, 10) : '';
+    const now = new Date();
     const room = await ChatRoom.create({
       name: parsed.data.name, description: parsed.data.description, visibility: parsed.data.visibility,
       icon: parsed.data.icon, bannerText: parsed.data.bannerText, bannerImageUrl: parsed.data.bannerImageUrl,
       notificationsEnabled: parsed.data.notificationsEnabled,
-      passwordHash, invitedMembers: [], members: [adminId], createdBy: adminId
+      passwordHash,
+      ...(passwordHash ? { passwordUpdatedAt: now, passwordPasses: [{ userId: adminId, grantedAt: now }] } : {}),
+      invitedMembers: [], members: [adminId], createdBy: adminId
     });
     return NextResponse.json({ success: true, room: serializeRoom(room, adminId.toString(), true, new Set([adminId.toString()])) }, { status: 201 });
   } catch (error) {

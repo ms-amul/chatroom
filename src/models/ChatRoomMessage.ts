@@ -31,6 +31,8 @@ const ChatRoomMessageSchema = new mongoose.Schema({
 });
 
 ChatRoomMessageSchema.index({ roomId: 1, sentAt: -1 });
+ChatRoomMessageSchema.index({ roomId: 1, _id: 1 });
+ChatRoomMessageSchema.index({ 'media.id': 1 }, { sparse: true });
 ChatRoomMessageSchema.index({ sentAt: 1 }, { expireAfterSeconds: 1 * 24 * 60 * 60 });
 
 export default mongoose.models.ChatroomRoomMessage ||

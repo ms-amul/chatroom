@@ -52,6 +52,8 @@ Administrators can manage member roles and one active badge in `/admin`. The cha
 - `ENABLE_ADMIN_BOOTSTRAP` controls whether the first-admin option is exposed. Default it to `false`; enable temporarily alongside `ADMIN_SETUP_KEY` for initial setup, then disable it. Server-side bootstrap remains gated by both the flag and the setup key.
 - `MONGODB_URI`, `JWT_SECRET`, and `ADMIN_SETUP_KEY` are required for deployment. `ENABLE_ADMIN_BOOTSTRAP` defaults to false. `IPINFO_TOKEN` is optional and private. `UPLOADTHING_TOKEN` enables UploadThing 2 GB free storage (with optional `MEDIA_STORAGE_CAP_MB` override).
 - Room deletion marks the room unavailable and leaves its messages for the existing one-day TTL cleanup.
+- Private password-protected rooms grant a 24-hour entry pass (`passwordPasses` checked against `passwordUpdatedAt` via `hasValidRoomPass` in `src/lib/chatRooms.ts`) so members can re-enter directly until 24 hours elapse or the room password is changed.
+- Hot queries across `User`, `ChatRoom`, `ChatMessage`, `ChatRoomMessage`, and `MediaAsset` use targeted compound/sparse indexes, and `ensureLoungeMembership` / `ensureStaffRoomMembership` skip redundant writes when membership is already present.
 
 ## Operational notes
 

@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getRequestUser } from '@/lib/auth';
+import { hasValidRoomPass, ROOM_PASS_TTL_MS } from '@/lib/chatRooms';
 import { connectDB } from '@/lib/mongodb';
 import ChatRoom from '@/models/ChatRoom';
 import User from '@/models/User';
@@ -34,14 +35,39 @@ export async function POST(request: NextRequest, { params }: Context) {
     if (!isMember && current.role !== 'admin') {
       return NextResponse.json({ error: 'Access to Staff Room is configured by an owner.' }, { status: 403 });
     }
-    await ChatRoom.updateOne({ _id: room._id }, { $addToSet: { members: current._id } });
+    if (!isMember) {
+      await ChatRoom.updateOne({ _id: room._id }, { $addToSet: { members: current._id } });
+    }
     return NextResponse.json({ success: true });
   }
   if (!isMember && room.visibility === 'private' && !room.passwordHash && current.role !== 'admin') {
     return NextResponse.json({ error: 'This private room needs a password before joining.' }, { status: 403 });
   }
-  if (!isMember && room.passwordHash && !await bcrypt.compare(body.data.password, room.passwordHash)) return NextResponse.json({ error: 'That room password is not correct.' }, { status: 403 });
-  await ChatRoom.updateOne({ _id: room._id }, { $addToSet: { members: current._id } });
+  const hasPass = hasValidRoomPass(room, userId);
+  if (room.passwordHash && !hasPass) {
+    if (!body.data.password || !(await bcrypt.compare(body.data.password, room.passwordHash))) {
+      return NextResponse.json({ error: 'That room password is not correct.' }, { status: 403 });
+    }
+    const nowMs = Date.now();
+    const now = new Date(nowMs);
+    const updatedAtMs = room.passwordUpdatedAt ? new Date(room.passwordUpdatedAt).getTime() : 0;
+    const validPasses = (room.passwordPasses || []).filter(
+      (entry: { userId: mongoose.Types.ObjectId; grantedAt: Date }) => {
+        if (entry.userId.toString() === userId) return false;
+        const grantedMs = new Date(entry.grantedAt).getTime();
+        return Number.isFinite(grantedMs) && nowMs - grantedMs < ROOM_PASS_TTL_MS && (!updatedAtMs || grantedMs >= updatedAtMs);
+      }
+    );
+    validPasses.push({ userId: current._id, grantedAt: now });
+    await ChatRoom.updateOne(
+      { _id: room._id },
+      { $addToSet: { members: current._id }, $set: { passwordPasses: validPasses } }
+    );
+    return NextResponse.json({ success: true });
+  }
+  if (!isMember) {
+    await ChatRoom.updateOne({ _id: room._id }, { $addToSet: { members: current._id } });
+  }
   return NextResponse.json({ success: true });
 }
 
@@ -64,7 +90,10 @@ export async function PATCH(request: NextRequest, { params }: Context) {
     updates.notificationsEnabled = notificationsEnabled;
   }
   if (password) {
+    const now = new Date();
     updates.passwordHash = await bcrypt.hash(password, 10);
+    updates.passwordUpdatedAt = now;
+    updates.passwordPasses = [{ userId: current._id, grantedAt: now }];
   }
   if (memberIds !== undefined) {
     const validIds = memberIds.filter(mongoose.isValidObjectId);

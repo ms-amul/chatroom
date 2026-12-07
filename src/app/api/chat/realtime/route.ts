@@ -3,6 +3,7 @@ import { upgradeWebSocket, type WebSocketData } from '@vercel/functions';
 import type { NextRequest } from 'next/server';
 import { getRequestNetworkInfo } from '@/lib/networkInfo';
 import { verifyToken } from '@/lib/auth';
+import { hasValidRoomPass } from '@/lib/chatRooms';
 import { connectDB } from '@/lib/mongodb';
 import ChatMessage from '@/models/ChatMessage';
 import ChatRoom from '@/models/ChatRoom';
@@ -116,7 +117,11 @@ export async function GET(request: NextRequest) {
             return;
           }
           user = { id: account._id.toString(), username: account.username };
-          const joinedRoomIds = await ChatRoom.find({ members: user.id, deletedAt: null }).distinct('_id');
+          const activeUserId = user.id;
+          const memberRooms = await ChatRoom.find({ members: activeUserId, deletedAt: null })
+            .select('_id members isStaff passwordHash passwordUpdatedAt passwordPasses')
+            .lean();
+          const joinedRoomIds = memberRooms.filter(room => hasValidRoomPass(room, activeUserId)).map(room => room._id);
           localPeers.set(socketId, { userId: user.id, socket, joinedRooms: new Set(joinedRoomIds.map(id => id.toString())), deliveredIds: new Set() });
           await ChatPresenceModel.create({ userId: user.id, socketId, username: user.username, expiresAt: new Date(Date.now() + PRESENCE_LEASE_MS) });
           lastLeaseWriteAt = Date.now();
@@ -192,7 +197,11 @@ export async function GET(request: NextRequest) {
                   send(socket, { type: 'chat:unread', userId: stored.senderId.toString(), unreadCount });
                 }
               }
-              const joinedRooms = await ChatRoom.find({ members: user.id, deletedAt: null }).distinct('_id');
+              const memberRooms = await ChatRoom.find({ members: user.id, deletedAt: null })
+                .select('_id members isStaff passwordHash passwordUpdatedAt passwordPasses')
+                .lean();
+              const activeUserId = user.id;
+              const joinedRooms = memberRooms.filter(room => hasValidRoomPass(room, activeUserId)).map(room => room._id);
               if (peer) {
                 peer.joinedRooms = new Set(joinedRooms.map(id => id.toString()));
               }
@@ -241,8 +250,10 @@ export async function GET(request: NextRequest) {
       if (message.type === 'room:join' && typeof message.roomId === 'string' && mongoose.isValidObjectId(message.roomId)) {
         try {
           await connectDB();
-          const joined = await ChatRoom.exists({ _id: message.roomId, members: user.id, deletedAt: null });
-          if (joined) localPeers.get(socketId)?.joinedRooms.add(message.roomId);
+          const roomDoc = await ChatRoom.findOne({ _id: message.roomId, members: user.id, deletedAt: null })
+            .select('_id members isStaff passwordHash passwordUpdatedAt passwordPasses')
+            .lean();
+          if (roomDoc && hasValidRoomPass(roomDoc, user.id)) localPeers.get(socketId)?.joinedRooms.add(message.roomId);
         } catch (error) {
           console.error('Unable to join live room:', error);
         }

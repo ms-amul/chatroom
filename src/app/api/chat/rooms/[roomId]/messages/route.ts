@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getRequestUser } from '@/lib/auth';
+import { hasValidRoomPass } from '@/lib/chatRooms';
 import { deleteStoredMediaAssets, hydrateMessageMedia, type StoredMediaMeta } from '@/lib/mediaStorage';
 import { connectDB } from '@/lib/mongodb';
 import { broadcastRoomMessage, broadcastRoomMessageDeleted } from '@/lib/realtimeHub';
@@ -25,10 +26,15 @@ async function authorize(request: NextRequest, roomId: string) {
   if (!current) return { response: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) };
   if (!mongoose.isValidObjectId(roomId)) return { response: NextResponse.json({ error: 'Invalid room.' }, { status: 400 }) };
   await connectDB();
-  const room = await ChatRoom.findOne({ _id: roomId, deletedAt: null }).select('_id members');
+  const room = await ChatRoom.findOne({ _id: roomId, deletedAt: null }).select('_id members isStaff passwordHash passwordUpdatedAt passwordPasses');
   if (!room) return { response: NextResponse.json({ error: 'Room not found.' }, { status: 404 }) };
-  if (!room.members.some((id: mongoose.Types.ObjectId) => id.toString() === current._id.toString())) {
-    return { response: NextResponse.json({ error: 'Join this room before reading or sending messages.' }, { status: 403 }) };
+  if (!hasValidRoomPass(room, current._id.toString())) {
+    return {
+      response: NextResponse.json(
+        { error: room.passwordHash ? 'Enter the room password to continue.' : 'Join this room before reading or sending messages.' },
+        { status: 403 }
+      ),
+    };
   }
   return { current, room };
 }

@@ -3,27 +3,64 @@ import { connectDB } from '@/lib/mongodb';
 import ChatRoom from '@/models/ChatRoom';
 import User from '@/models/User';
 
+export const ROOM_PASS_TTL_MS = 24 * 60 * 60 * 1000;
+
+export interface RoomPassLike {
+  members?: Array<mongoose.Types.ObjectId | string>;
+  isStaff?: boolean;
+  passwordHash?: string;
+  passwordUpdatedAt?: Date | string | null;
+  passwordPasses?: Array<{
+    userId: mongoose.Types.ObjectId | string;
+    grantedAt: Date | string;
+  }>;
+}
+
+export function hasValidRoomPass(room: RoomPassLike, userId: string, nowMs = Date.now()): boolean {
+  const isMember = Boolean(room.members?.some(id => id.toString() === userId));
+  if (!isMember) return false;
+  if (room.isStaff || !room.passwordHash) return true;
+
+  const pass = room.passwordPasses?.find(entry => entry.userId.toString() === userId);
+  if (!pass) return false;
+
+  const grantedAtMs = new Date(pass.grantedAt).getTime();
+  if (!Number.isFinite(grantedAtMs) || nowMs - grantedAtMs >= ROOM_PASS_TTL_MS) {
+    return false;
+  }
+
+  if (room.passwordUpdatedAt) {
+    const updatedAtMs = new Date(room.passwordUpdatedAt).getTime();
+    if (Number.isFinite(updatedAtMs) && grantedAtMs < updatedAtMs) {
+      return false;
+    }
+  }
+  return true;
+}
+
 export async function ensureLoungeMembership(userId: string) {
   await connectDB();
   const memberId = new mongoose.Types.ObjectId(userId);
-  let lounge = await ChatRoom.findOne({ isDefault: true });
+  let lounge = await ChatRoom.findOne({ isDefault: true }).select('_id members');
   if (!lounge) {
     try {
       lounge = await ChatRoom.create({ name: 'Lounge', description: 'A room for everyone.', visibility: 'public', members: [memberId], createdBy: memberId, isDefault: true });
     } catch (error) {
       if ((error as { code?: number }).code !== 11000) throw error;
-      lounge = await ChatRoom.findOne({ isDefault: true });
+      lounge = await ChatRoom.findOne({ isDefault: true }).select('_id members');
     }
   }
   if (!lounge) throw new Error('Unable to initialize the default Lounge.');
-  await ChatRoom.updateOne({ _id: lounge._id }, { $addToSet: { members: memberId } });
+  if (!lounge.members.some((id: mongoose.Types.ObjectId) => id.toString() === userId)) {
+    await ChatRoom.updateOne({ _id: lounge._id }, { $addToSet: { members: memberId } });
+  }
   return lounge;
 }
 
 export async function ensureStaffRoomMembership(userId: string, isAdmin: boolean) {
   await connectDB();
   const memberId = new mongoose.Types.ObjectId(userId);
-  let staffRoom = await ChatRoom.findOne({ isStaff: true });
+  let staffRoom = await ChatRoom.findOne({ isStaff: true }).select('_id members');
   if (!staffRoom) {
     const adminIds = await User.find({ role: 'admin' }).distinct('_id');
     const initialMembers = adminIds.length ? adminIds : isAdmin ? [memberId] : [];
@@ -41,10 +78,10 @@ export async function ensureStaffRoomMembership(userId: string, isAdmin: boolean
       });
     } catch (error) {
       if ((error as { code?: number }).code !== 11000) throw error;
-      staffRoom = await ChatRoom.findOne({ isStaff: true });
+      staffRoom = await ChatRoom.findOne({ isStaff: true }).select('_id members');
     }
   }
-  if (staffRoom && isAdmin) {
+  if (staffRoom && isAdmin && !staffRoom.members.some((id: mongoose.Types.ObjectId) => id.toString() === userId)) {
     await ChatRoom.updateOne({ _id: staffRoom._id }, { $addToSet: { members: memberId } });
   }
   return staffRoom;

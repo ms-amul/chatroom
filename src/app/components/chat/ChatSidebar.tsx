@@ -219,13 +219,6 @@ export default function ChatSidebar({
           ))}
         </nav>
 
-        <div className="flex items-center justify-between px-5 pb-2 pt-1">
-          <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#79756f]">
-            {peopleTab === 'rooms' ? 'Chat rooms' : 'People'}
-          </span>
-          <span className="text-[10px] tabular-nums text-[#79756f]">{onlineIds.size}</span>
-        </div>
-
         {peopleTab === 'rooms' ? (
           <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
             {rooms.map(room => (

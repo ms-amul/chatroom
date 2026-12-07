@@ -17,5 +17,7 @@ const MediaAssetSchema = new mongoose.Schema({
   expiresAt: { type: Date, required: true, expires: 0 },
 });
 
+MediaAssetSchema.index({ expiresAt: 1, createdAt: 1 });
+
 export default mongoose.models.ChatroomMediaAsset ||
   mongoose.model('ChatroomMediaAsset', MediaAssetSchema, 'chatroom_media_assets');

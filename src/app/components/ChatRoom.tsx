@@ -1485,6 +1485,13 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
     try {
       const response = await fetch(`/api/chat/rooms/${activeRoom.id}/messages`, { headers: { Authorization: `Bearer ${token}` } });
       const data = await response.json();
+      if (response.status === 403 && activeRoom.requiresPassword) {
+        setRooms(current => current.map(item => (item.id === activeRoom.id ? { ...item, joined: false } : item)));
+        setRoomPassTarget(activeRoom.id);
+        setRoomPassDraft('');
+        setRoomJoinError('');
+        return;
+      }
       if (!response.ok) throw new Error(data.error || 'Unable to load room history.');
       loadedRoomIds.current.add(activeRoom.id);
       setRoomMessages(current => ({ ...current, [activeRoom.id]: data.messages }));
