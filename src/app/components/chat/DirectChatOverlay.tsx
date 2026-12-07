@@ -96,8 +96,13 @@ export default function DirectChatOverlay({
               <MemberBadges badges={selectedContact.badges} role={selectedContact.role} />
               <span className="min-w-0 truncate text-sm font-semibold leading-tight text-[#f0e9df]">{selectedContact.username}</span>
             </span>
-            <span className={'mt-0.5 block truncate text-[9px] leading-tight ' + (isOnline ? 'text-emerald-400' : 'text-[#8b867f]')}>
-              {isOnline ? 'Online now' : lastSeenLabel(selectedContact.lastActive)}
+            <span
+              className={
+                'mt-0.5 block truncate text-[9px] leading-tight ' +
+                (activeTypers.length > 0 ? 'font-medium text-emerald-400' : isOnline ? 'text-emerald-400' : 'text-[#8b867f]')
+              }
+            >
+              {activeTypers.length > 0 ? 'typing…' : isOnline ? 'Online now' : lastSeenLabel(selectedContact.lastActive)}
             </span>
           </span>
         </button>

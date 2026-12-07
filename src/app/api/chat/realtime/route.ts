@@ -8,15 +8,23 @@ import ChatMessage from '@/models/ChatMessage';
 import ChatRoom from '@/models/ChatRoom';
 import ChatRoomMessage from '@/models/ChatRoomMessage';
 import User from '@/models/User';
-import { sortUsersByRank } from '@/lib/badges';
 import { sanitizeReplyTo } from '@/lib/reply';
 import { hydrateMessageMedia, type StoredMediaMeta } from '@/lib/mediaStorage';
+import {
+  ChatPresenceModel,
+  getCachedPresenceSnapshot,
+  getCachedUserRoster,
+  invalidatePresenceCache,
+  PRESENCE_GRACE_MS,
+  PRESENCE_LEASE_MS,
+  PRESENCE_WRITE_THROTTLE_MS,
+  roomCountsForUser,
+} from '@/lib/presenceCache';
 import { localPeers, rememberDeliveredId, sendSocketEvent as send, type RealtimeSocket as HubRealtimeSocket } from '@/lib/realtimeHub';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
 
-const presenceTtlMs = 45_000;
 const pollIntervalMs = 2_000;
 const liveMediaMaxBytes = 1_048_576;
 
@@ -30,14 +38,6 @@ function realtimeCursorAt(timeMs = Date.now()) {
   return new mongoose.Types.ObjectId(timestamp + '0000000000000000');
 }
 
-const PresenceSchema = new mongoose.Schema({
-  userId: { type: mongoose.Schema.Types.ObjectId, required: true, index: true },
-  socketId: { type: String, required: true, unique: true },
-  username: { type: String, required: true },
-  expiresAt: { type: Date, required: true, expires: 0 }
-});
-const ChatPresence = mongoose.models.ChatroomPresence || mongoose.model('ChatroomPresence', PresenceSchema, 'chatroom_presence');
-
 interface RealtimeSocket extends HubRealtimeSocket {
   on(event: 'message', handler: (data: WebSocketData) => void): void;
   on(event: 'close', handler: () => void): void;
@@ -49,51 +49,6 @@ function decodeMessage(data: WebSocketData) {
   if (data instanceof ArrayBuffer) return Buffer.from(data).toString('utf8');
   if (Array.isArray(data)) return Buffer.concat(data).toString('utf8');
   return '';
-}
-
-async function getOnlineUserIds() {
-  const ids = await ChatPresence.find({ expiresAt: { $gt: new Date() } }).distinct('userId');
-  return ids.map(id => id.toString());
-}
-
-async function getRoomOnlineCounts(userId: string, onlineIds: Set<string>) {
-  const rooms = await ChatRoom.find({ deletedAt: null, $or: [{ isStaff: { $ne: true } }, { members: userId }] }).select('_id members').lean();
-  return rooms.map(room => ({
-    roomId: room._id.toString(),
-    onlineCount: room.members.filter((id: mongoose.Types.ObjectId) => onlineIds.has(id.toString())).length
-  }));
-}
-
-interface RosterUser {
-  _id: mongoose.Types.ObjectId;
-  username: string;
-  profileImage?: string;
-  gender?: string;
-  badges?: string[];
-  role?: 'user' | 'admin';
-  lastActive?: Date | null;
-  dateOfBirth?: Date | null;
-}
-
-async function getUserRoster(excludeUserId: string) {
-  const rows = await User.find({ _id: { $ne: excludeUserId } })
-    .select('_id username profileImage gender badges dateOfBirth role lastActive')
-    .sort({ username: 1 })
-    .lean() as unknown as RosterUser[];
-  const users = sortUsersByRank(rows.map(row => ({
-    id: row._id.toString(),
-    username: row.username,
-    profileImage: row.profileImage || '',
-    gender: row.gender || '',
-    badges: row.badges || [],
-    role: row.role || 'user',
-    lastActive: row.lastActive ? new Date(row.lastActive).toISOString() : null,
-    birthday: row.dateOfBirth ? new Date(row.dateOfBirth).toISOString().slice(5, 10) : null
-  })));
-  const signature = users
-    .map(item => `${item.id}:${item.username}:${item.profileImage}:${item.gender}:${item.badges.join(',')}:${item.role}:${item.birthday || ''}`)
-    .join('|');
-  return { users, signature };
 }
 
 function broadcastLocalPresence(senderSocketId: string, userId: string, online: boolean) {
@@ -117,6 +72,17 @@ export async function GET(request: NextRequest) {
     let lastRoomMessageId = realtimeCursorAt(Date.now() - 10_000);
     let previousOnlineIds = new Set<string>();
     let lastRosterSignature = '';
+    let lastLeaseWriteAt = 0;
+
+    const touchPresenceLease = async (userId: string, force = false) => {
+      const nowMs = Date.now();
+      if (!force && nowMs - lastLeaseWriteAt < PRESENCE_WRITE_THROTTLE_MS) return;
+      lastLeaseWriteAt = nowMs;
+      await Promise.all([
+        ChatPresenceModel.updateOne({ socketId }, { $set: { expiresAt: new Date(nowMs + PRESENCE_LEASE_MS) } }),
+        User.updateOne({ _id: userId }, { $set: { lastActive: new Date(nowMs) } }),
+      ]);
+    };
 
     webSocket.on('message', async (data: WebSocketData) => {
       let message: Record<string, unknown>;
@@ -152,17 +118,20 @@ export async function GET(request: NextRequest) {
           user = { id: account._id.toString(), username: account.username };
           const joinedRoomIds = await ChatRoom.find({ members: user.id, deletedAt: null }).distinct('_id');
           localPeers.set(socketId, { userId: user.id, socket, joinedRooms: new Set(joinedRoomIds.map(id => id.toString())), deliveredIds: new Set() });
-          await ChatPresence.create({ userId: user.id, socketId, username: user.username, expiresAt: new Date(Date.now() + presenceTtlMs) });
-          previousOnlineIds = new Set(await getOnlineUserIds());
-          const initialRoomCounts = await getRoomOnlineCounts(user.id, previousOnlineIds);
-          const initialRoster = await getUserRoster(user.id);
+          await ChatPresenceModel.create({ userId: user.id, socketId, username: user.username, expiresAt: new Date(Date.now() + PRESENCE_LEASE_MS) });
+          lastLeaseWriteAt = Date.now();
+          invalidatePresenceCache();
+          const initialPresence = await getCachedPresenceSnapshot(true);
+          previousOnlineIds = new Set(initialPresence.onlineSet);
+          const initialRoomCounts = roomCountsForUser(initialPresence, user.id);
+          const initialRoster = await getCachedUserRoster(user.id);
           lastRosterSignature = initialRoster.signature;
           lastMessageId = realtimeCursorAt(Date.now() - 10_000);
           lastRoomMessageId = realtimeCursorAt(Date.now() - 10_000);
           if (authTimer) clearTimeout(authTimer);
           authTimer = null;
           send(socket, { type: 'auth:ok', user });
-          send(socket, { type: 'presence:list', userIds: [...previousOnlineIds], roomOnlineCounts: initialRoomCounts });
+          send(socket, { type: 'presence:list', userIds: initialPresence.userIds, roomOnlineCounts: initialRoomCounts });
           send(socket, { type: 'users:sync', users: initialRoster.users });
           broadcastLocalPresence(socketId, user.id, true);
 
@@ -171,8 +140,9 @@ export async function GET(request: NextRequest) {
             polling = true;
             try {
               const now = new Date();
-              await ChatPresence.updateOne({ socketId }, { $set: { expiresAt: new Date(Date.now() + presenceTtlMs) } });
-              const onlineIds = new Set(await getOnlineUserIds());
+              await touchPresenceLease(user.id);
+              const snapshot = await getCachedPresenceSnapshot();
+              const onlineIds = snapshot.onlineSet;
               let presenceChanged = false;
               for (const id of onlineIds) {
                 if (!previousOnlineIds.has(id)) {
@@ -186,13 +156,12 @@ export async function GET(request: NextRequest) {
                   send(socket, { type: 'presence:update', userId: id, online: false });
                 }
               }
-              previousOnlineIds = onlineIds;
+              previousOnlineIds = new Set(onlineIds);
               if (presenceChanged) {
-                const roomOnlineCounts = await getRoomOnlineCounts(user.id, onlineIds);
-                send(socket, { type: 'presence:list', userIds: [...onlineIds], roomOnlineCounts });
+                send(socket, { type: 'presence:list', userIds: snapshot.userIds, roomOnlineCounts: roomCountsForUser(snapshot, user.id) });
               }
 
-              const roster = await getUserRoster(user.id);
+              const roster = await getCachedUserRoster(user.id);
               if (roster.signature !== lastRosterSignature) {
                 lastRosterSignature = roster.signature;
                 send(socket, { type: 'users:sync', users: roster.users });
@@ -243,7 +212,6 @@ export async function GET(request: NextRequest) {
                   } });
                 }
               }
-              await User.updateOne({ _id: user.id }, { $set: { lastActive: now } });
             } catch (error) {
               console.error('Chatroom realtime database poll failed:', error);
             } finally {
@@ -260,9 +228,10 @@ export async function GET(request: NextRequest) {
 
       if (message.type === 'heartbeat') {
         try {
-          await connectDB();
-          await ChatPresence.updateOne({ socketId }, { $set: { expiresAt: new Date(Date.now() + presenceTtlMs) } });
-          await User.updateOne({ _id: user.id }, { $set: { lastActive: new Date() } });
+          if (Date.now() - lastLeaseWriteAt >= PRESENCE_WRITE_THROTTLE_MS) {
+            await connectDB();
+            await touchPresenceLease(user.id);
+          }
         } catch (error) {
           console.error('Chatroom presence heartbeat failed:', error);
         }
@@ -381,9 +350,10 @@ export async function GET(request: NextRequest) {
       localPeers.delete(socketId);
       try {
         await connectDB();
-        await ChatPresence.deleteOne({ socketId });
-        const stillOnline = await ChatPresence.exists({ userId: user.id, expiresAt: { $gt: new Date() } });
-        if (!stillOnline) broadcastLocalPresence(socketId, user.id, false);
+        await ChatPresenceModel.updateOne(
+          { socketId },
+          { $set: { expiresAt: new Date(Date.now() + PRESENCE_GRACE_MS) } }
+        );
       } catch (error) {
         console.error('Chatroom presence cleanup failed:', error);
       }

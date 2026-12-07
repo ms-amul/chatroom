@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useRef, useState } from 'react';
 import { AudioLines, CornerUpLeft, LoaderCircle, Play, Sparkles, Trash2 } from 'lucide-react';
 import type { ChatroomUser } from '@/app/components/AuthPanel';
 import MemberBadges from '@/app/components/MemberBadges';
@@ -30,21 +31,21 @@ interface MessageThreadProps {
 
 export function TypingIndicator({ typers }: { typers: string[] }) {
   if (!typers.length) return null;
+  const label =
+    typers.length === 1
+      ? `${typers[0]} is typing`
+      : typers.length === 2
+        ? `${typers[0]} & ${typers[1]} are typing`
+        : `${typers[0]} & ${typers.length - 1} others are typing`;
   return (
-    <div className="flex items-center pt-2">
-      <div className="received-message-bubble inline-flex items-center gap-2 rounded-2xl rounded-bl-md border border-white/[0.07] bg-[#171b20]/90 px-3 py-2 text-[11px] text-[#b9b2a8] shadow-sm">
+    <div className="typing-bubble-in flex items-center pt-2" role="status" aria-live="polite">
+      <div className="received-message-bubble inline-flex items-center gap-2 rounded-2xl rounded-bl-md border border-white/[0.07] bg-[#171b20] px-3 py-2 text-[11px] text-[#b9b2a8]">
         <span className="flex items-center gap-1" aria-hidden="true">
-          <span className="typing-dot h-1.5 w-1.5 rounded-full bg-[#efa64b]" />
-          <span className="typing-dot typing-dot-2 h-1.5 w-1.5 rounded-full bg-[#efa64b]" />
-          <span className="typing-dot typing-dot-3 h-1.5 w-1.5 rounded-full bg-[#efa64b]" />
+          <span className="typing-dot h-1.5 w-1.5 rounded-full bg-emerald-400" />
+          <span className="typing-dot typing-dot-2 h-1.5 w-1.5 rounded-full bg-emerald-400" />
+          <span className="typing-dot typing-dot-3 h-1.5 w-1.5 rounded-full bg-emerald-400" />
         </span>
-        <span className="max-w-[210px] truncate">
-          {typers.length === 1
-            ? `${typers[0]} is typing…`
-            : typers.length === 2
-              ? `${typers[0]} & ${typers[1]} are typing…`
-              : `${typers[0]} & ${typers.length - 1} others are typing…`}
-        </span>
+        <span className="max-w-[210px] truncate">{label}</span>
       </div>
     </div>
   );
@@ -70,6 +71,32 @@ export default function MessageThread({
   onActivateAudio,
   onPlayEffect,
 }: MessageThreadProps) {
+  const threadRef = useRef<HTMLDivElement>(null);
+  const highlightTimerRef = useRef<number | null>(null);
+  const [highlightedMessageId, setHighlightedMessageId] = useState<string | null>(null);
+
+  useEffect(
+    () => () => {
+      if (highlightTimerRef.current) window.clearTimeout(highlightTimerRef.current);
+    },
+    []
+  );
+
+  const jumpToMessage = (targetId: string) => {
+    const container = threadRef.current;
+    if (!container) return;
+    const targetElement = Array.from(container.querySelectorAll<HTMLElement>('[data-message-id]')).find(
+      element => element.dataset.messageId === targetId
+    );
+    if (!targetElement) return;
+    targetElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setHighlightedMessageId(targetId);
+    if (highlightTimerRef.current) window.clearTimeout(highlightTimerRef.current);
+    highlightTimerRef.current = window.setTimeout(() => {
+      setHighlightedMessageId(current => (current === targetId ? null : current));
+    }, 1600);
+  };
+
   const renderMessageText = (text: string) => {
     const parts = text.split(/(@[A-Za-z0-9_]{3,24}\b)/g);
     if (parts.length === 1) return text;
@@ -95,13 +122,15 @@ export default function MessageThread({
   };
 
   return (
-    <div className="space-y-2.5">
+    <div ref={threadRef} className="space-y-2.5">
       {items.map(message => {
         const mine = message.senderId === user.id;
         const senderContact = inRoom && !mine ? contacts.find(contact => contact.id === message.senderId) : undefined;
         const canDelete = mine || user.role === 'admin';
         const isSelected = interactive && selectedMessageId === message.id;
         const isReplyingToThis = interactive && replyTarget?.id === message.id;
+        const isJumpHighlighted = highlightedMessageId === message.id;
+        const replyTargetExists = Boolean(message.replyTo && items.some(item => item.id === message.replyTo!.id));
         const replyPreview = message.effect
           ? `Screen effect ${message.effect}`
           : message.text.trim()
@@ -150,7 +179,11 @@ export default function MessageThread({
         const ytId = message.text ? youtubeVideoId(message.text.trim()) : null;
 
         return (
-          <div key={message.id} className={`flex items-center gap-1.5 ${mine ? 'justify-end' : 'justify-start'}`}>
+          <div
+            key={message.id}
+            data-message-id={message.id}
+            className={`scroll-mt-24 flex items-center gap-1.5 ${mine ? 'justify-end' : 'justify-start'}`}
+          >
             {mine && actionControls}
             <div
               onClick={
@@ -166,11 +199,13 @@ export default function MessageThread({
                   ? 'sent-message-bubble rounded-br-md'
                   : 'received-message-bubble rounded-bl-md border border-white/[0.06] bg-[#171b20] text-[#e8e1d9]'
               } ${
-                isReplyingToThis
-                  ? 'scale-[1.01] ring-1 ring-amber-400/55 shadow-[0_0_16px_rgba(239,173,97,0.16)]'
-                  : isSelected
-                    ? 'ring-1 ring-white/[0.16]'
-                    : ''
+                isJumpHighlighted
+                  ? 'scale-[1.01] ring-2 ring-amber-400/75 shadow-[0_0_18px_rgba(239,173,97,0.25)]'
+                  : isReplyingToThis
+                    ? 'scale-[1.01] ring-1 ring-amber-400/55 shadow-[0_0_16px_rgba(239,173,97,0.16)]'
+                    : isSelected
+                      ? 'ring-1 ring-white/[0.16]'
+                      : ''
               }`}
             >
               {inRoom && (
@@ -209,12 +244,26 @@ export default function MessageThread({
                 </div>
               )}
 
-              {message.replyTo && (
-                <div className="mb-1.5 rounded-r-lg border-l-2 border-amber-400/75 bg-black/[0.14] px-2 py-1 text-[11px] leading-4">
-                  <p className="truncate text-[10px] font-semibold text-[#e6bd8d]">@{message.replyTo.senderUsername}</p>
-                  <p className="truncate opacity-80">{message.replyTo.text}</p>
-                </div>
-              )}
+              {message.replyTo &&
+                (replyTargetExists ? (
+                  <button
+                    type="button"
+                    onClick={event => {
+                      event.stopPropagation();
+                      jumpToMessage(message.replyTo!.id);
+                    }}
+                    title="Scroll to replied message"
+                    className="mb-1.5 block w-full cursor-pointer rounded-r-lg border-l-2 border-amber-400/75 bg-black/[0.14] px-2 py-1 text-left text-[11px] leading-4 transition-colors hover:bg-black/[0.24]"
+                  >
+                    <p className="truncate text-[10px] font-semibold text-[#e6bd8d]">@{message.replyTo.senderUsername}</p>
+                    <p className="truncate opacity-80">{message.replyTo.text}</p>
+                  </button>
+                ) : (
+                  <div className="mb-1.5 rounded-r-lg border-l-2 border-amber-400/45 bg-black/[0.1] px-2 py-1 text-[11px] leading-4 opacity-70">
+                    <p className="truncate text-[10px] font-semibold text-[#e6bd8d]">@{message.replyTo.senderUsername}</p>
+                    <p className="truncate">{message.replyTo.text}</p>
+                  </div>
+                ))}
 
               <div className="flex items-end gap-2">
                 <div className="min-w-0 flex-1">

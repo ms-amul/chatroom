@@ -5,16 +5,11 @@ import { z } from 'zod';
 import { getRequestUser } from '@/lib/auth';
 import { connectDB } from '@/lib/mongodb';
 import { ensureLoungeMembership, ensureStaffRoomMembership } from '@/lib/chatRooms';
+import { getCachedPresenceSnapshot } from '@/lib/presenceCache';
 import ChatRoom from '@/models/ChatRoom';
 
 export const dynamic = 'force-dynamic';
 const iconSchema = z.enum(['hash', 'code', 'game', 'music', 'coffee', 'book', 'sparkles', 'heart']);
-const Presence = mongoose.models.ChatroomPresence || mongoose.model('ChatroomPresence', new mongoose.Schema({
-  userId: { type: mongoose.Schema.Types.ObjectId, required: true, index: true },
-  socketId: { type: String, required: true, unique: true },
-  username: { type: String, required: true },
-  expiresAt: { type: Date, required: true, expires: 0 }
-}), 'chatroom_presence');
 const imageUrlSchema = z.string().trim().max(500).refine(value => !value || /^https:\/\//i.test(value), 'Use an HTTPS image link.');
 const createSchema = z.object({
   name: z.string().trim().min(2).max(48),
@@ -57,7 +52,7 @@ export async function GET(request: NextRequest) {
       ensureStaffRoomMembership(userId.toString(), isAdmin)
     ]);
     const rooms = await ChatRoom.find({ deletedAt: null }).select('+passwordHash').sort({ isDefault: -1, isStaff: -1, name: 1 }).lean();
-    const onlineIds = new Set<string>((await Presence.find({ expiresAt: { $gt: new Date() } }).distinct('userId')).map((id: mongoose.Types.ObjectId) => id.toString()));
+    const { onlineSet: onlineIds } = await getCachedPresenceSnapshot();
     return NextResponse.json({ success: true, rooms: rooms.map(room => serializeRoom(room, userId.toString(), isAdmin, onlineIds)) });
   } catch (error) {
     console.error('Chatroom rooms list failed:', error);

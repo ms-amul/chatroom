@@ -17,7 +17,7 @@ import {
 import type { ChatroomUser } from '@/app/components/AuthPanel';
 import MemberBadges from '@/app/components/MemberBadges';
 import UserAvatar from '@/app/components/UserAvatar';
-import { RoomGlyph, type ChatMessage, type ChatRoomInfo, type Contact } from './types';
+import { lastSeenLabel, RoomGlyph, type ChatMessage, type ChatRoomInfo, type Contact } from './types';
 
 interface ChatSidebarProps {
   sidebarOpen: boolean;
@@ -32,6 +32,7 @@ interface ChatSidebarProps {
   visibleContacts: Contact[];
   contactsLoading: boolean;
   onlineIds: Set<string>;
+  typingUserIds?: Set<string>;
   selectedId: string | null;
   activeRoomId: string | null;
   socketStatus: 'connecting' | 'connected' | 'disconnected' | 'unconfigured';
@@ -63,6 +64,7 @@ export default function ChatSidebar({
   visibleContacts,
   contactsLoading,
   onlineIds,
+  typingUserIds,
   selectedId,
   activeRoomId,
   socketStatus,
@@ -80,6 +82,75 @@ export default function ChatSidebar({
   onDeleteChat,
   onOpenLogoutConfirm,
 }: ChatSidebarProps) {
+  const onlineVisibleContacts = peopleTab === 'all' ? visibleContacts.filter(contact => onlineIds.has(contact.id)) : [];
+  const offlineVisibleContacts = peopleTab === 'all' ? visibleContacts.filter(contact => !onlineIds.has(contact.id)) : [];
+
+  const renderContactRow = (contact: Contact, isOnline: boolean, showOfflineLastSeen = false) => {
+    const active = selectedId === contact.id;
+    const isTyping = Boolean(typingUserIds?.has(contact.id));
+    return (
+      <div
+        key={contact.id}
+        data-active={active}
+        className="user-list-card group mb-1 flex min-h-[44px] items-center gap-2.5 rounded-xl px-2.5 py-1.5 transition-colors"
+      >
+        <button
+          type="button"
+          onClick={() => onOpenProfile(contact.id)}
+          className="relative inline-flex shrink-0 items-center justify-center rounded-full"
+          aria-label={`View ${contact.username}'s profile`}
+        >
+          <UserAvatar username={contact.username} src={contact.profileImage} gender={contact.gender} size="sm" />
+          <span
+            className={
+              'absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-[#0f1216] ' +
+              (isOnline ? 'bg-emerald-400' : 'bg-[#77736d]')
+            }
+          />
+        </button>
+        <button onClick={() => onOpenConversation(contact)} className="flex min-w-0 flex-1 items-center justify-between gap-2 text-left">
+          <span className="min-w-0 flex-1">
+            <span className="flex min-w-0 items-center gap-1.5 overflow-hidden">
+              <MemberBadges badges={contact.badges} role={contact.role} size="xs" />
+              <span className="min-w-0 truncate text-[13px] font-medium leading-tight text-[#e7e1d9]">{contact.username}</span>
+            </span>
+            {isTyping ? (
+              <span className="mt-0.5 block truncate text-[10px] font-medium text-emerald-400">typing…</span>
+            ) : (
+              showOfflineLastSeen &&
+              !isOnline &&
+              contact.lastActive && (
+                <span className="mt-0.5 block truncate text-[10px] text-[#77736d]">{lastSeenLabel(contact.lastActive)}</span>
+              )
+            )}
+          </span>
+          {contact.unreadCount > 0 && (
+            <span
+              className="flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-amber-400 px-1 text-[9px] font-bold text-[#25170c]"
+              aria-label={contact.unreadCount + ' unread messages'}
+            >
+              {contact.unreadCount}
+            </span>
+          )}
+        </button>
+        {peopleTab === 'conversations' && (
+          <button
+            type="button"
+            onClick={event => {
+              event.stopPropagation();
+              onDeleteChat(contact);
+            }}
+            aria-label={`Delete chat with ${contact.username}`}
+            title={`Delete chat with ${contact.username}`}
+            className="shrink-0 rounded-lg p-1.5 text-[#7c766e] opacity-75 transition-colors hover:bg-rose-400/[.1] hover:text-rose-300 hover:opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </button>
+        )}
+      </div>
+    );
+  };
+
   return (
     <>
       {sidebarOpen && (
@@ -228,62 +299,37 @@ export default function ChatSidebar({
                         : 'Your list will update when you start or receive a conversation.'}
                 </p>
               </div>
-            ) : (
-              visibleContacts.map(contact => {
-                const active = selectedId === contact.id;
-                return (
-                  <div
-                    key={contact.id}
-                    data-active={active}
-                    className="user-list-card group mb-1 flex min-h-[44px] items-center gap-2.5 rounded-xl px-2.5 py-1.5 transition-colors"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => onOpenProfile(contact.id)}
-                      className="relative inline-flex shrink-0 items-center justify-center rounded-full"
-                      aria-label={`View ${contact.username}'s profile`}
-                    >
-                      <UserAvatar username={contact.username} src={contact.profileImage} gender={contact.gender} size="sm" />
-                      <span
-                        className={
-                          'absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-[#0f1216] ' +
-                          (onlineIds.has(contact.id) ? 'bg-emerald-400' : 'bg-[#77736d]')
-                        }
-                      />
-                    </button>
-                    <button onClick={() => onOpenConversation(contact)} className="flex min-w-0 flex-1 items-center justify-between gap-2 text-left">
-                      <span className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden">
-                        <MemberBadges badges={contact.badges} role={contact.role} size="xs" />
-                        <span className="min-w-0 truncate text-[13px] font-medium leading-tight text-[#e7e1d9]">
-                          {contact.username}
-                        </span>
-                      </span>
-                      {contact.unreadCount > 0 && (
-                        <span
-                          className="flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-amber-400 px-1 text-[9px] font-bold text-[#25170c]"
-                          aria-label={contact.unreadCount + ' unread messages'}
-                        >
-                          {contact.unreadCount}
-                        </span>
-                      )}
-                    </button>
-                    {peopleTab === 'conversations' && (
-                      <button
-                        type="button"
-                        onClick={event => {
-                          event.stopPropagation();
-                          onDeleteChat(contact);
-                        }}
-                        aria-label={`Delete chat with ${contact.username}`}
-                        title={`Delete chat with ${contact.username}`}
-                        className="shrink-0 rounded-lg p-1.5 text-[#7c766e] opacity-75 transition-colors hover:bg-rose-400/[.1] hover:text-rose-300 hover:opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    )}
+            ) : peopleTab === 'all' ? (
+              <div className="space-y-3">
+                <section aria-label="Online users">
+                  <div className="flex items-center justify-between px-2.5 pb-1.5 pt-0.5">
+                    <span className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-emerald-400">
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
+                      Online
+                    </span>
+                    <span className="text-[10px] tabular-nums text-[#79756f]">{onlineVisibleContacts.length}</span>
                   </div>
-                );
-              })
+                  {onlineVisibleContacts.length > 0 ? (
+                    onlineVisibleContacts.map(contact => renderContactRow(contact, true))
+                  ) : (
+                    <p className="px-2.5 py-2 text-[11px] text-[#77736d]">No other users online right now.</p>
+                  )}
+                </section>
+                {offlineVisibleContacts.length > 0 && (
+                  <section aria-label="Offline users">
+                    <div className="flex items-center justify-between px-2.5 pb-1.5 pt-1">
+                      <span className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#79756f]">
+                        <span className="h-1.5 w-1.5 rounded-full bg-[#77736d]" aria-hidden="true" />
+                        Offline
+                      </span>
+                      <span className="text-[10px] tabular-nums text-[#79756f]">{offlineVisibleContacts.length}</span>
+                    </div>
+                    {offlineVisibleContacts.map(contact => renderContactRow(contact, false, true))}
+                  </section>
+                )}
+              </div>
+            ) : (
+              visibleContacts.map(contact => renderContactRow(contact, onlineIds.has(contact.id)))
             )}
           </div>
         )}

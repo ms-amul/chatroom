@@ -259,6 +259,14 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
     return [];
   }, [selectedId, selectedRoom, typingPeers]);
 
+  const typingUserIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const key of Object.keys(typingPeers)) {
+      if (key.startsWith('dm:')) ids.add(key.slice(3));
+    }
+    return ids;
+  }, [typingPeers]);
+
   const upcomingBirthdays = useMemo(
     () =>
       contacts
@@ -422,7 +430,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       typingTargetRef.current = nextTarget;
       const now = Date.now();
       const socket = socketRef.current;
-      if (socket?.readyState === WebSocket.OPEN && (!typingIdleTimerRef.current || now - lastTypingSentAtRef.current >= 1800)) {
+      if (socket?.readyState === WebSocket.OPEN && (!typingIdleTimerRef.current || now - lastTypingSentAtRef.current >= 2800)) {
         lastTypingSentAtRef.current = now;
         if (nextTarget.kind === 'dm') {
           socket.send(JSON.stringify({ type: 'chat:typing', recipientId: nextTarget.id, isTyping: true }));
@@ -433,7 +441,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       if (typingIdleTimerRef.current) window.clearTimeout(typingIdleTimerRef.current);
       typingIdleTimerRef.current = window.setTimeout(() => {
         stopTyping();
-      }, 2800);
+      }, 2000);
     },
     [stopTyping]
   );
@@ -1051,7 +1059,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
             if (heartbeatTimer) window.clearInterval(heartbeatTimer);
             heartbeatTimer = window.setInterval(() => {
               if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'heartbeat' }));
-            }, 15000);
+            }, 30000);
           } else if (message.type === 'presence:list') {
             handlePresence(message.userIds || [], Array.isArray(message.roomOnlineCounts) ? message.roomOnlineCounts : undefined);
           } else if (message.type === 'users:sync') {
@@ -1070,7 +1078,6 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
             if (message.online && message.userId !== user.id && !contactsRef.current.some(contact => contact.id === message.userId)) {
               void syncUsersList();
             }
-            void refreshPresence();
           } else if (message.type === 'chat:message') {
             handleIncomingMessage(message.message);
           } else if (message.type === 'room:message') {
@@ -1111,7 +1118,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
               }
               const next = {
                 ...current,
-                [key]: { username: String(message.username || 'Someone'), expiresAt: Date.now() + 4000 },
+                [key]: { username: String(message.username || 'Someone'), expiresAt: Date.now() + 3800 },
               };
               scheduleTypingPrune(next);
               return next;
@@ -1127,7 +1134,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
               }
               const next = {
                 ...current,
-                [key]: { username: String(message.username || 'Someone'), expiresAt: Date.now() + 4000 },
+                [key]: { username: String(message.username || 'Someone'), expiresAt: Date.now() + 3800 },
               };
               scheduleTypingPrune(next);
               return next;
@@ -1180,16 +1187,19 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
     };
 
     void refreshPresence();
-    const presenceTimer = window.setInterval(() => void refreshPresence(), 12000);
-    const fallbackSyncTimer = window.setInterval(() => {
-      fallbackTick += 1;
-      if (socketStatusRef.current !== 'connected' || fallbackTick % 3 === 0) {
-        void syncActiveThread();
+    const presenceTimer = window.setInterval(() => {
+      if (socketStatusRef.current !== 'connected') {
+        void refreshPresence();
       }
-      if (fallbackTick % 6 === 0) {
+    }, 35000);
+    const fallbackSyncTimer = window.setInterval(() => {
+      if (socketStatusRef.current === 'connected') return;
+      fallbackTick += 1;
+      void syncActiveThread();
+      if (fallbackTick % 4 === 0) {
         void syncRoomsList();
       }
-    }, 2500);
+    }, 3000);
 
     let keepaliveWorker: Worker | null = null;
     let workerBlobUrl = '';
@@ -1202,12 +1212,14 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
         workerTick += 1;
         const activeSocket = socketRef.current;
         if (activeSocket?.readyState === WebSocket.OPEN) {
-          activeSocket.send(JSON.stringify({ type: 'heartbeat' }));
+          if (workerTick % 4 === 0) {
+            activeSocket.send(JSON.stringify({ type: 'heartbeat' }));
+          }
         } else {
           connect();
+          void syncActiveThread();
+          if (workerTick % 4 === 0) void refreshPresence();
         }
-        void syncActiveThread();
-        if (workerTick % 2 === 0) void refreshPresence();
       };
     } catch {
       // Fallback timers remain active where Web Workers are blocked.
@@ -1369,7 +1381,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
         method: 'DELETE',
         keepalive: true,
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ clientId: presenceClientIdRef.current }),
+        body: JSON.stringify({ clientId: presenceClientIdRef.current, immediate: true }),
       });
     }
     const realtime = socketRef.current;
@@ -2434,6 +2446,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
         visibleContacts={visibleContacts}
         contactsLoading={contactsLoading}
         onlineIds={onlineIds}
+        typingUserIds={typingUserIds}
         selectedId={selectedId}
         activeRoomId={activeRoomId}
         socketStatus={socketStatus}

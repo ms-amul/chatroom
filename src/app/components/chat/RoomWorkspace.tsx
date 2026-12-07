@@ -77,8 +77,19 @@ export default function RoomWorkspace({
           </span>
           <div className="min-w-0 flex-1">
             <h2 className="truncate text-sm font-semibold leading-tight text-[#f0e9df]">{selectedRoom.name}</h2>
-            <p className="mt-0.5 truncate text-[9px] leading-tight text-[#8b867f]">
-              {selectedRoom.onlineCount} online{selectedRoom.visibility === 'private' ? ' · Private room' : ''}
+            <p
+              className={
+                'mt-0.5 truncate text-[9px] leading-tight ' +
+                (!hasOverlayChat && activeTypers.length > 0 ? 'font-medium text-emerald-400' : 'text-[#8b867f]')
+              }
+            >
+              {!hasOverlayChat && activeTypers.length > 0
+                ? activeTypers.length === 1
+                  ? `${activeTypers[0]} is typing…`
+                  : activeTypers.length === 2
+                    ? `${activeTypers[0]} & ${activeTypers[1]} are typing…`
+                    : `${activeTypers[0]} & ${activeTypers.length - 1} others are typing…`
+                : `${selectedRoom.onlineCount} online${selectedRoom.visibility === 'private' ? ' · Private room' : ''}`}
             </p>
           </div>
         </div>
