@@ -148,9 +148,14 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
   const [roomSettingsMemberSearch, setRoomSettingsMemberSearch] = useState('');
   const [staffAccessModalOpen, setStaffAccessModalOpen] = useState(false);
   const [replyTarget, setReplyTarget] = useState<ReplyQuote | null>(null);
+  const [selectedMessageId, setSelectedMessageId] = useState<string | null>(null);
   const [deletingMessageId, setDeletingMessageId] = useState<string | null>(null);
   const [deleteChatTarget, setDeleteChatTarget] = useState<Contact | null>(null);
   const [deletingChat, setDeletingChat] = useState(false);
+  const [notifPermission, setNotifPermission] = useState<'default' | 'granted' | 'denied' | 'unsupported'>(() =>
+    typeof window === 'undefined' || !('Notification' in window) ? 'unsupported' : Notification.permission
+  );
+  const [notifPromptNote, setNotifPromptNote] = useState('');
   const [badgeDraft, setBadgeDraft] = useState('');
   const [viewedImage, setViewedImage] = useState<LiveMedia | null>(null);
   const [activeAudioId, setActiveAudioId] = useState<string | null>(null);
@@ -420,13 +425,14 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
         ensureKeepaliveAudio(isCoarsePointer);
         if (!notifRequestedRef.current && 'Notification' in window && Notification.permission === 'default') {
           notifRequestedRef.current = true;
-          void Notification.requestPermission().catch(() => {});
+          void Notification.requestPermission().then(next => setNotifPermission(next)).catch(() => {});
         }
       } catch {
         // Audio unlock will retry on next user gesture.
       }
     };
     const onVisibilityKeepalive = () => {
+      if ('Notification' in window) setNotifPermission(Notification.permission);
       if (document.hidden || isCoarsePointer) {
         ensureKeepaliveAudio(true);
       } else if (keepaliveAudioRef.current && !keepaliveAudioRef.current.paused && !isCoarsePointer) {
@@ -1111,7 +1117,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       activeRoom = { ...activeRoom, joined: true, memberCount: activeRoom.memberCount + (activeRoom.visibility === 'public' ? 1 : 0), onlineCount: activeRoom.onlineCount + 1 };
       setRooms(current => current.map(item => item.id === activeRoom.id ? activeRoom : item));
     }
-    setSelectedId(null); selectedIdRef.current = null; activeRoomIdRef.current = activeRoom.id; setActiveRoomId(activeRoom.id); setSidebarOpen(false); setMessageError(''); setReplyTarget(null);
+    setSelectedId(null); selectedIdRef.current = null; activeRoomIdRef.current = activeRoom.id; setActiveRoomId(activeRoom.id); setSidebarOpen(false); setMessageError(''); setReplyTarget(null); setSelectedMessageId(null);
     if (socketRef.current?.readyState === WebSocket.OPEN) socketRef.current.send(JSON.stringify({ type: 'room:join', roomId: activeRoom.id }));
     if (loadedRoomIds.current.has(activeRoom.id)) { setHistoryLoading(false); return; }
     setHistoryLoading(true);
@@ -1203,6 +1209,10 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       profileCloseTimerRef.current = null;
     }
     setProfileSaved(false);
+    setNotifPromptNote('');
+    if (typeof window !== 'undefined' && 'Notification' in window) {
+      setNotifPermission(Notification.permission);
+    }
     setProfileTarget(userId);
     setProfileDetails(null);
     setProfileError('');
@@ -1226,6 +1236,38 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       setProfileError(error instanceof Error ? error.message : 'Unable to load profile.');
     } finally {
       setProfileLoading(false);
+    }
+  };
+
+  const handlePushNotificationsClick = async () => {
+    setNotifPromptNote('');
+    if (typeof window === 'undefined' || !('Notification' in window)) {
+      setNotifPermission('unsupported');
+      setNotifPromptNote('Push notifications are not supported in this browser.');
+      return;
+    }
+    if (Notification.permission === 'granted') {
+      setNotifPermission('granted');
+      try {
+        const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : undefined;
+        if (reg) await reg.showNotification('Goszip', { body: 'Push notifications are enabled.', icon: '/icon.svg', tag: 'goszip-test' });
+        else new Notification('Goszip', { body: 'Push notifications are enabled.', icon: '/icon.svg', tag: 'goszip-test' });
+      } catch { /* Ignore display failure. */ }
+      return;
+    }
+    try {
+      if ('serviceWorker' in navigator) {
+        await navigator.serviceWorker.register('/sw.js').catch(() => {});
+      }
+      const next = await Notification.requestPermission();
+      setNotifPermission(next);
+      if (next === 'granted') {
+        setNotifPromptNote('');
+      } else if (next === 'denied') {
+        setNotifPromptNote('Notifications are blocked in browser settings. Open site settings from the address bar icon to allow them.');
+      }
+    } catch {
+      setNotifPromptNote('Unable to request notification permission.');
     }
   };
 
@@ -1279,6 +1321,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
     setSidebarOpen(false);
     setDraft('');
     setReplyTarget(null);
+    setSelectedMessageId(null);
     setMessageError('');
     setHistoryLoading(!loadedConversationIds.current.has(contact.id));
     setContacts(current => current.map(item => item.id === contact.id ? { ...item, unreadCount: 0 } : item));
@@ -1383,6 +1426,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
         }));
       }
       if (replyTarget?.id === message.id) setReplyTarget(null);
+      if (selectedMessageId === message.id) setSelectedMessageId(null);
     } catch (error) {
       setMessageError(error instanceof Error ? error.message : 'Unable to delete message.');
     } finally {
@@ -1769,23 +1813,32 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
                       {activeMessages.map(message => {
                         const mine = message.senderId === user.id;
                         const canDelete = !message.media && (mine || user.role === 'admin');
-                        return (
-                          <div key={message.id} className={`group flex items-center gap-1.5 ${mine ? 'justify-end' : 'justify-start'}`}>
-                            {mine && (
-                              <div className="flex shrink-0 items-center gap-0.5 opacity-60 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 group-focus-within:opacity-100">
-                                {!message.media && (
-                                  <button type="button" onClick={() => { setReplyTarget({ id: message.id, senderUsername: message.senderUsername, text: message.text.slice(0, 140) || 'Attachment' }); composerRef.current?.focus(); }} aria-label="Reply to message" title="Reply" className="rounded-lg p-1 text-[#8b867f] hover:bg-white/[.06] hover:text-[#f1b46a]">
-                                    <CornerUpLeft className="h-3.5 w-3.5" />
-                                  </button>
-                                )}
-                                {canDelete && (
-                                  <button type="button" disabled={deletingMessageId === message.id} onClick={() => void deleteMessageItem(message)} aria-label="Delete message" title="Delete message" className="rounded-lg p-1 text-[#8b867f] hover:bg-rose-400/[.1] hover:text-rose-300 disabled:opacity-40">
-                                    {deletingMessageId === message.id ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
-                                  </button>
-                                )}
-                              </div>
+                        const isSelected = selectedMessageId === message.id;
+                        const isReplyingToThis = replyTarget?.id === message.id;
+                        const actionControls = isSelected && (!message.media || canDelete) ? (
+                          <div className="reply-actions reply-actions-in flex shrink-0 items-center gap-0.5 rounded-full border border-white/[.08] bg-[#14181d]/90 px-1 py-0.5 shadow-md">
+                            {!message.media && (
+                              <button type="button" onClick={() => { setSelectedMessageId(null); setReplyTarget({ id: message.id, senderUsername: message.senderUsername, text: message.text.slice(0, 140) || 'Attachment' }); composerRef.current?.focus(); }} aria-label="Reply to message" title="Reply" className="rounded-full p-1 text-[#b7afa4] transition-colors hover:bg-white/[.08] hover:text-[#f1b46a]">
+                                <CornerUpLeft className="h-3.5 w-3.5" />
+                              </button>
                             )}
-                            <div className={`max-w-[82%] break-words rounded-xl px-3 py-1.5 sm:max-w-[68%] ${mine ? 'sent-message-bubble rounded-br-md' : 'received-message-bubble rounded-bl-md border border-white/[0.06] bg-[#171b20] text-[#e8e1d9]'}`}>
+                            {canDelete && (
+                              <button type="button" disabled={deletingMessageId === message.id} onClick={() => void deleteMessageItem(message)} aria-label="Delete message" title="Delete message" className="rounded-full p-1 text-[#b7afa4] transition-colors hover:bg-rose-400/[.14] hover:text-rose-300 disabled:opacity-40">
+                                {deletingMessageId === message.id ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+                              </button>
+                            )}
+                          </div>
+                        ) : null;
+                        return (
+                          <div key={message.id} className={`flex items-center gap-1.5 ${mine ? 'justify-end' : 'justify-start'}`}>
+                            {mine && actionControls}
+                            <div
+                              onClick={event => {
+                                if ((event.target as HTMLElement).closest('button, a, audio')) return;
+                                setSelectedMessageId(current => current === message.id ? null : message.id);
+                              }}
+                              className={`max-w-[82%] cursor-pointer break-words rounded-xl px-3 py-1.5 transition-[box-shadow,transform] duration-200 sm:max-w-[68%] ${mine ? 'sent-message-bubble rounded-br-md' : 'received-message-bubble rounded-bl-md border border-white/[0.06] bg-[#171b20] text-[#e8e1d9]'} ${isReplyingToThis ? 'ring-1 ring-amber-400/55 shadow-[0_0_16px_rgba(239,173,97,0.16)] scale-[1.01]' : isSelected ? 'ring-1 ring-white/[0.16]' : ''}`}
+                            >
                               {selectedRoom && <div className="mb-1 flex min-w-0 items-center gap-1.5">{!mine && <button type="button" onClick={() => void openProfile(message.senderId)} className="inline-flex shrink-0 items-center justify-center rounded-full" aria-label={`View ${message.senderUsername}'s profile`}><UserAvatar username={message.senderUsername} src={contacts.find(contact => contact.id === message.senderId)?.profileImage} size="xxs" /></button>}<MemberBadges badges={mine ? user.badges : contacts.find(contact => contact.id === message.senderId)?.badges} role={mine ? user.role : contacts.find(contact => contact.id === message.senderId)?.role} size="xs" /><button type="button" onClick={() => tagUserInComposer(message.senderUsername)} title={`Tag @${message.senderUsername}`} className={`inline-flex min-w-0 max-w-[150px] items-center text-[11px] font-semibold leading-normal sm:max-w-[220px] ${mine ? 'sent-message-name hover:underline' : 'text-[#bd9d78] hover:underline'}`}><span className="truncate">{mine ? 'You' : message.senderUsername}</span></button></div>}
                               {message.replyTo && (
                                 <div className="mb-1.5 rounded-r-lg border-l-2 border-amber-400/75 bg-black/[0.14] px-2 py-1 text-[11px] leading-4">
@@ -1804,20 +1857,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
                                 </div>
                               </div>
                             </div>
-                            {!mine && (
-                              <div className="flex shrink-0 items-center gap-0.5 opacity-60 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 group-focus-within:opacity-100">
-                                {!message.media && (
-                                  <button type="button" onClick={() => { setReplyTarget({ id: message.id, senderUsername: message.senderUsername, text: message.text.slice(0, 140) || 'Attachment' }); composerRef.current?.focus(); }} aria-label="Reply to message" title="Reply" className="rounded-lg p-1 text-[#8b867f] hover:bg-white/[.06] hover:text-[#f1b46a]">
-                                    <CornerUpLeft className="h-3.5 w-3.5" />
-                                  </button>
-                                )}
-                                {canDelete && (
-                                  <button type="button" disabled={deletingMessageId === message.id} onClick={() => void deleteMessageItem(message)} aria-label="Delete message" title="Delete message" className="rounded-lg p-1 text-[#8b867f] hover:bg-rose-400/[.1] hover:text-rose-300 disabled:opacity-40">
-                                    {deletingMessageId === message.id ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
-                                  </button>
-                                )}
-                              </div>
-                            )}
+                            {!mine && actionControls}
                           </div>
                         );
                       })}
@@ -1832,12 +1872,15 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
             <div className="shrink-0 border-t border-white/[0.07] bg-[#0f1216] px-3 pb-[max(0.625rem,env(safe-area-inset-bottom))] pt-2.5 sm:px-6 sm:pb-3.5">
               <form onSubmit={sendMessage} className="mx-auto max-w-3xl">
                   {replyTarget && (
-                    <div className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-amber-300/20 bg-white/[0.03] px-3 py-1.5 text-xs">
-                      <div className="min-w-0 flex-1 border-l-2 border-amber-400 pl-2">
-                        <p className="truncate text-[10px] font-semibold text-[#e6bd8d]">Replying to @{replyTarget.senderUsername}</p>
-                        <p className="truncate text-[11px] text-[#9b948b]">{replyTarget.text}</p>
+                    <div key={replyTarget.id} className="reply-banner reply-banner-in mb-2 flex items-center justify-between gap-2 rounded-xl border border-amber-300/25 bg-[#1b1f25]/95 px-3 py-1.5 text-xs shadow-[0_6px_18px_rgba(239,173,97,0.08)]">
+                      <div className="flex min-w-0 flex-1 items-center gap-2 border-l-2 border-amber-400 pl-2">
+                        <CornerUpLeft className="h-3.5 w-3.5 shrink-0 text-[#efa64b]" />
+                        <div className="min-w-0 flex-1">
+                          <p className="reply-banner-author truncate text-[10px] font-semibold text-[#e6bd8d]">Replying to @{replyTarget.senderUsername}</p>
+                          <p className="reply-banner-text truncate text-[11px] text-[#9b948b]">{replyTarget.text}</p>
+                        </div>
                       </div>
-                      <button type="button" onClick={() => setReplyTarget(null)} aria-label="Cancel reply" className="rounded-lg p-1 text-[#8b867f] hover:bg-white/[.06] hover:text-white"><X className="h-3.5 w-3.5" /></button>
+                      <button type="button" onClick={() => setReplyTarget(null)} aria-label="Cancel reply" className="rounded-lg p-1 text-[#8b867f] transition-colors hover:bg-white/[.06] hover:text-white"><X className="h-3.5 w-3.5" /></button>
                     </div>
                   )}
                   <input ref={imageInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="hidden" onChange={event => { sendLiveMedia(event.target.files?.[0]); event.currentTarget.value = ''; }} />
@@ -2005,6 +2048,26 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
                     <label className="block"><span className="mb-1.5 block text-[11px] font-medium text-[#c5bfb7]">Username</span><input required minLength={3} maxLength={24} pattern="[A-Za-z0-9_]+" value={usernameDraft} onChange={event => setUsernameDraft(event.target.value)} className="h-10 w-full rounded-xl border border-white/[0.08] bg-[#171b20] px-3 text-xs text-[#eee9e2] outline-none focus:border-orange-400/50" /></label>
                     <ProfileImagePicker username={usernameDraft || profileDetails.username} value={profileImageDraft} onChange={setProfileImageDraft} showPreview={false} />
                     <label className="block"><span className="mb-1.5 block text-[11px] font-medium text-[#c5bfb7]">Date of birth</span><input type="date" value={birthDateDraft} onChange={event => setBirthDateDraft(event.target.value)} max={new Date().toISOString().slice(0, 10)} className="h-10 w-full rounded-xl border border-white/[0.08] bg-[#171b20] px-3 text-xs text-[#eee9e2] outline-none focus:border-orange-400/50" /><span className="mt-1.5 block text-[10px] leading-4 text-[#77736d]">Only the month and day appear on the Lounge birthday wall. Your birth year stays private.</span></label>
+                    <div>
+                      <button
+                        type="button"
+                        onClick={() => void handlePushNotificationsClick()}
+                        className={`flex h-10 w-full items-center justify-between gap-2 rounded-xl border px-3 text-xs font-medium transition-colors ${
+                          notifPermission === 'granted'
+                            ? 'push-notif-allowed border-emerald-400/35 bg-emerald-500/15 text-emerald-300'
+                            : 'border-white/[0.09] bg-white/[0.03] text-[#d8cfc4] hover:border-amber-300/35 hover:bg-amber-300/[0.06]'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2">
+                          {notifPermission === 'granted' ? <Check className="h-3.5 w-3.5 shrink-0 text-emerald-400" /> : <Bell className="h-3.5 w-3.5 shrink-0 text-[#efa64b]" />}
+                          <span>{notifPermission === 'granted' ? 'Push notifications · Allowed' : notifPermission === 'denied' ? 'Push notifications · Blocked (tap to retry)' : 'Enable push notifications'}</span>
+                        </span>
+                        <span className={`text-[10px] ${notifPermission === 'granted' ? 'text-emerald-300/80' : 'text-[#9b948b]'}`}>
+                          {notifPermission === 'granted' ? 'Active' : 'Prompt'}
+                        </span>
+                      </button>
+                      {notifPromptNote && <p className="mt-1.5 text-[10px] leading-4 text-[#b39d82]">{notifPromptNote}</p>}
+                    </div>
                     {profileError && <p role="alert" className="text-xs text-rose-300">{profileError}</p>}
                     <button
                       disabled={profileSaving || profileSaved}
