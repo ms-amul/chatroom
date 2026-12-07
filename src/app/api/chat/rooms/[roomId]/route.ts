@@ -2,7 +2,9 @@ import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
+import { ADMIN_USER_FILTER } from '@/lib/admin';
 import { getRequestUser } from '@/lib/auth';
+import { hasAdminAccess } from '@/lib/badges';
 import { hasValidRoomPass, ROOM_PASS_TTL_MS } from '@/lib/chatRooms';
 import { connectDB } from '@/lib/mongodb';
 import ChatRoom from '@/models/ChatRoom';
@@ -31,8 +33,9 @@ export async function POST(request: NextRequest, { params }: Context) {
   if (!room) return NextResponse.json({ error: 'Room not found.' }, { status: 404 });
   const userId = current._id.toString();
   const isMember = room.members.some((id: mongoose.Types.ObjectId) => id.toString() === userId);
+  const isAdmin = hasAdminAccess(current);
   if (room.isStaff) {
-    if (!isMember && current.role !== 'admin') {
+    if (!isMember && !isAdmin) {
       return NextResponse.json({ error: 'Access to Staff Room is configured by an owner.' }, { status: 403 });
     }
     if (!isMember) {
@@ -40,7 +43,7 @@ export async function POST(request: NextRequest, { params }: Context) {
     }
     return NextResponse.json({ success: true });
   }
-  if (!isMember && room.visibility === 'private' && !room.passwordHash && current.role !== 'admin') {
+  if (!isMember && room.visibility === 'private' && !room.passwordHash && !isAdmin) {
     return NextResponse.json({ error: 'This private room needs a password before joining.' }, { status: 403 });
   }
   const hasPass = hasValidRoomPass(room, userId);
@@ -74,7 +77,7 @@ export async function POST(request: NextRequest, { params }: Context) {
 export async function PATCH(request: NextRequest, { params }: Context) {
   const current = await getRequestUser(request);
   if (!current) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  if (current.role !== 'admin') return NextResponse.json({ error: 'Administrator access required.' }, { status: 403 });
+  if (!hasAdminAccess(current)) return NextResponse.json({ error: 'Administrator access required.' }, { status: 403 });
   const { roomId } = await params;
   if (!mongoose.isValidObjectId(roomId)) return NextResponse.json({ error: 'Invalid room.' }, { status: 400 });
   const parsed = updateSchema.safeParse(await request.json().catch(() => null));
@@ -99,7 +102,7 @@ export async function PATCH(request: NextRequest, { params }: Context) {
     const validIds = memberIds.filter(mongoose.isValidObjectId);
     const [matchedUsers, adminUsers] = await Promise.all([
       User.find({ _id: { $in: validIds } }).distinct('_id'),
-      User.find({ role: 'admin' }).distinct('_id')
+      User.find(ADMIN_USER_FILTER).distinct('_id')
     ]);
     const uniqueMemberMap = new Map<string, mongoose.Types.ObjectId>();
     for (const id of [...adminUsers, current._id, ...matchedUsers]) {
@@ -128,7 +131,7 @@ export async function PATCH(request: NextRequest, { params }: Context) {
 export async function DELETE(request: NextRequest, { params }: Context) {
   const current = await getRequestUser(request);
   if (!current) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  if (current.role !== 'admin') return NextResponse.json({ error: 'Administrator access required.' }, { status: 403 });
+  if (!hasAdminAccess(current)) return NextResponse.json({ error: 'Administrator access required.' }, { status: 403 });
   const { roomId } = await params;
   if (!mongoose.isValidObjectId(roomId)) return NextResponse.json({ error: 'Invalid room.' }, { status: 400 });
   await connectDB();

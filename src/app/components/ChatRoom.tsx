@@ -15,7 +15,7 @@ import { Menu, MessageCircle } from 'lucide-react';
 import type { ChatroomUser } from '@/app/components/AuthPanel';
 import InitialLoader from '@/app/components/InitialLoader';
 import { useThemePreference } from '@/app/components/ThemeProvider';
-import { sortUsersByRank } from '@/lib/badges';
+import { hasAdminAccess, sortUsersByRank } from '@/lib/badges';
 import { compressMediaForUpload } from '@/lib/clientMediaCompression';
 import type { UserGender } from '@/lib/profile';
 import type { ReplyQuote } from '@/lib/reply';
@@ -1423,7 +1423,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
     let activeRoom = room;
     if (!activeRoom.joined) {
       if (activeRoom.isStaff) {
-        if (user?.role !== 'admin') {
+        if (!hasAdminAccess(user)) {
           setStaffAccessModalOpen(true);
           return;
         }
@@ -1658,7 +1658,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
     setProfileDetails(null);
     setBadgeDraft('');
     const ownProfile = userId === user?.id;
-    const endpoint = ownProfile ? '/api/profile' : user?.role === 'admin' ? '/api/admin/users/' + userId : '/api/users/' + userId;
+    const endpoint = ownProfile ? '/api/profile' : hasAdminAccess(user) ? '/api/admin/users/' + userId : '/api/users/' + userId;
     try {
       const response = await fetch(endpoint, { headers: { Authorization: 'Bearer ' + token } });
       const data = await response.json();

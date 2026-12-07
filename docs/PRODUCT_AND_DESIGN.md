@@ -29,7 +29,7 @@ Administrators can manage member roles and one active badge in `/admin`. The cha
 - Dark charcoal canvas with layered neutral surfaces.
 - Warm amber is the primary action and focus accent; rank colors distinguish badges without dominating the member name.
 - Avatars remain square-source, circularly cropped, and consistent in size.
-- Each member has one active rank badge. Admin is derived from the account role. Name badges are compact inline marks; Queen uses a heart only, King a crown, Commander a shield, Verified a check, and VIP a gem. Every mark has a distinct restrained animation.
+- Each member has one active rank badge. Admin is derived from the account role (`admin` / Owner), and `queen` badge holders also receive full site-wide Admin privileges (`hasAdminAccess`). Name badges are compact inline marks; Queen uses a heart only, King a crown, Commander a shield, Verified a check, and VIP a gem. Every mark has a distinct restrained animation.
 - Use short, subtle motion for badge identity and modal transitions. Honor `prefers-reduced-motion`.
 - On desktop, the sidebar stays visible beside the active chat. On small screens, it overlays the chat as a drawer. Sign-out uses a confirmation dialog.
 - Hold the main chat shell until initial people and room requests settle; show a compact loading state rather than a false empty list.

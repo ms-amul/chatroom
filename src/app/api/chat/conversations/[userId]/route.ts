@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import { NextRequest, NextResponse } from 'next/server';
 import { getRequestUser } from '@/lib/auth';
+import { hasAdminAccess } from '@/lib/badges';
 import {
   ALLOWED_EFFECT_EMOJIS,
   EFFECT_MESSAGE_TTL_MS,
@@ -221,7 +222,7 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
       if (!target) {
         return NextResponse.json({ error: 'Message not found.' }, { status: 404 });
       }
-      if (target.senderId.toString() !== currentId.toString() && access.currentUser!.role !== 'admin') {
+      if (target.senderId.toString() !== currentId.toString() && !hasAdminAccess(access.currentUser)) {
         return NextResponse.json({ error: 'You can only delete your own messages.' }, { status: 403 });
       }
       if (target.media?.id && mongoose.isValidObjectId(target.media.id)) {

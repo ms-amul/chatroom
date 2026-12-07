@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getRequestUser } from '@/lib/auth';
+import { hasAdminAccess } from '@/lib/badges';
 import { hasValidRoomPass } from '@/lib/chatRooms';
 import { deleteStoredMediaAssets, hydrateMessageMedia, type StoredMediaMeta } from '@/lib/mediaStorage';
 import { connectDB } from '@/lib/mongodb';
@@ -143,7 +144,7 @@ export async function DELETE(request: NextRequest, { params }: Context) {
   }
   const target = await ChatRoomMessage.findOne({ _id: messageId, roomId: access.room!._id });
   if (!target) return NextResponse.json({ error: 'Message not found.' }, { status: 404 });
-  if (target.senderId.toString() !== access.current!._id.toString() && access.current!.role !== 'admin') {
+  if (target.senderId.toString() !== access.current!._id.toString() && !hasAdminAccess(access.current)) {
     return NextResponse.json({ error: 'You can only delete your own messages.' }, { status: 403 });
   }
   if (target.media?.id && mongoose.isValidObjectId(target.media.id)) {

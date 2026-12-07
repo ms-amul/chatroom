@@ -1,12 +1,12 @@
 'use client';
 
-import type { CSSProperties, FormEvent } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import dynamic from 'next/dynamic';
-import { Bell, Check, LoaderCircle, MapPin, MessageCircle, Pencil, X } from 'lucide-react';
+import { Bell, Check, Copy, LoaderCircle, MapPin, MessageCircle, Pencil, X } from 'lucide-react';
 import type { ChatroomUser } from '@/app/components/AuthPanel';
 import MemberBadges from '@/app/components/MemberBadges';
 import UserAvatar from '@/app/components/UserAvatar';
-import { BADGE_LABELS, MEMBER_BADGES } from '@/lib/badges';
+import { BADGE_LABELS, MEMBER_BADGES, hasAdminAccess } from '@/lib/badges';
 import { formatGenderLabel, type UserGender } from '@/lib/profile';
 import { GENDER_OPTIONS, type ProfileDetails } from './types';
 
@@ -87,6 +87,26 @@ export default function ProfileModal({
   onClose,
 }: ProfileModalProps) {
   const isOwn = profileTarget === user.id;
+  const [copiedField, setCopiedField] = useState<string | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
+  const copyLocationField = async (fieldKey: string, value: string) => {
+    if (!value) return;
+    try {
+      await navigator.clipboard?.writeText(value);
+      setCopiedField(fieldKey);
+      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = window.setTimeout(() => setCopiedField(null), 1500);
+    } catch {
+      // Ignore clipboard permission errors.
+    }
+  };
 
   return (
     <div
@@ -299,7 +319,7 @@ export default function ProfileModal({
                 </form>
               ) : (
                 <div className="space-y-4 border-t border-white/[0.07] pt-5">
-                  {user.role === 'admin' && (
+                  {hasAdminAccess(user) && (
                     <section className="ios-glass-tile rounded-2xl p-3.5">
                       <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-[#a69a89]">Member badge · one at a time</p>
                       <div className="flex flex-wrap items-center gap-1.5">
@@ -381,29 +401,58 @@ export default function ProfileModal({
                         <h3 className="text-xs font-semibold text-[#e8dfd3]">Recent sign-in location</h3>
                       </div>
                       <div className="grid grid-cols-2 gap-x-4 gap-y-3 text-[11px]">
-                        <div>
-                          <p className="text-[9px] uppercase tracking-wider text-[#77736d]">IP address</p>
-                          <p className="mt-1 break-all text-[#cfc7bd]">{profileDetails.ip || 'Unavailable'}</p>
-                        </div>
-                        <div>
-                          <p className="text-[9px] uppercase tracking-wider text-[#77736d]">Location</p>
-                          <p className="mt-1 text-[#cfc7bd]">
-                            {[profileDetails.location?.city, profileDetails.location?.region, profileDetails.location?.country].filter(Boolean).join(', ') ||
-                              'Unavailable'}
-                          </p>
-                        </div>
-                        <div>
-                          <p className="text-[9px] uppercase tracking-wider text-[#77736d]">Organization</p>
-                          <p className="mt-1 text-[#cfc7bd]">{profileDetails.location?.organization || 'Unavailable'}</p>
-                        </div>
-                        <div>
-                          <p className="text-[9px] uppercase tracking-wider text-[#77736d]">Coordinates</p>
-                          <p className="mt-1 text-[#cfc7bd]">
-                            {profileDetails.location?.latitude && profileDetails.location?.longitude
-                              ? profileDetails.location.latitude + ', ' + profileDetails.location.longitude
-                              : 'Unavailable'}
-                          </p>
-                        </div>
+                        {[
+                          {
+                            key: 'ip',
+                            label: 'IP address',
+                            value: profileDetails.ip || '',
+                            breakAll: true,
+                          },
+                          {
+                            key: 'location',
+                            label: 'Location',
+                            value: [profileDetails.location?.city, profileDetails.location?.region, profileDetails.location?.country]
+                              .filter(Boolean)
+                              .join(', '),
+                            breakAll: false,
+                          },
+                          {
+                            key: 'organization',
+                            label: 'Organization',
+                            value: profileDetails.location?.organization || '',
+                            breakAll: false,
+                          },
+                          {
+                            key: 'coordinates',
+                            label: 'Coordinates',
+                            value:
+                              profileDetails.location?.latitude && profileDetails.location?.longitude
+                                ? profileDetails.location.latitude + ', ' + profileDetails.location.longitude
+                                : '',
+                            breakAll: false,
+                          },
+                        ].map(field => (
+                          <div key={field.key} className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="text-[9px] uppercase tracking-wider text-[#77736d]">{field.label}</p>
+                              <p className={`mt-1 text-[#cfc7bd] ${field.breakAll ? 'break-all' : ''}`}>{field.value || 'Unavailable'}</p>
+                            </div>
+                            <button
+                              type="button"
+                              disabled={!field.value}
+                              onClick={() => void copyLocationField(field.key, field.value)}
+                              aria-label={`Copy ${field.label}`}
+                              title={copiedField === field.key ? 'Copied' : `Copy ${field.label}`}
+                              className="mt-0.5 shrink-0 rounded-lg border border-white/[0.08] bg-white/[0.03] p-1.5 text-[#9b958d] transition-colors hover:border-amber-300/30 hover:text-[#efa64b] disabled:cursor-not-allowed disabled:opacity-30"
+                            >
+                              {copiedField === field.key ? (
+                                <Check className="h-3 w-3 text-emerald-400" />
+                              ) : (
+                                <Copy className="h-3 w-3" />
+                              )}
+                            </button>
+                          </div>
+                        ))}
                       </div>
                       <p className="mt-3 text-[9px] leading-4 text-[#77736d]">
                         Approximate IP geolocation can be inaccurate, especially when using a VPN or mobile network.{' '}

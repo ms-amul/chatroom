@@ -4,6 +4,7 @@ import type { FormEvent } from 'react';
 import { Search, X } from 'lucide-react';
 import MemberBadges from '@/app/components/MemberBadges';
 import UserAvatar from '@/app/components/UserAvatar';
+import { hasAdminAccess } from '@/lib/badges';
 import { RoomGlyph, roomIconLabels, roomIcons, type ChatRoomInfo, type Contact, type RoomIconKey } from './types';
 
 interface RoomSettingsModalProps {
@@ -147,7 +148,8 @@ export default function RoomSettingsModal({
                       contact.username.toLowerCase().includes(roomSettingsMemberSearch.trim().toLowerCase())
                   )
                   .map(contact => {
-                    const checked = roomSettingsMembersDraft.includes(contact.id) || contact.role === 'admin';
+                    const isPrivileged = hasAdminAccess(contact);
+                    const checked = roomSettingsMembersDraft.includes(contact.id) || isPrivileged;
                     return (
                       <label
                         key={contact.id}
@@ -157,7 +159,7 @@ export default function RoomSettingsModal({
                           <input
                             type="checkbox"
                             checked={checked}
-                            disabled={contact.role === 'admin'}
+                            disabled={isPrivileged}
                             onChange={() => onToggleMember(contact.id)}
                             className="accent-orange-400"
                           />
@@ -165,8 +167,10 @@ export default function RoomSettingsModal({
                           <MemberBadges badges={contact.badges} role={contact.role} size="xs" />
                           <span className="truncate">{contact.username}</span>
                         </span>
-                        {contact.role === 'admin' && (
-                          <span className="shrink-0 text-[9px] uppercase tracking-wider text-[#c8874e]">Owner</span>
+                        {isPrivileged && (
+                          <span className="shrink-0 text-[9px] uppercase tracking-wider text-[#c8874e]">
+                            {contact.role === 'admin' ? 'Owner' : 'Queen'}
+                          </span>
                         )}
                       </label>
                     );

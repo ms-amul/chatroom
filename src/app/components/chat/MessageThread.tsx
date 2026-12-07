@@ -5,6 +5,7 @@ import { AudioLines, CornerUpLeft, LoaderCircle, Play, Sparkles, Trash2 } from '
 import type { ChatroomUser } from '@/app/components/AuthPanel';
 import MemberBadges from '@/app/components/MemberBadges';
 import UserAvatar from '@/app/components/UserAvatar';
+import { hasAdminAccess } from '@/lib/badges';
 import type { ReplyQuote } from '@/lib/reply';
 import { youtubeVideoId, type ChatMessage, type Contact, type LiveMedia, type SharedYouTube } from './types';
 
@@ -126,7 +127,7 @@ export default function MessageThread({
       {items.map(message => {
         const mine = message.senderId === user.id;
         const senderContact = inRoom && !mine ? contacts.find(contact => contact.id === message.senderId) : undefined;
-        const canDelete = mine || user.role === 'admin';
+        const canDelete = mine || hasAdminAccess(user);
         const isSelected = interactive && selectedMessageId === message.id;
         const isReplyingToThis = interactive && replyTarget?.id === message.id;
         const isJumpHighlighted = highlightedMessageId === message.id;

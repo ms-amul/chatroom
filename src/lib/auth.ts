@@ -27,5 +27,5 @@ export async function getRequestUser(request: NextRequest) {
   const payload = token ? verifyToken(token) : null;
   if (!payload) return null;
   await connectDB();
-  return User.findById(payload.userId).select('_id username role');
+  return User.findById(payload.userId).select('_id username role badges');
 }

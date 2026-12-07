@@ -47,6 +47,11 @@ const RANK_PRIORITY_ORDER: MemberBadge[] = [
   'early_member'
 ];
 
+export function hasAdminAccess(account?: { role?: string | null; badges?: string[] | null } | null): boolean {
+  if (!account) return false;
+  return account.role === 'admin' || Boolean(account.badges?.includes('queen'));
+}
+
 export function getUserRankPriority(user: { role?: string; badges?: string[] }): number {
   if (user.role === 'admin') return 0;
   const activeBadge = (user.badges || []).find(badge => Object.prototype.hasOwnProperty.call(BADGE_LABELS, badge));

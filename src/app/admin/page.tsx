@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { Activity, ArrowLeft, HardDrive, LoaderCircle, MessageSquareText, Search, ShieldCheck, Trash2, UserRound, UsersRound, X } from 'lucide-react';
 import MemberBadges from '@/app/components/MemberBadges';
 import UserAvatar from '@/app/components/UserAvatar';
-import { BADGE_LABELS, MEMBER_BADGES, type MemberBadge } from '@/lib/badges';
+import { BADGE_LABELS, MEMBER_BADGES, hasAdminAccess, type MemberBadge } from '@/lib/badges';
 
 interface AdminUser {
   id: string;
@@ -143,7 +143,7 @@ export default function AdminPage() {
     fetch('/api/auth/session', { headers: { Authorization: `Bearer ${authToken}` } })
       .then(async response => {
         const data = await response.json();
-        if (!response.ok || data.user?.role !== 'admin') throw new Error('Owner access required.');
+        if (!response.ok || !hasAdminAccess(data.user)) throw new Error('Admin access required.');
         setAdminId(data.user.id);
         setChatReturnHref(nextHref);
         await loadAdminData(authToken);
@@ -353,7 +353,7 @@ export default function AdminPage() {
                     <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                       <MemberBadges badges={person.badges} role={person.role} />
                       <p className="min-w-0 break-words text-sm font-semibold">{person.username}</p>
-                      {person.role !== 'admin' && <span className="rounded-md bg-white/[0.06] px-1.5 py-0.5 text-[9px] font-semibold uppercase text-[#9b958d]">Member</span>}
+                      {!hasAdminAccess(person) && <span className="rounded-md bg-white/[0.06] px-1.5 py-0.5 text-[9px] font-semibold uppercase text-[#9b958d]">Member</span>}
                     </div>
                     <p className="mt-1 text-[10px] text-[#817c75]">Joined {new Date(person.createdAt).toLocaleDateString()} <span className="px-1 text-[#625e58]">·</span> Active {timeAgo(person.lastActive)}</p>
                   </div>

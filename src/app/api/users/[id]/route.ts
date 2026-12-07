@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import { NextRequest, NextResponse } from 'next/server';
 import { getRequestUser } from '@/lib/auth';
+import { hasAdminAccess } from '@/lib/badges';
 import { connectDB } from '@/lib/mongodb';
 import { computeAge, dateOnly } from '@/lib/profile';
 import User from '@/models/User';
@@ -25,7 +26,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         profileImage: person.profileImage || '', gender: person.gender || '', badges: person.badges || [],
         birthday: dob ? dob.slice(5) : null,
         age: computeAge(person.dateOfBirth),
-        dateOfBirth: isSelf || current.role === 'admin' ? dob : null,
+        dateOfBirth: isSelf || hasAdminAccess(current) ? dob : null,
         createdAt: person.createdAt
       }
     });

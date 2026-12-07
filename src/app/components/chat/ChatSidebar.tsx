@@ -17,6 +17,7 @@ import {
 import type { ChatroomUser } from '@/app/components/AuthPanel';
 import MemberBadges from '@/app/components/MemberBadges';
 import UserAvatar from '@/app/components/UserAvatar';
+import { hasAdminAccess } from '@/lib/badges';
 import { lastSeenLabel, RoomGlyph, type ChatMessage, type ChatRoomInfo, type Contact } from './types';
 
 interface ChatSidebarProps {
@@ -92,7 +93,9 @@ export default function ChatSidebar({
       <div
         key={contact.id}
         data-active={active}
-        className="user-list-card group mb-1 flex min-h-[44px] items-center gap-2.5 rounded-xl px-2.5 py-1.5 transition-colors"
+        className={`user-list-card group mb-1 flex min-h-[44px] items-center gap-2.5 rounded-xl px-2.5 py-1.5 transition-[colors,opacity] ${
+          !isOnline && !active ? 'opacity-60 hover:opacity-90' : ''
+        }`}
       >
         <button
           type="button"
@@ -240,7 +243,7 @@ export default function ChatSidebar({
                     </span>
                   </span>
                 </button>
-                {user.role === 'admin' && !room.isDefault && !room.isStaff && (
+                {hasAdminAccess(user) && !room.isDefault && !room.isStaff && (
                   <button
                     type="button"
                     onClick={() => onDeleteRoom(room)}
@@ -253,7 +256,7 @@ export default function ChatSidebar({
                 )}
               </div>
             ))}
-            {user.role === 'admin' && (
+            {hasAdminAccess(user) && (
               <button
                 onClick={onOpenRoomCreate}
                 className="mx-2 mt-2 w-[calc(100%-1rem)] rounded-xl border border-dashed border-white/[0.12] py-2.5 text-xs text-[#c9a276] hover:border-amber-300/30 hover:bg-amber-300/[0.04]"
@@ -396,7 +399,7 @@ export default function ChatSidebar({
                 </div>
               )}
             </div>
-            {user.role === 'admin' && (
+            {hasAdminAccess(user) && (
               <Link
                 href="/admin"
                 onClick={() => {
@@ -407,7 +410,7 @@ export default function ChatSidebar({
                     // Ignore storage restrictions.
                   }
                 }}
-                title="Owner panel"
+                title="Admin panel"
                 className="rounded-lg p-1.5 text-[#8b867f] transition-colors hover:bg-white/[0.05] hover:text-[#f1ae62]"
               >
                 <Shield className="h-3.5 w-3.5" />

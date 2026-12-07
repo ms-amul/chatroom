@@ -3,6 +3,7 @@
 import type { ReactNode, RefObject } from 'react';
 import { Cake, LoaderCircle, MessageCircle, Settings2 } from 'lucide-react';
 import type { ChatroomUser } from '@/app/components/AuthPanel';
+import { hasAdminAccess } from '@/lib/badges';
 import type { ReplyQuote } from '@/lib/reply';
 import MessageThread, { TypingIndicator } from './MessageThread';
 import { RoomGlyph, type ChatMessage, type ChatRoomInfo, type Contact, type LiveMedia, type SharedYouTube } from './types';
@@ -93,7 +94,7 @@ export default function RoomWorkspace({
             </p>
           </div>
         </div>
-        {(selectedRoom.isDefault || user.role === 'admin') && (
+        {(selectedRoom.isDefault || hasAdminAccess(user)) && (
           <div className="ios-glass-pill pointer-events-auto flex shrink-0 items-center gap-0.5 rounded-full p-1">
             {selectedRoom.isDefault && (
               <button
@@ -106,8 +107,8 @@ export default function RoomWorkspace({
                 <Cake className="h-3.5 w-3.5" />
               </button>
             )}
-            {selectedRoom.isDefault && user.role === 'admin' && <span aria-hidden="true" className="h-4 w-px bg-amber-300/20" />}
-            {user.role === 'admin' && (
+            {selectedRoom.isDefault && hasAdminAccess(user) && <span aria-hidden="true" className="h-4 w-px bg-amber-300/20" />}
+            {hasAdminAccess(user) && (
               <button
                 type="button"
                 onClick={() => onOpenRoomSettings(selectedRoom)}

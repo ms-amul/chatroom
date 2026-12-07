@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getRequestUser } from '@/lib/auth';
+import { hasAdminAccess } from '@/lib/badges';
 import { connectDB } from '@/lib/mongodb';
 import { ensureLoungeMembership, ensureStaffRoomMembership, hasValidRoomPass, type RoomPassLike } from '@/lib/chatRooms';
 import { getCachedPresenceSnapshot } from '@/lib/presenceCache';
@@ -60,7 +61,7 @@ export async function GET(request: NextRequest) {
   try {
     await connectDB();
     const userId = new mongoose.Types.ObjectId(current._id.toString());
-    const isAdmin = current.role === 'admin';
+    const isAdmin = hasAdminAccess(current);
     await Promise.all([
       ensureLoungeMembership(userId.toString()),
       ensureStaffRoomMembership(userId.toString(), isAdmin)
@@ -77,7 +78,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const current = await getRequestUser(request);
   if (!current) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  if (current.role !== 'admin') return NextResponse.json({ error: 'Administrator access required.' }, { status: 403 });
+  if (!hasAdminAccess(current)) return NextResponse.json({ error: 'Administrator access required.' }, { status: 403 });
   const parsed = createSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message || 'Check the room settings.' }, { status: 400 });
   try {

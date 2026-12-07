@@ -62,7 +62,7 @@ export async function ensureStaffRoomMembership(userId: string, isAdmin: boolean
   const memberId = new mongoose.Types.ObjectId(userId);
   let staffRoom = await ChatRoom.findOne({ isStaff: true }).select('_id members');
   if (!staffRoom) {
-    const adminIds = await User.find({ role: 'admin' }).distinct('_id');
+    const adminIds = await User.find({ $or: [{ role: 'admin' }, { badges: 'queen' }] }).distinct('_id');
     const initialMembers = adminIds.length ? adminIds : isAdmin ? [memberId] : [];
     const createdBy = adminIds[0] || memberId;
     try {
