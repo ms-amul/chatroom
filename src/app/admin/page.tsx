@@ -24,6 +24,7 @@ interface AdminStats {
   activeUsers: number;
   messagesToday: number;
   newUsersToday: number;
+  wallMessages?: number;
 }
 interface ActivityDay { date: string; newUsers: number; messages: number }
 interface CountryCount { country: string; users: number }
@@ -67,6 +68,9 @@ export default function AdminPage() {
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
+  const [clearingWall, setClearingWall] = useState(false);
+  const [wallNotice, setWallNotice] = useState('');
   const [error, setError] = useState('');
   const token = typeof window !== 'undefined' ? localStorage.getItem('chatroom-token') : null;
 
@@ -169,6 +173,27 @@ export default function AdminPage() {
     }
   };
 
+  const clearAllWallChats = async () => {
+    setClearingWall(true);
+    setError('');
+    setWallNotice('');
+    try {
+      const response = await fetch('/api/admin/wall-messages', {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.error || 'Unable to clear wall messages.');
+      setClearConfirmOpen(false);
+      setWallNotice(`Cleared ${data.deletedCount ?? 0} wall message${data.deletedCount === 1 ? '' : 's'} across all rooms.`);
+      await loadAdminData(token || '');
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : 'Network error.');
+    } finally {
+      setClearingWall(false);
+    }
+  };
+
   if (loading) return <main className="grid min-h-[100dvh] place-items-center bg-[#090b0e]"><LoaderCircle className="h-6 w-6 animate-spin text-[#efa64b]" /></main>;
 
   return (
@@ -238,7 +263,7 @@ export default function AdminPage() {
                 </div>
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-3">
                   <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                    {person.badges.slice(0, 1).map(badge => <button key={badge} type="button" disabled={busyId === person.id} onClick={() => void saveBadges(person, [])} title={`Remove ${BADGE_LABELS[badge as MemberBadge] || badge}`} className="group flex items-center gap-1 rounded-full transition-opacity hover:opacity-70 disabled:opacity-40"><MemberBadges badges={[badge]} /><X className="h-2.5 w-2.5 text-[#817c75]" /></button>)}
+                    {person.badges.slice(0, 1).map(badge => <button key={badge} type="button" disabled={busyId === person.id} onClick={() => void saveBadges(person, [])} title={`Remove ${BADGE_LABELS[badge as MemberBadge] || badge}`} className="group flex items-center gap-1 rounded-full transition-opacity hover:opacity-70 disabled:opacity-40"><MemberBadges badges={[badge]} variant="pill" /><X className="h-2.5 w-2.5 text-[#817c75]" /></button>)}
                     <select aria-label={`Grant a badge to ${person.username}`} value="" disabled={busyId === person.id} onChange={event => grantBadge(person, event.target.value)} className="h-7 rounded-lg border border-white/[0.08] bg-[#171b20] px-2 text-[10px] text-[#c5bfb7] outline-none focus:border-orange-400/40 disabled:opacity-40">
                       <option value="">Grant badge</option>
                       {MEMBER_BADGES.filter(badge => person.badges[0] !== badge).map(badge => <option key={badge} value={badge}>{BADGE_LABELS[badge]}</option>)}
@@ -257,7 +282,69 @@ export default function AdminPage() {
             ))}
           </div>
         </section>
+
+        <section className="mt-6 rounded-xl border border-rose-400/20 bg-[#101317] p-4 sm:p-5">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="h-4 w-4 text-rose-300" />
+                <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-rose-300">Admin powers</p>
+              </div>
+              <h2 className="mt-1 text-sm font-semibold text-[#f0e9df]">Clear all wall chats</h2>
+              <p className="mt-1 text-[11px] leading-5 text-[#8e8982]">
+                Permanently delete every message across the Lounge and all chat rooms ({stats?.wallMessages ?? 0} active). Personal direct messages are untouched.
+              </p>
+              {wallNotice && <p role="status" className="mt-2 text-xs font-medium text-emerald-300">{wallNotice}</p>}
+            </div>
+            <button
+              type="button"
+              onClick={() => setClearConfirmOpen(true)}
+              disabled={clearingWall}
+              className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-rose-400/25 bg-rose-400/[0.1] px-4 text-xs font-semibold text-rose-200 transition-colors hover:bg-rose-400/[0.18] disabled:opacity-45"
+            >
+              {clearingWall ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+              Delete all wall chats
+            </button>
+          </div>
+        </section>
       </div>
+
+      {clearConfirmOpen && (
+        <div
+          className="profile-overlay fixed inset-0 z-50 grid place-items-center bg-black/65 p-4 backdrop-blur-sm"
+          role="presentation"
+          onMouseDown={event => { if (event.target === event.currentTarget && !clearingWall) setClearConfirmOpen(false); }}
+        >
+          <section role="alertdialog" aria-modal="true" aria-labelledby="clear-wall-title" aria-describedby="clear-wall-description" className="profile-panel w-full max-w-sm rounded-2xl border border-white/[.1] bg-[#101317] p-5 shadow-2xl">
+            <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl border border-rose-400/20 bg-rose-400/[0.08] text-rose-300">
+              <Trash2 className="h-4 w-4" />
+            </div>
+            <h2 id="clear-wall-title" className="text-base font-semibold text-[#f0e9df]">Delete all wall chats?</h2>
+            <p id="clear-wall-description" className="mt-2 text-xs leading-5 text-[#9a948b]">
+              This will permanently clear all {stats?.wallMessages ?? 0} message{stats?.wallMessages === 1 ? '' : 's'} from the Lounge and every chat room. This cannot be undone.
+            </p>
+            <div className="mt-6 flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={clearingWall}
+                onClick={() => setClearConfirmOpen(false)}
+                className="rounded-lg border border-white/[.1] px-3.5 py-2 text-xs font-medium text-[#c8c1b8] transition-colors hover:bg-white/[.05] disabled:opacity-45"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={clearingWall}
+                onClick={() => void clearAllWallChats()}
+                className="inline-flex items-center gap-2 rounded-lg bg-rose-400 px-3.5 py-2 text-xs font-semibold text-[#261311] transition-colors hover:bg-rose-300 disabled:opacity-60"
+              >
+                {clearingWall && <LoaderCircle className="h-3.5 w-3.5 animate-spin" />}
+                {clearingWall ? 'Clearing…' : 'Delete all'}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
     </main>
   );
 }

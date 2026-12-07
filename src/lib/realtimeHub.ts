@@ -64,3 +64,9 @@ export function broadcastRoomMessage(roomId: string, message: {
     }
   }
 }
+
+export function broadcastWallCleared() {
+  for (const peer of localPeers.values()) {
+    sendSocketEvent(peer.socket, { type: 'rooms:cleared' });
+  }
+}

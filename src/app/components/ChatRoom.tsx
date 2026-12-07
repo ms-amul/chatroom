@@ -3,7 +3,7 @@
 import { FormEvent, KeyboardEvent, PointerEvent as ReactPointerEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
-  AudioLines, Bell, BookOpen, Cake, ChevronLeft, CirclePlay as Youtube, Code2, Coffee, Gamepad2, GripHorizontal, Hash, Heart, ImagePlus, Lightbulb,
+  AudioLines, Bell, BookOpen, Cake, Check, ChevronLeft, CirclePlay as Youtube, Code2, Coffee, Gamepad2, GripHorizontal, Hash, Heart, ImagePlus,
   LoaderCircle, LockKeyhole, Menu, Music2, LogOut, MapPin, MessageCircle, Minimize2, MoreHorizontal, Pencil, Play,
   Search, Send, Settings2, Shield, Sparkles, Sun, Moon, Monitor, Trash2, UserRound, X
 } from 'lucide-react';
@@ -153,6 +153,8 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
   const [usernameDraft, setUsernameDraft] = useState('');
   const [birthDateDraft, setBirthDateDraft] = useState('');
   const [profileSaving, setProfileSaving] = useState(false);
+  const [profileSaved, setProfileSaved] = useState(false);
+  const profileCloseTimerRef = useRef<number | null>(null);
   const [draft, setDraft] = useState('');
   const [socketStatus, setSocketStatus] = useState<'connecting' | 'connected' | 'disconnected' | 'unconfigured'>('connecting');
   const [socketIssue, setSocketIssue] = useState('');
@@ -467,7 +469,12 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
           const response = await fetch(`/api/chat/rooms/${roomId}/messages`, { headers: { Authorization: `Bearer ${token}` } });
           const data = await response.json();
           if (!cancelled && data.success && Array.isArray(data.messages)) {
-            setRoomMessages(current => ({ ...current, [roomId]: mergeThreadMessages(current[roomId] || [], data.messages, roomId) }));
+            setRoomMessages(current => ({
+              ...current,
+              [roomId]: data.messages.length === 0
+                ? (current[roomId] || []).filter(item => Boolean(item.media))
+                : mergeThreadMessages(current[roomId] || [], data.messages, roomId)
+            }));
           }
         }
         const convResponse = await fetch('/api/chat/conversations', { headers: { Authorization: `Bearer ${token}` } });
@@ -577,6 +584,8 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
               handleIncomingMessage(message.message);
             } else if (message.type === 'room:message') {
               handleRoomMessage(message.roomId, message.message);
+            } else if (message.type === 'rooms:cleared') {
+              setRoomMessages({});
             } else if (message.type === 'media:live') {
               const mediaMessage: ChatMessage = { id: message.media.id, senderId: message.senderId, recipientId: message.recipientId || '', senderUsername: message.senderUsername, text: '', sentAt: message.sentAt, roomId: message.roomId || undefined, media: message.media };
               if (message.roomId) {
@@ -843,7 +852,21 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
     if (activeRoomId === room.id) { activeRoomIdRef.current = null; setActiveRoomId(null); setRoomMessages(current => { const next = { ...current }; delete next[room.id]; return next; }); }
   };
 
+  const closeProfileModal = useCallback(() => {
+    if (profileCloseTimerRef.current) {
+      window.clearTimeout(profileCloseTimerRef.current);
+      profileCloseTimerRef.current = null;
+    }
+    setProfileSaved(false);
+    setProfileTarget(null);
+  }, []);
+
   const openProfile = async (userId: string) => {
+    if (profileCloseTimerRef.current) {
+      window.clearTimeout(profileCloseTimerRef.current);
+      profileCloseTimerRef.current = null;
+    }
+    setProfileSaved(false);
     setProfileTarget(userId);
     setProfileDetails(null);
     setProfileError('');
@@ -872,7 +895,9 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
 
   const saveProfile = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (profileSaving || profileSaved) return;
     setProfileSaving(true);
+    setProfileSaved(false);
     setProfileError('');
     try {
       const response = await fetch('/api/profile', {
@@ -885,6 +910,12 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       setProfileDetails(data.profile);
       setUser(current => current ? { ...current, ...data.profile } : current);
       setContacts(current => current.map(contact => contact.id === data.profile.id ? { ...contact, username: data.profile.username, profileImage: data.profile.profileImage } : contact));
+      setProfileSaved(true);
+      profileCloseTimerRef.current = window.setTimeout(() => {
+        profileCloseTimerRef.current = null;
+        setProfileSaved(false);
+        setProfileTarget(null);
+      }, 650);
     } catch (error) {
       setProfileError(error instanceof Error ? error.message : 'Unable to save profile.');
     } finally {
@@ -1074,7 +1105,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
     <main className="chat-shell relative flex h-[100dvh] overflow-hidden bg-[#090b0e] text-[#eee9e2]">
       {sidebarOpen && <button className="fixed inset-0 z-30 cursor-default bg-black/60 backdrop-blur-[2px] md:hidden" aria-label="Close sidebar" onClick={() => setSidebarOpen(false)} />}
       <aside className={`chat-sidebar fixed inset-y-0 left-0 z-40 flex w-[min(88vw,360px)] shrink-0 flex-col border-r border-white/[0.08] bg-[#0f1216] shadow-[24px_0_80px_rgba(0,0,0,.45)] transition-transform duration-300 md:relative md:translate-x-0 md:shadow-none ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
-        {sidebarOpen && <button type="button" onClick={() => setSidebarOpen(false)} aria-label="Close sidebar" title="Close sidebar" className="absolute -right-4 top-[62%] z-50 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-xl border border-white/[0.12] bg-[#20252b] text-[#c8c1b8] shadow-lg transition-colors hover:bg-[#30363e] hover:text-white md:hidden"><span aria-hidden="true" className="-mt-0.5 text-2xl font-light leading-none">‹</span></button>}
+        {sidebarOpen && <button type="button" onClick={() => setSidebarOpen(false)} aria-label="Close sidebar" title="Close sidebar" className="absolute -right-4 bottom-[58px] z-50 grid h-9 w-9 place-items-center rounded-xl border border-white/[0.12] bg-[#20252b] text-[#c8c1b8] shadow-lg transition-colors hover:bg-[#30363e] hover:text-white md:hidden"><span aria-hidden="true" className="-mt-0.5 text-2xl font-light leading-none">‹</span></button>}
         <div className="shrink-0 px-4 pb-3 pt-5">
           <label className="relative block">
             <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#77736d]" />
@@ -1133,47 +1164,46 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
             </div>
           ) : visibleContacts.map(contact => {
             const active = selectedId === contact.id;
-            const hasBadge = Boolean(contact.badges?.length || contact.role === 'admin');
             return (
-              <div key={contact.id} data-active={active} className="user-list-card mb-1.5 flex min-h-[60px] items-center gap-3 rounded-xl px-3 py-2 transition-colors">
+              <div key={contact.id} data-active={active} className="user-list-card mb-1 flex min-h-[44px] items-center gap-2.5 rounded-xl px-2.5 py-1.5 transition-colors">
                 <button type="button" onClick={() => void openProfile(contact.id)} className="relative inline-flex shrink-0 items-center justify-center rounded-full" aria-label={`View ${contact.username}'s profile`}>
-                  <UserAvatar username={contact.username} src={contact.profileImage} size="md" />
-                  <span className={"absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-[#0f1216] " + (onlineIds.has(contact.id) ? "bg-emerald-400" : "bg-[#77736d]")} />
+                  <UserAvatar username={contact.username} src={contact.profileImage} size="sm" />
+                  <span className={"absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-[#0f1216] " + (onlineIds.has(contact.id) ? "bg-emerald-400" : "bg-[#77736d]")} />
                 </button>
-                <button onClick={() => openConversation(contact)} className="flex min-w-0 flex-1 items-center justify-between gap-2 py-0.5 text-left">
-                  <span className="flex min-w-0 flex-1 flex-col items-start justify-center gap-0.5 overflow-hidden">
-                    {hasBadge && <MemberBadges badges={contact.badges} role={contact.role} />}
-                    <span className="block w-full truncate text-sm font-semibold leading-snug text-[#e7e1d9]">{contact.username}</span>
+                <button onClick={() => openConversation(contact)} className="flex min-w-0 flex-1 items-center justify-between gap-2 text-left">
+                  <span className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden">
+                    <MemberBadges badges={contact.badges} role={contact.role} size="xs" />
+                    <span className="min-w-0 truncate text-[13px] font-medium leading-tight text-[#e7e1d9]">{contact.username}</span>
                   </span>
-                  {contact.unreadCount > 0 && <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-amber-400 px-1 text-[10px] font-bold text-[#25170c]" aria-label={contact.unreadCount + ' unread messages'}>{contact.unreadCount}</span>}
+                  {contact.unreadCount > 0 && <span className="flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-amber-400 px-1 text-[9px] font-bold text-[#25170c]" aria-label={contact.unreadCount + ' unread messages'}>{contact.unreadCount}</span>}
                 </button>
               </div>
             );
           })}
         </div></>}
 
-        <footer className="relative flex shrink-0 items-center justify-between gap-2 border-t border-white/[0.07] px-4 py-3">
-          <button type="button" onClick={() => void openProfile(user.id)} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl py-0.5 text-left transition-opacity hover:opacity-80" aria-label="View your profile">
-            <UserAvatar username={user.username} src={user.profileImage} size="md" />
-            <span className="flex min-w-0 flex-1 flex-col items-start gap-0.5 overflow-hidden">
-              {(user.badges?.length || user.role === 'admin') ? <span className="flex"><MemberBadges badges={user.badges} role={user.role} /></span> : null}
-              <span className="block max-w-full truncate text-sm font-semibold leading-tight text-[#d3cdc4]">{user.username}</span>
+        <footer className="relative flex shrink-0 items-center justify-between gap-2 border-t border-white/[0.07] px-3 py-2">
+          <button type="button" onClick={() => void openProfile(user.id)} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg py-0.5 text-left transition-opacity hover:opacity-80" aria-label="View your profile">
+            <UserAvatar username={user.username} src={user.profileImage} size="sm" />
+            <span className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden">
+              <MemberBadges badges={user.badges} role={user.role} size="xs" />
+              <span className="min-w-0 truncate text-[13px] font-semibold leading-tight text-[#d3cdc4]">{user.username}</span>
             </span>
           </button>
-          <div className="flex shrink-0 items-center gap-1">
-            <button type="button" onClick={() => void openProfile(user.id)} aria-label="Edit profile" title="Edit profile" className="rounded-lg p-2 text-[#8b867f] transition-colors hover:bg-white/[0.05] hover:text-[#f1ae62]">
-              <Pencil className="h-4 w-4" />
+          <div className="flex shrink-0 items-center gap-0.5">
+            <button type="button" onClick={() => void openProfile(user.id)} aria-label="Edit profile" title="Edit profile" className="rounded-lg p-1.5 text-[#8b867f] transition-colors hover:bg-white/[0.05] hover:text-[#f1ae62]">
+              <Pencil className="h-3.5 w-3.5" />
             </button>
             <div className="relative">
-              <button type="button" onClick={() => setThemeMenuOpen(open => !open)} aria-label="Choose theme" aria-expanded={themeMenuOpen} title="Choose theme" className="theme-toggle rounded-lg p-2 text-[#8b867f] transition-colors hover:bg-white/[0.05] hover:text-[#f1ae62]">
-                {theme === 'system' ? <Monitor className="theme-toggle-icon h-4 w-4" /> : theme === 'light' ? <Sun className="theme-toggle-icon h-4 w-4" /> : <Moon className="theme-toggle-icon h-4 w-4" />}
+              <button type="button" onClick={() => setThemeMenuOpen(open => !open)} aria-label="Choose theme" aria-expanded={themeMenuOpen} title="Choose theme" className="theme-toggle rounded-lg p-1.5 text-[#8b867f] transition-colors hover:bg-white/[0.05] hover:text-[#f1ae62]">
+                {theme === 'system' ? <Monitor className="theme-toggle-icon h-3.5 w-3.5" /> : theme === 'light' ? <Sun className="theme-toggle-icon h-3.5 w-3.5" /> : <Moon className="theme-toggle-icon h-3.5 w-3.5" />}
               </button>
-              {themeMenuOpen && <div role="menu" aria-label="Theme" className="theme-menu absolute bottom-14 right-0 z-40 w-44 space-y-1.5 rounded-2xl border border-white/[0.12] bg-[#15181d]/90 p-2.5 shadow-2xl backdrop-blur-2xl">
+              {themeMenuOpen && <div role="menu" aria-label="Theme" className="theme-menu absolute bottom-12 right-0 z-40 w-44 space-y-1.5 rounded-2xl border border-white/[0.12] bg-[#15181d]/90 p-2.5 shadow-2xl backdrop-blur-2xl">
                 {([['light', Sun, 'Light'], ['dark', Moon, 'Dark'], ['system', Monitor, 'System']] as const).map(([value, Icon, label]) => <button key={value} type="button" role="menuitemradio" aria-checked={theme === value} onClick={() => { setTheme(value); setThemeMenuOpen(false); }} className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs transition-colors ${theme === value ? 'bg-amber-300/[0.12] text-[#efbd83]' : 'text-[#c2bcb4] hover:bg-white/[0.06]'}`}><Icon className="h-3.5 w-3.5" />{label}{theme === value && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-amber-300" />}</button>)}
               </div>}
             </div>
-            {user.role === 'admin' && <Link href="/admin" title="Owner panel" className="rounded-lg p-2 text-[#8b867f] transition-colors hover:bg-white/[0.05] hover:text-[#f1ae62]"><Shield className="h-4 w-4" /></Link>}
-            <button onClick={() => setLogoutConfirmOpen(true)} aria-label="Log out" title="Log out" className="rounded-lg p-2 text-[#8b867f] transition-colors hover:bg-white/[0.05] hover:text-rose-300"><LogOut className="h-4 w-4" /></button>
+            {user.role === 'admin' && <Link href="/admin" title="Owner panel" className="rounded-lg p-1.5 text-[#8b867f] transition-colors hover:bg-white/[0.05] hover:text-[#f1ae62]"><Shield className="h-3.5 w-3.5" /></Link>}
+            <button onClick={() => setLogoutConfirmOpen(true)} aria-label="Log out" title="Log out" className="rounded-lg p-1.5 text-[#8b867f] transition-colors hover:bg-white/[0.05] hover:text-rose-300"><LogOut className="h-3.5 w-3.5" /></button>
           </div>
         </footer>
       </aside>
@@ -1247,21 +1277,20 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
         )}
         {selectedContact || selectedRoom ? (
           <>
-            <header className="flex min-h-14 shrink-0 items-center gap-2.5 border-b border-white/[0.07] bg-[#0f1216] px-2.5 py-1.5 sm:px-5">
-              <button onClick={() => setSidebarOpen(true)} className="rounded-lg p-1.5 text-[#99928a] hover:bg-white/[0.05] md:hidden" aria-label="Open sidebar"><Menu className="h-4 w-4" /></button>
+            <header className="flex min-h-14 shrink-0 items-center gap-3 border-b border-white/[0.07] bg-[#0f1216] px-4 py-2 sm:px-5">
               {selectedContact ? <button type="button" onClick={() => void openProfile(selectedContact.id)} className="relative inline-flex shrink-0 items-center justify-center rounded-full" aria-label={`View ${selectedContact.username}'s profile`}>
                 <UserAvatar username={selectedContact.username} src={selectedContact.profileImage} size="sm" />
                 <span className={"absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-[#0f1216] " + (onlineIds.has(selectedContact.id) ? "bg-emerald-400" : "bg-[#77736d]")} />
               </button> : <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-white/[0.07] bg-white/[0.03] text-[#e7ae6b]"><RoomGlyph icon={selectedRoom!.icon} className="h-3.5 w-3.5" /></span>}
               <div className="min-w-0 flex-1">
                 {selectedContact ? (
-                  <div className="flex min-w-0 items-center justify-between gap-2">
-                    <button type="button" onClick={() => void openProfile(selectedContact.id)} className="min-w-0 flex-1 text-left">
-                      <h2 className="truncate text-sm font-semibold leading-tight">{selectedContact.username}</h2>
-                      <p className={"mt-0.5 truncate text-[9px] leading-tight " + (onlineIds.has(selectedContact.id) ? "text-emerald-400" : "text-[#8b867f]")}>{onlineIds.has(selectedContact.id) ? "Online now" : lastSeenLabel(selectedContact.lastActive)}</p>
-                    </button>
-                    {(selectedContact.badges?.length || selectedContact.role === 'admin') ? <span className="flex shrink-0 items-center"><MemberBadges badges={selectedContact.badges} role={selectedContact.role} /></span> : null}
-                  </div>
+                  <button type="button" onClick={() => void openProfile(selectedContact.id)} className="block min-w-0 max-w-full text-left">
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <MemberBadges badges={selectedContact.badges} role={selectedContact.role} />
+                      <h2 className="min-w-0 truncate text-sm font-semibold leading-tight">{selectedContact.username}</h2>
+                    </span>
+                    <p className={"mt-0.5 truncate text-[9px] leading-tight " + (onlineIds.has(selectedContact.id) ? "text-emerald-400" : "text-[#8b867f]")}>{onlineIds.has(selectedContact.id) ? "Online now" : lastSeenLabel(selectedContact.lastActive)}</p>
+                  </button>
                 ) : (
                   <><h2 className="truncate text-sm font-semibold leading-tight">{selectedRoom!.name}</h2><p className="mt-0.5 truncate text-[9px] leading-tight text-[#8b867f]">{selectedRoom!.onlineCount} online{selectedRoom!.visibility === 'private' ? ' · Private room' : ''}</p></>
                 )}
@@ -1291,7 +1320,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
                         return (
                           <div key={message.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
                             <div className={`max-w-[86%] break-words rounded-xl px-3 py-1.5 sm:max-w-[70%] ${mine ? 'sent-message-bubble rounded-br-md' : 'received-message-bubble rounded-bl-md border border-white/[0.06] bg-[#171b20] text-[#e8e1d9]'}`}>
-                              {selectedRoom && <div className="mb-1 flex min-w-0 items-center gap-1.5">{!mine && <button type="button" onClick={() => void openProfile(message.senderId)} className="inline-flex shrink-0 items-center justify-center rounded-full" aria-label={`View ${message.senderUsername}'s profile`}><UserAvatar username={message.senderUsername} src={contacts.find(contact => contact.id === message.senderId)?.profileImage} size="xxs" /></button>}<button type="button" onClick={() => !mine && void openProfile(message.senderId)} disabled={mine} className={`min-w-0 max-w-[150px] truncate text-[11px] font-semibold leading-none sm:max-w-[220px] ${mine ? 'sent-message-name' : 'text-[#bd9d78] hover:underline'}`}>{mine ? 'You' : message.senderUsername}</button><MemberBadges badges={mine ? user.badges : contacts.find(contact => contact.id === message.senderId)?.badges} role={mine ? user.role : contacts.find(contact => contact.id === message.senderId)?.role} /></div>}
+                              {selectedRoom && <div className="mb-1 flex min-w-0 items-center gap-1.5">{!mine && <button type="button" onClick={() => void openProfile(message.senderId)} className="inline-flex shrink-0 items-center justify-center rounded-full" aria-label={`View ${message.senderUsername}'s profile`}><UserAvatar username={message.senderUsername} src={contacts.find(contact => contact.id === message.senderId)?.profileImage} size="xxs" /></button>}<MemberBadges badges={mine ? user.badges : contacts.find(contact => contact.id === message.senderId)?.badges} role={mine ? user.role : contacts.find(contact => contact.id === message.senderId)?.role} size="xs" /><button type="button" onClick={() => !mine && void openProfile(message.senderId)} disabled={mine} className={`inline-flex min-w-0 max-w-[150px] items-center text-[11px] font-semibold leading-normal sm:max-w-[220px] ${mine ? 'sent-message-name' : 'text-[#bd9d78] hover:underline'}`}><span className="truncate">{mine ? 'You' : message.senderUsername}</span></button></div>}
                               <div className="flex items-end gap-2">
                               <div className="min-w-0 flex-1">
                                 {message.text && (youtubeVideoId(message.text.trim()) ? <button type="button" onClick={() => setYoutubePreview({ videoId: youtubeVideoId(message.text.trim())!, title: 'YouTube video' })} className="youtube-link-card mt-1 flex w-[min(68vw,280px)] items-center gap-3 overflow-hidden rounded-xl border border-current/10 bg-black/[.06] p-2 text-left"><img src={`https://i.ytimg.com/vi/${youtubeVideoId(message.text.trim())}/mqdefault.jpg`} alt="" className="aspect-video w-24 rounded-lg object-cover" /><span className="min-w-0 flex-1"><span className="block text-[11px] font-semibold">YouTube video</span><span className="mt-1 block truncate text-[9px] opacity-70">Tap to preview · {message.text.trim()}</span></span><Play className="h-4 w-4 shrink-0" /></button> : <p className="whitespace-pre-wrap text-sm leading-5">{message.text}</p>)}
@@ -1314,7 +1343,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
               </div>
             </div>
 
-            <div className="shrink-0 border-t border-white/[0.07] bg-[#0f1216] px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:px-6 sm:pb-4">
+            <div className="shrink-0 border-t border-white/[0.07] bg-[#0f1216] px-3 pb-[max(0.625rem,env(safe-area-inset-bottom))] pt-2.5 sm:px-6 sm:pb-3.5">
               <form onSubmit={sendMessage} className="mx-auto max-w-3xl">
                   <input ref={imageInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="hidden" onChange={event => { sendLiveMedia(event.target.files?.[0]); event.currentTarget.value = ''; }} />
                   <input ref={audioInputRef} type="file" accept="audio/webm,audio/mp4,audio/mpeg,audio/ogg,audio/wav,audio/x-wav" className="hidden" onChange={event => { sendLiveMedia(event.target.files?.[0]); event.currentTarget.value = ''; }} />
@@ -1333,9 +1362,20 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
                       <Send className="h-4 w-4" />
                     </button>
                   </div>
-                                    <div className="flex items-center justify-between px-2 pt-1 text-[9px] text-[#8b867f]">
-                    <span className="hidden sm:inline">Enter to send <span className="text-[#625e58]">&middot;</span> Shift + Enter for a new line</span>
-                    <span className="tabular-nums sm:ml-auto">{draft.length}<span className="text-[#625e58]">/2000</span></span>
+                  <div className="flex items-center justify-between gap-2 px-1 pt-1.5 text-[9px] text-[#8b867f]">
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setSidebarOpen(true)}
+                        aria-label="Open sidebar"
+                        title="Open chats and rooms"
+                        className="composer-menu-btn inline-flex h-[22px] w-7 items-center justify-center rounded-md border border-amber-300/20 text-[#e8bd8d] transition-all hover:border-amber-300/40 active:scale-95 md:hidden"
+                      >
+                        <Menu className="h-3 w-3 stroke-[2.2]" />
+                      </button>
+                      <span className="hidden sm:inline">Enter to send <span className="text-[#625e58]">&middot;</span> Shift + Enter for a new line</span>
+                    </div>
+                    <span className="ml-auto tabular-nums">{draft.length}<span className="text-[#625e58]">/2000</span></span>
                   </div>
               </form>
             </div>
@@ -1403,18 +1443,18 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       )}
       {logoutConfirmOpen && <div className="profile-overlay fixed inset-0 z-[80] grid place-items-center bg-black/60 p-4 backdrop-blur-sm" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setLogoutConfirmOpen(false); }}><section role="alertdialog" aria-modal="true" aria-labelledby="logout-title" aria-describedby="logout-description" className="profile-panel w-full max-w-sm rounded-2xl border border-white/[.1] bg-[#101317] p-5 shadow-2xl"><div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl border border-rose-300/15 bg-rose-300/[.07] text-rose-200"><LogOut className="h-4 w-4" /></div><h2 id="logout-title" className="text-base font-semibold">Sign out of Goszip?</h2><p id="logout-description" className="mt-2 text-xs leading-5 text-[#9a948b]">You can sign back in whenever you’re ready.</p><div className="mt-6 flex justify-end gap-2"><button type="button" onClick={() => setLogoutConfirmOpen(false)} className="rounded-lg border border-white/[.1] px-3.5 py-2 text-xs font-medium text-[#c8c1b8] transition-colors hover:bg-white/[.05]">Stay signed in</button><button type="button" onClick={logout} className="rounded-lg bg-rose-400/90 px-3.5 py-2 text-xs font-semibold text-[#261311] transition-colors hover:bg-rose-300">Sign out</button></div></section></div>}
       {profileTarget && (
-        <div className="profile-overlay fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-0 backdrop-blur-sm sm:items-center sm:p-5" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setProfileTarget(null); }}>
+        <div className="profile-overlay fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-0 backdrop-blur-sm sm:items-center sm:p-5" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget && !profileSaving) closeProfileModal(); }}>
           <section role="dialog" aria-modal="true" aria-labelledby="profile-title" className="profile-panel max-h-[92dvh] w-full overflow-y-auto rounded-t-3xl border border-white/[0.09] bg-[#101317] shadow-[0_28px_100px_rgba(0,0,0,0.55)] sm:max-w-lg sm:rounded-3xl">
             <header className="sticky top-0 z-10 flex items-center justify-between border-b border-white/[0.07] bg-[#101317]/95 px-5 py-4 backdrop-blur-xl sm:px-6">
               <div><p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-[#c8874e]">Member profile</p><h2 id="profile-title" className="mt-1 text-sm font-semibold text-[#eee9e2]">{profileTarget === user.id ? 'Your profile' : 'About this member'}</h2></div>
-              <button onClick={() => setProfileTarget(null)} className="rounded-xl border border-white/[0.08] p-2 text-[#aaa39a] transition-colors hover:bg-white/[0.05] hover:text-white" aria-label="Close profile"><X className="h-4 w-4" /></button>
+              <button onClick={closeProfileModal} disabled={profileSaving} className="rounded-xl border border-white/[0.08] p-2 text-[#aaa39a] transition-colors hover:bg-white/[0.05] hover:text-white disabled:opacity-40" aria-label="Close profile"><X className="h-4 w-4" /></button>
             </header>
             {profileLoading ? <div className="grid min-h-56 place-items-center"><LoaderCircle className="h-5 w-5 animate-spin text-[#efa64b]" /></div> : profileError && !profileDetails ? <p role="alert" className="p-6 text-sm text-rose-300">{profileError}</p> : profileDetails && (
               <div className="space-y-5 p-5 sm:p-6">
-                <div className="flex flex-col items-center gap-3 text-center">
+                <div className="flex flex-col items-center gap-2.5 text-center">
                   <UserAvatar username={profileTarget === user.id ? (usernameDraft || profileDetails.username) : profileDetails.username} src={profileTarget === user.id ? profileImageDraft : profileDetails.profileImage} size="profile" className="ring-4 ring-white/[0.06] shadow-[0_12px_40px_rgba(0,0,0,.22)]" />
-                  {(profileDetails.badges?.length || profileDetails.role === 'admin') ? <MemberBadges badges={profileDetails.badges} role={profileDetails.role} /> : null}
                   <h3 className="max-w-full break-all text-xl font-semibold text-[#f0e9df]">{profileDetails.username}</h3>
+                  {(profileDetails.badges?.length || profileDetails.role === 'admin') ? <MemberBadges badges={profileDetails.badges} role={profileDetails.role} variant="pill" /> : null}
                 </div>
 
                 {profileTarget === user.id ? (
@@ -1423,11 +1463,27 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
                     <ProfileImagePicker username={usernameDraft || profileDetails.username} value={profileImageDraft} onChange={setProfileImageDraft} showPreview={false} />
                     <label className="block"><span className="mb-1.5 block text-[11px] font-medium text-[#c5bfb7]">Date of birth</span><input type="date" value={birthDateDraft} onChange={event => setBirthDateDraft(event.target.value)} max={new Date().toISOString().slice(0, 10)} className="h-10 w-full rounded-xl border border-white/[0.08] bg-[#171b20] px-3 text-xs text-[#eee9e2] outline-none focus:border-orange-400/50" /><span className="mt-1.5 block text-[10px] leading-4 text-[#77736d]">Only the month and day appear on the Lounge birthday wall. Your birth year stays private.</span></label>
                     {profileError && <p role="alert" className="text-xs text-rose-300">{profileError}</p>}
-                    <button disabled={profileSaving} className="flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-300 to-orange-500 text-xs font-semibold text-[#28180d] shadow-sm transition-[filter] hover:brightness-110 disabled:opacity-50">{profileSaving ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Pencil className="h-3.5 w-3.5" />}{profileSaving ? 'Saving profile…' : 'Save profile'}</button>
+                    <button
+                      disabled={profileSaving || profileSaved}
+                      className={`flex h-10 w-full items-center justify-center gap-2 rounded-xl text-xs font-semibold shadow-sm transition-all duration-300 ${
+                        profileSaved
+                          ? 'scale-[1.01] bg-emerald-500 text-[#052314] shadow-[0_6px_22px_rgba(16,185,129,0.35)]'
+                          : 'bg-gradient-to-r from-amber-300 to-orange-500 text-[#28180d] hover:brightness-110 disabled:opacity-65'
+                      }`}
+                    >
+                      {profileSaving ? (
+                        <LoaderCircle className="h-4 w-4 animate-spin" />
+                      ) : profileSaved ? (
+                        <Check className="theme-toggle-icon h-4 w-4 stroke-[2.6]" />
+                      ) : (
+                        <Pencil className="h-3.5 w-3.5" />
+                      )}
+                      {profileSaving ? 'Saving profile…' : profileSaved ? 'Profile saved' : 'Save profile'}
+                    </button>
                   </form>
                 ) : (
                   <div className="space-y-4 border-t border-white/[0.07] pt-5">
-                    {user.role === 'admin' && <section className="rounded-xl border border-white/[0.07] bg-white/[0.02] p-3"><p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-[#a69a89]">Member badge · one at a time</p><div className="flex flex-wrap items-center gap-1.5">{(profileDetails.badges || []).slice(0, 1).map(badge => <button key={badge} onClick={() => void updateMemberBadge(badge, false)} className="rounded-full hover:opacity-70" title="Remove badge"><MemberBadges badges={[badge]} /><span className="ml-0.5 text-[9px] text-[#8a8176]">×</span></button>)}<select aria-label="Set member badge" value={badgeDraft} onChange={event => { const value = event.target.value; setBadgeDraft(value); if (value) void updateMemberBadge(value, true); }} className="h-6 rounded-full border border-white/[0.09] bg-[#171b20] px-2 text-[9px] text-[#c5bfb7]"><option value="">Set badge…</option>{MEMBER_BADGES.filter(value => (profileDetails.badges || [])[0] !== value).map(value => <option key={value} value={value}>{BADGE_LABELS[value]}</option>)}</select></div></section>}
+                    {user.role === 'admin' && <section className="rounded-xl border border-white/[0.07] bg-white/[0.02] p-3"><p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-[#a69a89]">Member badge · one at a time</p><div className="flex flex-wrap items-center gap-1.5">{(profileDetails.badges || []).slice(0, 1).map(badge => <button key={badge} onClick={() => void updateMemberBadge(badge, false)} className="flex items-center gap-1 rounded-full hover:opacity-70" title="Remove badge"><MemberBadges badges={[badge]} variant="pill" /><span className="text-[10px] text-[#8a8176]">×</span></button>)}<select aria-label="Set member badge" value={badgeDraft} onChange={event => { const value = event.target.value; setBadgeDraft(value); if (value) void updateMemberBadge(value, true); }} className="h-6 rounded-full border border-white/[0.09] bg-[#171b20] px-2 text-[9px] text-[#c5bfb7]"><option value="">Set badge…</option>{MEMBER_BADGES.filter(value => (profileDetails.badges || [])[0] !== value).map(value => <option key={value} value={value}>{BADGE_LABELS[value]}</option>)}</select></div></section>}
                     <div className="grid grid-cols-2 gap-3">
                       <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3"><p className="text-[9px] uppercase tracking-wider text-[#77736d]">Birthday</p><p className="mt-1 text-xs text-[#d5cec5]">{profileDetails.dateOfBirth ? new Date(profileDetails.dateOfBirth).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : profileDetails.birthday ? new Date('2000-' + profileDetails.birthday + 'T00:00:00Z').toLocaleDateString(undefined, { month: 'long', day: 'numeric', timeZone: 'UTC' }) : 'Not shared'}</p></div>
                       <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3"><p className="text-[9px] uppercase tracking-wider text-[#77736d]">Member since</p><p className="mt-1 text-xs text-[#d5cec5]">{profileDetails.createdAt ? new Date(profileDetails.createdAt).toLocaleDateString(undefined, { month: 'short', year: 'numeric' }) : '—'}</p></div>

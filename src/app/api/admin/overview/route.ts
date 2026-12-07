@@ -22,11 +22,12 @@ export async function GET(request: NextRequest) {
       { $match: { sentAt: { $gte: chartStart } } },
       { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$sentAt' } }, count: { $sum: 1 } } }
     ];
-    const [users, activeUsers, directMessagesToday, roomMessagesToday, newUsersToday, newUsersByDay, directMessagesByDay, roomMessagesByDay, locations] = await Promise.all([
+    const [users, activeUsers, directMessagesToday, roomMessagesToday, wallMessages, newUsersToday, newUsersByDay, directMessagesByDay, roomMessagesByDay, locations] = await Promise.all([
       User.countDocuments(),
       User.countDocuments({ lastActive: { $gte: new Date(now.getTime() - 5 * 60 * 1000) } }),
       ChatMessage.countDocuments({ sentAt: { $gte: dayStart } }),
       ChatRoomMessage.countDocuments({ sentAt: { $gte: dayStart } }),
+      ChatRoomMessage.countDocuments(),
       User.countDocuments({ createdAt: { $gte: dayStart } }),
       User.aggregate([{ $match: { createdAt: { $gte: chartStart } } }, { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } }, count: { $sum: 1 } } }]),
       ChatMessage.aggregate(dailyGroup),
@@ -46,7 +47,7 @@ export async function GET(request: NextRequest) {
     });
 
     const messagesToday = directMessagesToday + roomMessagesToday;
-    return NextResponse.json({ success: true, stats: { users, activeUsers, messagesToday, newUsersToday }, activity, locations: locations.map(item => ({ country: item._id, users: item.count })) });
+    return NextResponse.json({ success: true, stats: { users, activeUsers, messagesToday, newUsersToday, wallMessages }, activity, locations: locations.map(item => ({ country: item._id, users: item.count })) });
   } catch (error) {
     console.error('Chatroom admin overview error:', error);
     return NextResponse.json({ error: 'Unable to load overview.' }, { status: 500 });
