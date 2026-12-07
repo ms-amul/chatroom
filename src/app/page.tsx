@@ -1,5 +1,5 @@
-import ChatRoom from '@/app/components/ChatRoom';
+import GoszipEntry from '@/app/components/GoszipEntry';
 
 export default function Home() {
-  return <ChatRoom />;
+  return <GoszipEntry />;
 }

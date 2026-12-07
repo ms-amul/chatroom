@@ -8,6 +8,7 @@ export const dynamic = 'force-dynamic';
 interface ContactRecord {
   _id: mongoose.Types.ObjectId;
   username: string;
+  lastActive?: Date | null;
 }
 
 export async function GET(request: NextRequest) {
@@ -19,7 +20,7 @@ export async function GET(request: NextRequest) {
     const query: Record<string, unknown> = { _id: { $ne: currentUser._id } };
     if (search) query.username = { $regex: search.slice(0, 40), $options: 'i' };
 
-    const users = await User.find(query).select('_id username profileImage badges dateOfBirth birthdayVisible role').sort({ username: 1 }).lean() as unknown as Array<ContactRecord & { profileImage?: string; badges?: string[]; dateOfBirth?: Date | null; birthdayVisible?: boolean; role?: 'user' | 'admin' }>;
+    const users = await User.find(query).select('_id username profileImage badges dateOfBirth birthdayVisible role lastActive').sort({ username: 1 }).lean() as unknown as Array<ContactRecord & { profileImage?: string; badges?: string[]; dateOfBirth?: Date | null; birthdayVisible?: boolean; role?: 'user' | 'admin' }>;
     return NextResponse.json({
       success: true,
       users: users.map(user => ({
@@ -28,6 +29,7 @@ export async function GET(request: NextRequest) {
         profileImage: user.profileImage || '',
         badges: user.badges || [],
         role: user.role || 'user',
+        lastActive: user.lastActive?.toISOString() || null,
         birthday: user.birthdayVisible && user.dateOfBirth ? new Date(user.dateOfBirth).toISOString().slice(5, 10) : null
       }))
     });

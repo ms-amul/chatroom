@@ -22,7 +22,9 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 - Keep the chat interface quiet, compact, and responsive. Use the existing charcoal surfaces, warm amber accents, restrained borders, and short transitions; avoid oversized avatars, badges, shadows, or decorative gradients.
 - A member has at most one active badge (admins receive the full Admin mark from their role). Render rank marks inline before names; icons and text must remain smaller than the username. Queen uses a heart only; do not pair it with a crown. Give every rank a restrained identity animation, honor reduced motion, and keep the badge title accessible.
-- The sidebar is a dismissible overlay. Keep the active room or conversation visible underneath, and provide an explicit minimize action that returns to the main view.
+- Show the sidebar as a persistent column on desktop. On mobile, use a slide-over drawer with a scrim and a visible close control. Do not add a header minimize control that clears the active room or conversation.
+- The root URL is the public Goszip landing page. Let members choose to enter chat or sign in; do not open authentication automatically on first visit. Confirm sign-out in an accessible dialog.
+- Keep the selected sidebar tab and active chat or room in URL query parameters. Cache loaded histories in memory so switching between already-opened conversations does not repeat history requests.
 - All members join the shared Lounge automatically. Public room access and private room invitations must be checked on the server for every read and write. Admin-only room creation and badge management must use `getAdmin` or an equivalent server-side role check; never trust client role state.
 - Private rooms require an owner invitation and a password verified against a bcrypt hash. Never return room password hashes. Owner room deletion is a soft delete; do not immediately remove room-message documents because their three-day TTL is the cleanup path.
 - Room icons must use the small fixed Lucide icon set. Room banners may contain text and HTTPS image URLs; validate updates on the server.

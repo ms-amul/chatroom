@@ -2,6 +2,9 @@
 
 ## Product structure
 
+- **Home:** the public root page introduces Goszip and links into chat. Authentication is shown only after a visitor chooses to enter.
+- **Chat navigation:** selected tab and active conversation or room are reflected in URL query parameters. Loaded message histories stay in page memory for quick switching.
+
 - **Lounge:** the default shared room. A member is enrolled when the authenticated client loads the room list.
 - **Public rooms:** listed for every authenticated member. A member must join before reading or posting.
 - **Private rooms:** visible only to invited members and administrators. Joining requires the room password; store only a bcrypt hash. Administrators choose invitees and can soft-delete rooms.
@@ -20,7 +23,7 @@ Administrators can manage member roles and one active badge in `/admin`. The cha
 - Avatars remain square-source, circularly cropped, and consistent in size.
 - Each member has one active rank badge. Admin is derived from the account role. Name badges are compact inline marks; Queen uses a heart only, King a crown, Commander a shield, Verified a check, and VIP a gem. Every mark has a distinct restrained animation.
 - Use short, subtle motion for badge identity and modal transitions. Honor `prefers-reduced-motion`.
-- On small screens, the sidebar overlays the chat. The open conversation can be minimized to return to the main Lounge view.
+- On desktop, the sidebar stays visible beside the active chat. On small screens, it overlays the chat as a drawer. Sign-out uses a confirmation dialog.
 - Hold the main chat shell until initial people and room requests settle; show a compact loading state rather than a false empty list.
 - The message field uses the rounded composer container for focus feedback. Do not apply the global square focus outline to its textarea.
 - Birthdays appear in the shared Lounge wall and its birthday dialog, never in a direct-message header.

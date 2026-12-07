@@ -21,7 +21,9 @@ Use this guide for every new Goszip screen and feature. Read it with the product
 ## Layout rules
 
 - Keep one full-height app canvas and prevent the page itself from scrolling.
-- The sidebar is a slide-over with a dimmed scrim. Close it after choosing a destination.
+- Keep the sidebar open as a fixed column on desktop. On mobile, show it as a slide-over with a dimmed scrim and clear close affordance. Choosing a destination closes the mobile drawer.
+- Start at a public, animated Goszip home page. Authentication begins only after the visitor chooses to enter. Confirm sign-out before clearing the session.
+- Keep the selected sidebar tab and active chat or room in URL parameters; reuse in-memory histories when a member switches between already loaded destinations.
 - Keep chat content centered and readable; message width should remain bounded on desktop and nearly full width on phones.
 - Avatars use a square source, a stable 1:1 crop, and a small set of fixed sizes.
 - Put birthdays on the Lounge wall. Do not add birthday cards or icons to direct-message headers.
