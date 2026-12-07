@@ -36,3 +36,27 @@ export const BADGE_STYLES: Record<MemberBadge, string> = {
   mentor: 'from-violet-300/15 to-indigo-400/5 text-violet-200 ring-violet-300/15',
   early_member: 'from-cyan-300/15 to-blue-400/5 text-cyan-200 ring-cyan-300/15'
 };
+
+const RANK_PRIORITY_ORDER: MemberBadge[] = [
+  'queen',
+  'commander',
+  'verified',
+  'vip',
+  'top_contributor',
+  'mentor',
+  'early_member'
+];
+
+export function getUserRankPriority(user: { role?: string; badges?: string[] }): number {
+  if (user.role === 'admin') return 0;
+  const activeBadge = (user.badges || []).find(badge => Object.prototype.hasOwnProperty.call(BADGE_LABELS, badge));
+  if (!activeBadge) return 999;
+  const idx = RANK_PRIORITY_ORDER.indexOf(activeBadge as MemberBadge);
+  return idx === -1 ? 998 : idx + 1;
+}
+
+export function sortUsersByRank<T extends { role?: string; badges?: string[]; username: string }>(users: T[]): T[] {
+  return [...users].sort((left, right) =>
+    getUserRankPriority(left) - getUserRankPriority(right) || left.username.localeCompare(right.username)
+  );
+}

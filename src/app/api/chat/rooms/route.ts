@@ -4,9 +4,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getRequestUser } from '@/lib/auth';
 import { connectDB } from '@/lib/mongodb';
-import { ensureLoungeMembership } from '@/lib/chatRooms';
+import { ensureLoungeMembership, ensureStaffRoomMembership } from '@/lib/chatRooms';
 import ChatRoom from '@/models/ChatRoom';
-import User from '@/models/User';
 
 export const dynamic = 'force-dynamic';
 const iconSchema = z.enum(['hash', 'code', 'game', 'music', 'coffee', 'book', 'sparkles', 'heart']);
@@ -23,7 +22,6 @@ const createSchema = z.object({
   visibility: z.enum(['public', 'private']).default('public'),
   icon: iconSchema.default('hash'),
   password: z.string().max(72).optional().default(''),
-  memberIds: z.array(z.string()).max(250).optional().default([]),
   bannerText: z.string().trim().max(180).optional().default(''),
   bannerImageUrl: imageUrlSchema.optional().default('')
 }).superRefine((room, context) => {
@@ -32,11 +30,15 @@ const createSchema = z.object({
 
 function serializeRoom(room: any, userId: string, canManage: boolean, onlineIds: Set<string>) {
   const joined = room.members.some((id: mongoose.Types.ObjectId) => id.toString() === userId);
+  const memberIds = room.members.map((id: mongoose.Types.ObjectId) => id.toString());
   return {
     id: String(room._id), name: room.name, description: room.description || '', visibility: room.visibility,
-    icon: room.icon || 'hash', memberCount: new Set([...room.members, ...(room.invitedMembers || [])].map((id: mongoose.Types.ObjectId) => id.toString())).size,
+    icon: room.icon || 'hash', memberCount: new Set(memberIds).size,
     onlineCount: room.members.filter((id: mongoose.Types.ObjectId) => onlineIds.has(id.toString())).length,
-    joined, requiresPassword: Boolean(room.passwordHash), isDefault: Boolean(room.isDefault), canManage,
+    joined, requiresPassword: Boolean(room.passwordHash), isDefault: Boolean(room.isDefault),
+    isStaff: Boolean(room.isStaff),
+    ...(canManage && room.isStaff ? { staffMemberIds: memberIds } : {}),
+    canManage,
     bannerText: room.bannerText || '', bannerImageUrl: room.bannerImageUrl || ''
   };
 }
@@ -47,10 +49,17 @@ export async function GET(request: NextRequest) {
   try {
     await connectDB();
     const userId = new mongoose.Types.ObjectId(current._id.toString());
-    await ensureLoungeMembership(userId.toString());
-    const rooms = await ChatRoom.find({ deletedAt: null, $or: [{ visibility: 'public' }, { members: userId }, { invitedMembers: userId }] }).select('+passwordHash').sort({ isDefault: -1, name: 1 }).lean();
+    const isAdmin = current.role === 'admin';
+    await Promise.all([
+      ensureLoungeMembership(userId.toString()),
+      ensureStaffRoomMembership(userId.toString(), isAdmin)
+    ]);
+    const roomQuery = isAdmin
+      ? { deletedAt: null }
+      : { deletedAt: null, $or: [{ isStaff: { $ne: true } }, { members: userId }] };
+    const rooms = await ChatRoom.find(roomQuery).select('+passwordHash').sort({ isDefault: -1, isStaff: -1, name: 1 }).lean();
     const onlineIds = new Set<string>((await Presence.find({ expiresAt: { $gt: new Date() } }).distinct('userId')).map((id: mongoose.Types.ObjectId) => id.toString()));
-    return NextResponse.json({ success: true, rooms: rooms.map(room => serializeRoom(room, userId.toString(), current.role === 'admin', onlineIds)) });
+    return NextResponse.json({ success: true, rooms: rooms.map(room => serializeRoom(room, userId.toString(), isAdmin, onlineIds)) });
   } catch (error) {
     console.error('Chatroom rooms list failed:', error);
     return NextResponse.json({ error: 'Unable to load rooms.' }, { status: 500 });
@@ -66,14 +75,11 @@ export async function POST(request: NextRequest) {
   try {
     await connectDB();
     const adminId = new mongoose.Types.ObjectId(current._id.toString());
-    const invitedMembers = parsed.data.visibility === 'private'
-      ? await User.find({ _id: { $in: parsed.data.memberIds.filter(mongoose.isValidObjectId) } }).distinct('_id')
-      : [];
     const passwordHash = parsed.data.visibility === 'private' ? await bcrypt.hash(parsed.data.password, 10) : '';
     const room = await ChatRoom.create({
       name: parsed.data.name, description: parsed.data.description, visibility: parsed.data.visibility,
       icon: parsed.data.icon, bannerText: parsed.data.bannerText, bannerImageUrl: parsed.data.bannerImageUrl,
-      passwordHash, invitedMembers, members: [adminId], createdBy: adminId
+      passwordHash, invitedMembers: [], members: [adminId], createdBy: adminId
     });
     return NextResponse.json({ success: true, room: serializeRoom(room, adminId.toString(), true, new Set([adminId.toString()])) }, { status: 201 });
   } catch (error) {

@@ -5,13 +5,16 @@ import { z } from 'zod';
 import { getRequestUser } from '@/lib/auth';
 import { connectDB } from '@/lib/mongodb';
 import ChatRoom from '@/models/ChatRoom';
+import User from '@/models/User';
 
 export const dynamic = 'force-dynamic';
 type Context = { params: Promise<{ roomId: string }> };
 const updateSchema = z.object({
   icon: z.enum(['hash', 'code', 'game', 'music', 'coffee', 'book', 'sparkles', 'heart']).optional(),
   bannerText: z.string().trim().max(180).optional(),
-  bannerImageUrl: z.string().trim().max(500).refine(value => !value || /^https:\/\//i.test(value), 'Use an HTTPS image link.').optional()
+  bannerImageUrl: z.string().trim().max(500).refine(value => !value || /^https:\/\//i.test(value), 'Use an HTTPS image link.').optional(),
+  password: z.string().min(4, 'Room password must be at least 4 characters.').max(72).optional(),
+  memberIds: z.array(z.string()).max(500).optional()
 });
 
 export async function POST(request: NextRequest, { params }: Context) {
@@ -26,8 +29,16 @@ export async function POST(request: NextRequest, { params }: Context) {
   if (!room) return NextResponse.json({ error: 'Room not found.' }, { status: 404 });
   const userId = current._id.toString();
   const isMember = room.members.some((id: mongoose.Types.ObjectId) => id.toString() === userId);
-  const isInvited = room.invitedMembers.some((id: mongoose.Types.ObjectId) => id.toString() === userId);
-  if (!isMember && room.visibility === 'private' && current.role !== 'admin' && !isInvited) return NextResponse.json({ error: 'This private room is invite only.' }, { status: 403 });
+  if (room.isStaff) {
+    if (!isMember && current.role !== 'admin') {
+      return NextResponse.json({ error: 'Access to Staff Room is configured by an owner.' }, { status: 403 });
+    }
+    await ChatRoom.updateOne({ _id: room._id }, { $addToSet: { members: current._id } });
+    return NextResponse.json({ success: true });
+  }
+  if (!isMember && room.visibility === 'private' && !room.passwordHash && current.role !== 'admin') {
+    return NextResponse.json({ error: 'This private room needs a password before joining.' }, { status: 403 });
+  }
   if (!isMember && room.passwordHash && !await bcrypt.compare(body.data.password, room.passwordHash)) return NextResponse.json({ error: 'That room password is not correct.' }, { status: 403 });
   await ChatRoom.updateOne({ _id: room._id }, { $addToSet: { members: current._id } });
   return NextResponse.json({ success: true });
@@ -40,12 +51,42 @@ export async function PATCH(request: NextRequest, { params }: Context) {
   const { roomId } = await params;
   if (!mongoose.isValidObjectId(roomId)) return NextResponse.json({ error: 'Invalid room.' }, { status: 400 });
   const parsed = updateSchema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success || !Object.keys(parsed.data || {}).length) return NextResponse.json({ error: 'Check the room banner or icon.' }, { status: 400 });
+  if (!parsed.success || !Object.keys(parsed.data || {}).length) {
+    return NextResponse.json({ error: parsed.success ? 'No room updates provided.' : parsed.error.issues[0]?.message || 'Check the room banner or icon.' }, { status: 400 });
+  }
   await connectDB();
-  const room = await ChatRoom.findOneAndUpdate({ _id: roomId, deletedAt: null }, { $set: parsed.data }, { new: true }).select('+passwordHash');
+  const { password, memberIds, ...restUpdates } = parsed.data;
+  const updates: Record<string, unknown> = { ...restUpdates };
+  if (password) {
+    updates.passwordHash = await bcrypt.hash(password, 10);
+  }
+  if (memberIds !== undefined) {
+    const validIds = memberIds.filter(mongoose.isValidObjectId);
+    const [matchedUsers, adminUsers] = await Promise.all([
+      User.find({ _id: { $in: validIds } }).distinct('_id'),
+      User.find({ role: 'admin' }).distinct('_id')
+    ]);
+    const uniqueMemberMap = new Map<string, mongoose.Types.ObjectId>();
+    for (const id of [...adminUsers, current._id, ...matchedUsers]) {
+      uniqueMemberMap.set(id.toString(), new mongoose.Types.ObjectId(id.toString()));
+    }
+    updates.members = [...uniqueMemberMap.values()];
+    updates.invitedMembers = updates.members;
+  }
+  const room = await ChatRoom.findOneAndUpdate({ _id: roomId, deletedAt: null }, { $set: updates }, { new: true }).select('+passwordHash');
   if (!room) return NextResponse.json({ error: 'Room not found.' }, { status: 404 });
-  const memberCount = new Set([...room.members, ...room.invitedMembers].map((id: mongoose.Types.ObjectId) => id.toString())).size;
-  return NextResponse.json({ success: true, room: { id: String(room._id), name: room.name, description: room.description || '', visibility: room.visibility, icon: room.icon || 'hash', memberCount, joined: true, requiresPassword: Boolean(room.passwordHash), isDefault: Boolean(room.isDefault), canManage: true, bannerText: room.bannerText || '', bannerImageUrl: room.bannerImageUrl || '' } });
+  const nextMemberIds = room.members.map((id: mongoose.Types.ObjectId) => id.toString());
+  const memberCount = new Set(nextMemberIds).size;
+  return NextResponse.json({
+    success: true,
+    room: {
+      id: String(room._id), name: room.name, description: room.description || '', visibility: room.visibility,
+      icon: room.icon || 'hash', memberCount, joined: true, requiresPassword: Boolean(room.passwordHash),
+      isDefault: Boolean(room.isDefault), isStaff: Boolean(room.isStaff),
+      ...(room.isStaff ? { staffMemberIds: nextMemberIds } : {}),
+      canManage: true, bannerText: room.bannerText || '', bannerImageUrl: room.bannerImageUrl || ''
+    }
+  });
 }
 
 export async function DELETE(request: NextRequest, { params }: Context) {
@@ -55,7 +96,7 @@ export async function DELETE(request: NextRequest, { params }: Context) {
   const { roomId } = await params;
   if (!mongoose.isValidObjectId(roomId)) return NextResponse.json({ error: 'Invalid room.' }, { status: 400 });
   await connectDB();
-  const result = await ChatRoom.updateOne({ _id: roomId, isDefault: false, deletedAt: null }, { $set: { deletedAt: new Date() } });
-  if (!result.modifiedCount) return NextResponse.json({ error: 'Room not found or the default Lounge cannot be deleted.' }, { status: 404 });
+  const result = await ChatRoom.updateOne({ _id: roomId, isDefault: false, isStaff: { $ne: true }, deletedAt: null }, { $set: { deletedAt: new Date() } });
+  if (!result.modifiedCount) return NextResponse.json({ error: 'Room not found or default rooms cannot be deleted.' }, { status: 404 });
   return NextResponse.json({ success: true });
 }

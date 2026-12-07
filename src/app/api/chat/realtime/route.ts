@@ -8,6 +8,7 @@ import ChatMessage from '@/models/ChatMessage';
 import ChatRoom from '@/models/ChatRoom';
 import ChatRoomMessage from '@/models/ChatRoomMessage';
 import User from '@/models/User';
+import { sortUsersByRank } from '@/lib/badges';
 import { localPeers, rememberDeliveredId, sendSocketEvent as send, type RealtimeSocket as HubRealtimeSocket } from '@/lib/realtimeHub';
 
 export const dynamic = 'force-dynamic';
@@ -54,7 +55,7 @@ async function getOnlineUserIds() {
 }
 
 async function getRoomOnlineCounts(userId: string, onlineIds: Set<string>) {
-  const rooms = await ChatRoom.find({ deletedAt: null, $or: [{ visibility: 'public' }, { members: userId }] }).select('_id members').lean();
+  const rooms = await ChatRoom.find({ deletedAt: null, $or: [{ isStaff: { $ne: true } }, { members: userId }] }).select('_id members').lean();
   return rooms.map(room => ({
     roomId: room._id.toString(),
     onlineCount: room.members.filter((id: mongoose.Types.ObjectId) => onlineIds.has(id.toString())).length
@@ -76,7 +77,7 @@ async function getUserRoster(excludeUserId: string) {
     .select('_id username profileImage badges dateOfBirth role lastActive')
     .sort({ username: 1 })
     .lean() as unknown as RosterUser[];
-  const users = rows.map(row => ({
+  const users = sortUsersByRank(rows.map(row => ({
     id: row._id.toString(),
     username: row.username,
     profileImage: row.profileImage || '',
@@ -84,7 +85,7 @@ async function getUserRoster(excludeUserId: string) {
     role: row.role || 'user',
     lastActive: row.lastActive ? new Date(row.lastActive).toISOString() : null,
     birthday: row.dateOfBirth ? new Date(row.dateOfBirth).toISOString().slice(5, 10) : null
-  }));
+  })));
   const signature = users
     .map(item => `${item.id}:${item.username}:${item.profileImage}:${item.badges.join(',')}:${item.role}:${item.birthday || ''}`)
     .join('|');

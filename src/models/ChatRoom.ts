@@ -11,8 +11,10 @@ const ChatRoomSchema = new mongoose.Schema({
   invitedMembers: [{ type: mongoose.Schema.Types.ObjectId, ref: 'ChatroomUser' }],
   createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'ChatroomUser', required: true },
   isDefault: { type: Boolean, default: false },
+  isStaff: { type: Boolean, default: false },
   deletedAt: { type: Date, default: null, index: true }
 }, { timestamps: true });
 ChatRoomSchema.index({ name: 1, visibility: 1 });
 ChatRoomSchema.index({ isDefault: 1 }, { unique: true, partialFilterExpression: { isDefault: true } });
+ChatRoomSchema.index({ isStaff: 1 }, { unique: true, partialFilterExpression: { isStaff: true } });
 export default mongoose.models.ChatroomRoom || mongoose.model('ChatroomRoom', ChatRoomSchema, 'chatroom_rooms');
