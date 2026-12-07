@@ -5,6 +5,7 @@ import { getRequestUser } from '@/lib/auth';
 import { connectDB } from '@/lib/mongodb';
 import ChatRoom from '@/models/ChatRoom';
 import ChatRoomMessage from '@/models/ChatRoomMessage';
+import { broadcastRoomMessage } from '@/lib/realtimeHub';
 export const dynamic = 'force-dynamic';
 type Context = { params: Promise<{ roomId: string }> };
 const messageSchema = z.object({ text: z.string().trim().min(1).max(2000) });
@@ -27,5 +28,7 @@ export async function POST(request: NextRequest, { params }: Context) {
   const { roomId } = await params; const access = await authorize(request, roomId); if (access.response) return access.response;
   const parsed = messageSchema.safeParse(await request.json().catch(() => null)); if (!parsed.success) return NextResponse.json({ error: 'Messages must be between 1 and 2000 characters.' }, { status: 400 });
   const item = await ChatRoomMessage.create({ roomId: access.room!._id, senderId: access.current!._id, senderUsername: access.current!.username, text: parsed.data.text });
-  return NextResponse.json({ success: true, message: { id: String(item._id), senderId: String(item.senderId), senderUsername: item.senderUsername, text: item.text, sentAt: item.sentAt.toISOString() } }, { status: 201 });
+  const messagePayload = { id: String(item._id), senderId: String(item.senderId), senderUsername: item.senderUsername, text: item.text, sentAt: item.sentAt.toISOString() };
+  broadcastRoomMessage(roomId, messagePayload);
+  return NextResponse.json({ success: true, message: messagePayload }, { status: 201 });
 }

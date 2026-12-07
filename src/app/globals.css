@@ -29,7 +29,7 @@ body {
 
 html, body { overscroll-behavior-y: none; }
 html:has(.chat-shell), body:has(.chat-shell) { height: 100%; overflow: hidden; }
-.chat-shell { position: fixed; inset: 0; height: 100dvh; width: 100%; overscroll-behavior: none; }
+.chat-shell { position: fixed; top: 0; left: 0; right: 0; height: var(--chat-vh, 100dvh); width: 100%; overscroll-behavior: none; }
 .chat-shell .overflow-y-auto { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .user-list-card { border: 1px solid rgba(255,255,255,.055); background: #14181d; }
 .user-list-card:hover { border-color: rgba(255,255,255,.1); background: #191e24; }
@@ -168,7 +168,10 @@ html[data-theme="light"] .share-media-menu {
 }
 html[data-theme="light"] .share-media-menu button { color: #303943 !important; }
 html[data-theme="light"] .youtube-link-card { background: #f1f4f6 !important; border-color: #d8dfe5 !important; color: #26313a !important; }
-html[data-theme="light"] .youtube-floating-player { background: #fff !important; border-color: #d6dde3 !important; }
+html[data-theme="light"] .youtube-floating-player,
+html[data-theme="light"] .youtube-mini-dock { background: rgba(255,255,255,.97) !important; border-color: #d6dde3 !important; color: #26313a !important; }
+html[data-theme="light"] .notification-pill,
+html[data-theme="light"] .notification-popover { background: rgba(255,255,255,.97) !important; border-color: rgba(183, 120, 69, 0.28) !important; box-shadow: 0 10px 28px rgba(36, 44, 52, 0.12) !important; }
 html[data-theme="light"] .user-list-card { border-color: #e5e9ed; background: #fff; }
 html[data-theme="light"] .user-list-card:hover { border-color: #cbd5dc; background: #f8fafb; }
 html[data-theme="light"] .user-list-card[data-active="true"] { border-color: #dec59f; background: #fff9ef; }

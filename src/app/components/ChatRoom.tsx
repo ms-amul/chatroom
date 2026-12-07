@@ -1,9 +1,9 @@
 'use client';
 
-import { FormEvent, KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { FormEvent, KeyboardEvent, PointerEvent as ReactPointerEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
-  AudioLines, BookOpen, Cake, ChevronUp, CirclePlay as Youtube, Code2, Coffee, Gamepad2, Hash, Heart, ImagePlus, Lightbulb,
+  AudioLines, Bell, BookOpen, Cake, ChevronLeft, CirclePlay as Youtube, Code2, Coffee, Gamepad2, GripHorizontal, Hash, Heart, ImagePlus, Lightbulb,
   LoaderCircle, LockKeyhole, Menu, Music2, LogOut, MapPin, MessageCircle, Minimize2, MoreHorizontal, Pencil, Play,
   Search, Send, Settings2, Shield, Sparkles, Sun, Moon, Monitor, Trash2, UserRound, X
 } from 'lucide-react';
@@ -20,6 +20,7 @@ interface Contact {
   username: string;
   unreadCount: number;
   lastMessage?: string;
+  lastMessageAt?: string;
   lastActive?: string | null;
   profileImage?: string;
   badges?: string[];
@@ -86,7 +87,7 @@ interface ChatRoomInfo { id: string; name: string; description: string; visibili
 interface ConversationSummary {
   userId: string;
   unreadCount: number;
-  lastMessage?: { text: string };
+  lastMessage?: { text: string; sentAt?: string };
 }
 
 function RoomGlyph({ icon, className = 'h-4 w-4' }: { icon: RoomIconKey; className?: string }) {
@@ -117,7 +118,9 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
   const [youtubeUrlDraft, setYoutubeUrlDraft] = useState('');
   const [youtubePlayer, setYoutubePlayer] = useState<SharedYouTube | null>(null);
   const [youtubePlayerMinimized, setYoutubePlayerMinimized] = useState(false);
+  const [youtubePos, setYoutubePos] = useState<{ x: number; y: number } | null>(null);
   const [youtubePreview, setYoutubePreview] = useState<SharedYouTube | null>(null);
+  const [notifOpen, setNotifOpen] = useState(false);
   const [themeMenuOpen, setThemeMenuOpen] = useState(false);
   const [birthdayOpen, setBirthdayOpen] = useState(false);
   const [roomCreateOpen, setRoomCreateOpen] = useState(false);
@@ -158,18 +161,34 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
   const [historyLoading, setHistoryLoading] = useState(false);
   const [messageError, setMessageError] = useState('');
   const socketRef = useRef<WebSocket | null>(null);
+  const socketStatusRef = useRef<'connecting' | 'connected' | 'disconnected' | 'unconfigured'>('connecting');
   const selectedIdRef = useRef<string | null>(null);
+  const activeRoomIdRef = useRef<string | null>(null);
+  const contactsRef = useRef<Contact[]>([]);
+  const presenceClientIdRef = useRef('');
   const loadedConversationIds = useRef(new Set<string>());
   const loadedRoomIds = useRef(new Set<string>());
+  const seenMessageIdsRef = useRef(new Set<string>());
+  const messageListRef = useRef<HTMLDivElement>(null);
+  const lastScrollKeyRef = useRef('');
   const bottomRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
+  const notifContainerRef = useRef<HTMLDivElement>(null);
+  const notificationAudioRef = useRef<HTMLAudioElement | null>(null);
+  const lastSoundAtRef = useRef(0);
+  const youtubeCardRef = useRef<HTMLElement>(null);
+  const youtubeDragRef = useRef<{ startX: number; startY: number; originX: number; originY: number; width: number; height: number } | null>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const audioInputRef = useRef<HTMLInputElement>(null);
 
   const selectedContact = contacts.find(contact => contact.id === selectedId) || null;
   const selectedRoom = rooms.find(room => room.id === activeRoomId) || null;
   const youtubeDraftVideoId = youtubeVideoId(youtubeUrlDraft);
-  const unreadTotal = contacts.reduce((total, contact) => total + contact.unreadCount, 0);
+  const unreadContacts = useMemo(() => contacts
+    .filter(contact => contact.unreadCount > 0 && contact.id !== selectedId)
+    .sort((left, right) => right.unreadCount - left.unreadCount || (right.lastMessageAt || '').localeCompare(left.lastMessageAt || '') || left.username.localeCompare(right.username)),
+  [contacts, selectedId]);
+  const unreadTotal = unreadContacts.reduce((total, contact) => total + contact.unreadCount, 0);
   const visibleContacts = useMemo(() => {
     const query = search.trim().toLowerCase();
     return contacts
@@ -226,33 +245,169 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       .finally(() => setSessionLoading(false));
   }, [onSessionInvalid]);
 
+  const playNotificationSound = useCallback(() => {
+    const now = Date.now();
+    if (now - lastSoundAtRef.current < 450) return;
+    lastSoundAtRef.current = now;
+    try {
+      if (!notificationAudioRef.current) {
+        const audio = new Audio('/notification.mp3');
+        audio.volume = 0.65;
+        notificationAudioRef.current = audio;
+      }
+      notificationAudioRef.current.currentTime = 0;
+      void notificationAudioRef.current.play().catch(() => {});
+    } catch {
+      // Ignore audio playback errors when blocked before user interaction.
+    }
+  }, []);
+
+  useEffect(() => {
+    socketStatusRef.current = socketStatus;
+  }, [socketStatus]);
+
+  useEffect(() => {
+    contactsRef.current = contacts;
+  }, [contacts]);
+
+  useEffect(() => {
+    const vv = window.visualViewport;
+    const root = document.documentElement;
+    const syncViewport = () => {
+      if (vv) root.style.setProperty('--chat-vh', `${Math.round(vv.height)}px`);
+      if (window.scrollY !== 0 || window.scrollX !== 0) window.scrollTo(0, 0);
+      const list = messageListRef.current;
+      if (list && list.scrollHeight - list.scrollTop - list.clientHeight < 220) {
+        window.requestAnimationFrame(() => {
+          list.scrollTop = list.scrollHeight;
+        });
+      }
+    };
+    syncViewport();
+    vv?.addEventListener('resize', syncViewport);
+    vv?.addEventListener('scroll', syncViewport);
+    return () => {
+      vv?.removeEventListener('resize', syncViewport);
+      vv?.removeEventListener('scroll', syncViewport);
+      root.style.removeProperty('--chat-vh');
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!notifOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (notifContainerRef.current && !notifContainerRef.current.contains(event.target as Node)) {
+        setNotifOpen(false);
+      }
+    };
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape') setNotifOpen(false);
+    };
+    window.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [notifOpen]);
+
+  useEffect(() => {
+    const onPointerMove = (event: PointerEvent) => {
+      const drag = youtubeDragRef.current;
+      if (!drag) return;
+      const maxX = Math.max(8, window.innerWidth - drag.width - 8);
+      const maxY = Math.max(8, window.innerHeight - drag.height - 8);
+      setYoutubePos({
+        x: Math.min(maxX, Math.max(8, drag.originX + (event.clientX - drag.startX))),
+        y: Math.min(maxY, Math.max(8, drag.originY + (event.clientY - drag.startY)))
+      });
+    };
+    const onPointerUp = () => {
+      youtubeDragRef.current = null;
+    };
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerUp);
+    return () => {
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerUp);
+    };
+  }, []);
+
   useEffect(() => {
     if (!user || !token) return;
     let cancelled = false;
     let disposeRealtime: () => void = () => {};
+    let syncingUsers = false;
+    const applyUsersRoster = (usersList: Array<Omit<Contact, 'unreadCount' | 'lastMessage' | 'lastMessageAt'>>) => {
+      setContacts(current => {
+        const previousMap = new Map(current.map(contact => [contact.id, contact]));
+        return usersList.map(item => {
+          const prev = previousMap.get(item.id);
+          return {
+            ...item,
+            lastActive: prev?.lastActive && (!item.lastActive || prev.lastActive > item.lastActive) ? prev.lastActive : item.lastActive,
+            unreadCount: prev?.unreadCount || 0,
+            lastMessage: prev?.lastMessage,
+            lastMessageAt: prev?.lastMessageAt
+          };
+        });
+      });
+    };
+    const syncUsersList = async () => {
+      if (syncingUsers || cancelled) return;
+      syncingUsers = true;
+      try {
+        const response = await fetch('/api/chat/users', { headers: { Authorization: `Bearer ${token}` } });
+        if (!response.ok) return;
+        const data = await response.json();
+        if (!cancelled && data.success && Array.isArray(data.users)) {
+          applyUsersRoster(data.users);
+        }
+      } catch {
+        // Socket roster sync or next refresh will recover.
+      } finally {
+        syncingUsers = false;
+      }
+    };
     const handlePresence = (userIds: string[], roomOnlineCounts?: { roomId: string; onlineCount: number }[]) => {
-      setOnlineIds(new Set(userIds.filter(id => id !== user.id)));
+      const nextIds = userIds.filter(id => id !== user.id);
+      setOnlineIds(new Set(nextIds));
       if (roomOnlineCounts) {
         const counts = new Map(roomOnlineCounts.map(item => [item.roomId, item.onlineCount]));
         setRooms(current => current.map(room => ({ ...room, onlineCount: counts.get(room.id) ?? 0 })));
       }
+      const knownIds = new Set(contactsRef.current.map(contact => contact.id));
+      if (nextIds.some(id => !knownIds.has(id))) {
+        void syncUsersList();
+      }
     };
     const handleIncomingMessage = (message: ChatMessage) => {
       const peerId = message.senderId === user.id ? message.recipientId : message.senderId;
+      const alreadySeen = seenMessageIdsRef.current.has(message.id);
+      seenMessageIdsRef.current.add(message.id);
+      const isCurrentThread = selectedIdRef.current === peerId;
+      if (!alreadySeen && message.senderId !== user.id && !isCurrentThread) {
+        playNotificationSound();
+      }
+      if (!contactsRef.current.some(contact => contact.id === peerId)) {
+        void syncUsersList();
+      }
       setMessages(current => {
         const existing = current[peerId] || [];
         return existing.some(item => item.id === message.id) ? current : { ...current, [peerId]: [...existing, message] };
       });
       setContacts(current => current.map(contact => {
         if (contact.id !== peerId) return contact;
-        const isCurrentThread = selectedIdRef.current === peerId;
         return {
           ...contact,
           lastMessage: message.text,
-          unreadCount: message.senderId === user.id || isCurrentThread ? 0 : contact.unreadCount + 1
+          lastMessageAt: message.sentAt,
+          unreadCount: message.senderId === user.id || isCurrentThread ? 0 : (alreadySeen ? contact.unreadCount : contact.unreadCount + 1)
         };
       }));
-      if (message.senderId !== user.id && selectedIdRef.current === peerId) {
+      if (message.senderId !== user.id && isCurrentThread) {
         markConversationRead(peerId);
       }
     };
@@ -266,24 +421,72 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       if (selectedIdRef.current === notice.userId) return;
       setContacts(current => current.map(contact => contact.id === notice.userId ? { ...contact, unreadCount: notice.unreadCount } : contact));
     };
-    const syncActiveConversation = async () => {
-      const peerId = selectedIdRef.current;
-      if (!peerId) return;
+    const mergeThreadMessages = (existing: ChatMessage[], incoming: ChatMessage[], roomId?: string) => {
+      const seen = new Map<string, ChatMessage>();
+      for (const item of existing) seen.set(item.id, item);
+      for (const item of incoming) {
+        seenMessageIdsRef.current.add(item.id);
+        seen.set(item.id, roomId ? { ...item, roomId } : item);
+      }
+      return [...seen.values()].sort((left, right) => new Date(left.sentAt).getTime() - new Date(right.sentAt).getTime());
+    };
+    let syncingThread = false;
+    const syncActiveThread = async () => {
+      if (syncingThread || cancelled) return;
+      syncingThread = true;
       try {
-        const response = await fetch('/api/chat/conversations/' + peerId, { headers: { Authorization: 'Bearer ' + token } });
-        const data = await response.json();
-        if (data.success) setMessages(current => ({ ...current, [peerId]: data.messages }));
-        await fetch('/api/chat/conversations/' + peerId, { method: 'PATCH', headers: { Authorization: 'Bearer ' + token } });
-        setContacts(current => current.map(contact => contact.id === peerId ? { ...contact, unreadCount: 0 } : contact));
+        const peerId = selectedIdRef.current;
+        const roomId = activeRoomIdRef.current;
+        if (peerId) {
+          const response = await fetch('/api/chat/conversations/' + peerId, { headers: { Authorization: 'Bearer ' + token } });
+          const data = await response.json();
+          if (!cancelled && data.success && Array.isArray(data.messages)) {
+            setMessages(current => ({ ...current, [peerId]: mergeThreadMessages(current[peerId] || [], data.messages) }));
+            await fetch('/api/chat/conversations/' + peerId, { method: 'PATCH', headers: { Authorization: 'Bearer ' + token } });
+            setContacts(current => current.map(contact => contact.id === peerId ? { ...contact, unreadCount: 0 } : contact));
+          }
+        }
+        if (roomId) {
+          const response = await fetch(`/api/chat/rooms/${roomId}/messages`, { headers: { Authorization: `Bearer ${token}` } });
+          const data = await response.json();
+          if (!cancelled && data.success && Array.isArray(data.messages)) {
+            setRoomMessages(current => ({ ...current, [roomId]: mergeThreadMessages(current[roomId] || [], data.messages, roomId) }));
+          }
+        }
+        const convResponse = await fetch('/api/chat/conversations', { headers: { Authorization: `Bearer ${token}` } });
+        const convData = await convResponse.json();
+        if (!cancelled && convData.success && Array.isArray(convData.conversations)) {
+          const summaryMap = new Map<string, ConversationSummary>(
+            convData.conversations.map((conversation: ConversationSummary) => [conversation.userId, conversation])
+          );
+          let hasNewUnread = false;
+          setContacts(current => current.map(contact => {
+            const summary = summaryMap.get(contact.id);
+            if (!summary) return contact;
+            const nextUnread = selectedIdRef.current === contact.id ? 0 : summary.unreadCount;
+            if (nextUnread > contact.unreadCount) hasNewUnread = true;
+            return {
+              ...contact,
+              unreadCount: nextUnread,
+              lastMessage: summary.lastMessage?.text ?? contact.lastMessage,
+              lastMessageAt: summary.lastMessage?.sentAt ?? contact.lastMessageAt
+            };
+          }));
+          if (hasNewUnread) playNotificationSound();
+        }
       } catch {
-        // The next conversation refresh will recover messages missed during reconnect.
+        // Next sync or socket poll will recover missed updates.
+      } finally {
+        syncingThread = false;
       }
     };
 
       let reconnectDelay = 1000;
       let reconnectTimer: number | undefined;
       let heartbeatTimer: number | undefined;
+      let fallbackTick = 0;
       const presenceClientId = crypto.randomUUID();
+      presenceClientIdRef.current = presenceClientId;
       const refreshPresence = async () => {
         try {
           const response = await fetch('/api/chat/presence', { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ clientId: presenceClientId }) });
@@ -294,10 +497,25 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       };
       void refreshPresence();
       const presenceTimer = window.setInterval(() => void refreshPresence(), 12000);
+      const fallbackSyncTimer = window.setInterval(() => {
+        fallbackTick += 1;
+        if (socketStatusRef.current !== 'connected' || fallbackTick % 3 === 0) {
+          void syncActiveThread();
+        }
+      }, 2500);
       const clearPresence = () => {
         void fetch('/api/chat/presence', { method: 'DELETE', keepalive: true, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ clientId: presenceClientId }) });
       };
+      const onResume = () => {
+        if (document.visibilityState === 'visible') {
+          void refreshPresence();
+          void syncUsersList();
+          void syncActiveThread();
+        }
+      };
       window.addEventListener('pagehide', clearPresence);
+      window.addEventListener('online', onResume);
+      document.addEventListener('visibilitychange', onResume);
       const endpoint = new URL('/api/chat/realtime', window.location.origin);
       endpoint.protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
 
@@ -314,12 +532,15 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
               setSocketStatus('connected');
               setSocketIssue('');
               reconnectDelay = 1000;
-              void syncActiveConversation();
+              void syncActiveThread();
+              void refreshPresence();
               heartbeatTimer = window.setInterval(() => {
                 if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'heartbeat' }));
               }, 15000);
             } else if (message.type === 'presence:list') {
-              handlePresence(message.userIds || []);
+              handlePresence(message.userIds || [], Array.isArray(message.roomOnlineCounts) ? message.roomOnlineCounts : undefined);
+            } else if (message.type === 'users:sync') {
+              if (Array.isArray(message.users)) applyUsersRoster(message.users);
             } else if (message.type === 'presence:update') {
               if (!message.online) {
                 const lastActive = new Date().toISOString();
@@ -331,6 +552,9 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
                 else next.delete(message.userId);
                 return next;
               });
+              if (message.online && message.userId !== user.id && !contactsRef.current.some(contact => contact.id === message.userId)) {
+                void syncUsersList();
+              }
               void refreshPresence();
             } else if (message.type === 'chat:message') {
               handleIncomingMessage(message.message);
@@ -365,8 +589,8 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
         socket.onclose = event => {
           if (heartbeatTimer) window.clearInterval(heartbeatTimer);
           setSocketStatus('disconnected');
-          setOnlineIds(new Set());
           if (event.code === 4401) {
+            setOnlineIds(new Set());
             setSocketIssue('Your session is invalid or expired. Sign out and sign in again.');
             return;
           }
@@ -384,7 +608,10 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
         if (reconnectTimer) window.clearTimeout(reconnectTimer);
         if (heartbeatTimer) window.clearInterval(heartbeatTimer);
         if (presenceTimer) window.clearInterval(presenceTimer);
+        if (fallbackSyncTimer) window.clearInterval(fallbackSyncTimer);
         window.removeEventListener('pagehide', clearPresence);
+        window.removeEventListener('online', onResume);
+        document.removeEventListener('visibilitychange', onResume);
         clearPresence();
         const realtime = socketRef.current;
         if (realtime instanceof WebSocket) realtime.close();
@@ -403,7 +630,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
         const summaries = new Map(conversationsData.conversations.map(conversation => [conversation.userId, conversation]));
         const nextContacts = usersData.users.map((contact: Omit<Contact, 'unreadCount' | 'lastMessage'>) => {
           const summary = summaries.get(contact.id);
-          return { ...contact, unreadCount: summary?.unreadCount || 0, lastMessage: summary?.lastMessage?.text };
+          return { ...contact, unreadCount: summary?.unreadCount || 0, lastMessage: summary?.lastMessage?.text, lastMessageAt: summary?.lastMessage?.sentAt };
         });
         setContacts(nextContacts);
         if (roomsData.success) setRooms(roomsData.rooms);
@@ -413,11 +640,15 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
         if (requestedTab === 'rooms' || requestedTab === 'conversations' || requestedTab === 'all') setPeopleTab(requestedTab);
         const linkedRoom = roomsData.rooms?.find(room => room.id === initialParams.get('room'));
         const linkedContact = nextContacts.find(contact => contact.id === initialParams.get('chat'));
+        if (nextContacts.some(contact => contact.unreadCount > 0 && contact.id !== linkedContact?.id)) {
+          playNotificationSound();
+        }
         if (linkedRoom) {
           await openRoom(linkedRoom);
         } else if (linkedContact) {
           await openConversation(linkedContact);
         } else if (lounge && !selectedIdRef.current) {
+          activeRoomIdRef.current = lounge.id;
           setActiveRoomId(lounge.id);
           try {
             const response = await fetch(`/api/chat/rooms/${lounge.id}/messages`, { headers: { Authorization: `Bearer ${token}` } });
@@ -438,11 +669,30 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       disposeRealtime();
       socketRef.current = null;
     };
-  }, [token, user]);
+  }, [token, user, playNotificationSound]);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-  }, [messages, roomMessages, selectedId, activeRoomId]);
+    if (contactsLoading || roomsLoading || historyLoading) return;
+    const list = messageListRef.current;
+    if (!list) return;
+    const chatKey = `${selectedId || ''}:${activeRoomId || ''}`;
+    const switchedChat = lastScrollKeyRef.current !== chatKey;
+    lastScrollKeyRef.current = chatKey;
+    let innerFrame = 0;
+    const outerFrame = window.requestAnimationFrame(() => {
+      list.scrollTo({
+        top: list.scrollHeight,
+        behavior: switchedChat ? 'auto' : 'smooth'
+      });
+      innerFrame = window.requestAnimationFrame(() => {
+        if (switchedChat) list.scrollTop = list.scrollHeight;
+      });
+    });
+    return () => {
+      window.cancelAnimationFrame(outerFrame);
+      if (innerFrame) window.cancelAnimationFrame(innerFrame);
+    };
+  }, [activeMessages.length, selectedId, activeRoomId, historyLoading, contactsLoading, roomsLoading]);
 
   const onAuthenticated = (nextToken: string, nextUser: ChatroomUser) => {
     setLogoutConfirmOpen(false);
@@ -458,6 +708,17 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
 
   const logout = () => {
     setLogoutConfirmOpen(false);
+    setNotifOpen(false);
+    setYoutubePlayer(null);
+    setYoutubePos(null);
+    if (token && presenceClientIdRef.current) {
+      void fetch('/api/chat/presence', {
+        method: 'DELETE',
+        keepalive: true,
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ clientId: presenceClientIdRef.current })
+      });
+    }
     const realtime = socketRef.current;
     if (realtime instanceof WebSocket) realtime.close();
     socketRef.current = null;
@@ -465,6 +726,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
     setUrlReady(false);
     loadedConversationIds.current.clear();
     loadedRoomIds.current.clear();
+    seenMessageIdsRef.current.clear();
     const url = new URL(window.location.href);
     url.searchParams.delete('chat');
     url.searchParams.delete('room');
@@ -474,10 +736,12 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
     setToken(null);
     setUser(null);
     setContacts([]);
+    setOnlineIds(new Set());
     setMessages({});
     setSelectedId(null);
     setActiveRoomId(null);
     selectedIdRef.current = null;
+    activeRoomIdRef.current = null;
   };
 
   async function openRoom(room: ChatRoomInfo) {
@@ -495,7 +759,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       activeRoom = { ...activeRoom, joined: true, memberCount: activeRoom.memberCount + (activeRoom.visibility === 'public' ? 1 : 0), onlineCount: activeRoom.onlineCount + 1 };
       setRooms(current => current.map(item => item.id === activeRoom.id ? activeRoom : item));
     }
-    setSelectedId(null); selectedIdRef.current = null; setActiveRoomId(activeRoom.id); setSidebarOpen(false); setMessageError('');
+    setSelectedId(null); selectedIdRef.current = null; activeRoomIdRef.current = activeRoom.id; setActiveRoomId(activeRoom.id); setSidebarOpen(false); setMessageError('');
     if (socketRef.current?.readyState === WebSocket.OPEN) socketRef.current.send(JSON.stringify({ type: 'room:join', roomId: activeRoom.id }));
     if (loadedRoomIds.current.has(activeRoom.id)) { setHistoryLoading(false); return; }
     setHistoryLoading(true);
@@ -559,7 +823,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
     const data = await response.json();
     if (!response.ok) { setMessageError(data.error || 'Unable to delete room.'); return; }
     setRooms(current => current.filter(item => item.id !== room.id));
-    if (activeRoomId === room.id) { setActiveRoomId(null); setRoomMessages(current => { const next = { ...current }; delete next[room.id]; return next; }); }
+    if (activeRoomId === room.id) { activeRoomIdRef.current = null; setActiveRoomId(null); setRoomMessages(current => { const next = { ...current }; delete next[room.id]; return next; }); }
   };
 
   const openProfile = async (userId: string) => {
@@ -625,6 +889,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
   async function openConversation(contact: Contact) {
     const hadUnread = contact.unreadCount > 0;
     selectedIdRef.current = contact.id;
+    activeRoomIdRef.current = null;
     setSelectedId(contact.id);
     setActiveRoomId(null);
     setSidebarOpen(false);
@@ -676,6 +941,11 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
     const text = rawText.trim();
     if (!text || (!selectedContact && !selectedRoom)) return;
     setMessageError('');
+    setDraft('');
+    if (composerRef.current) {
+      composerRef.current.style.height = '38px';
+      composerRef.current.focus({ preventScroll: true });
+    }
     try {
       const endpoint = selectedRoom ? `/api/chat/rooms/${selectedRoom.id}/messages` : '/api/chat/conversations/' + selectedContact!.id;
       const response = await fetch(endpoint, {
@@ -686,17 +956,17 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.error || 'Message could not be sent.');
       const savedMessage = data.message as ChatMessage;
+      seenMessageIdsRef.current.add(savedMessage.id);
       if (selectedRoom) setRoomMessages(current => ({ ...current, [selectedRoom.id]: [...(current[selectedRoom.id] || []), { ...savedMessage, roomId: selectedRoom.id }] }));
       else {
         setMessages(current => {
           const existing = current[selectedContact!.id] || [];
           return existing.some(message => message.id === savedMessage.id) ? current : { ...current, [selectedContact!.id]: [...existing, savedMessage] };
         });
-        setContacts(current => current.map(contact => contact.id === selectedContact!.id ? { ...contact, lastMessage: savedMessage.text } : contact));
+        setContacts(current => current.map(contact => contact.id === selectedContact!.id ? { ...contact, lastMessage: savedMessage.text, lastMessageAt: savedMessage.sentAt } : contact));
       }
-      setDraft('');
-      if (composerRef.current) composerRef.current.style.height = '42px';
     } catch (error) {
+      setDraft(current => current || rawText);
       setMessageError(error instanceof Error ? error.message : 'Message could not be sent.');
     }
   };
@@ -712,6 +982,21 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
     setYoutubePreview(null);
     setYoutubeModalOpen(false);
     setShareMenuOpen(false);
+  };
+
+  const startYoutubeDrag = (event: ReactPointerEvent<HTMLElement>) => {
+    if ((event.target as HTMLElement).closest('button')) return;
+    const card = youtubeCardRef.current;
+    if (!card) return;
+    const rect = card.getBoundingClientRect();
+    youtubeDragRef.current = {
+      startX: event.clientX,
+      startY: event.clientY,
+      originX: rect.left,
+      originY: rect.top,
+      width: rect.width,
+      height: rect.height
+    };
   };
 
   const shareYoutubeVideo = async (videoId: string) => {
@@ -733,7 +1018,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
   const handleComposerKey = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault();
-      event.currentTarget.form?.requestSubmit();
+      void sendMessageText(draft);
     }
   };
 
@@ -874,7 +1159,64 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
         </footer>
       </aside>
 
-      <section className="min-w-0 flex-1 flex flex-col">
+      <section className="relative min-w-0 flex-1 flex flex-col">
+        {unreadTotal > 0 && (
+          <div ref={notifContainerRef} className={`absolute right-4 z-30 sm:right-6 ${selectedContact || selectedRoom ? 'top-[84px]' : 'top-4'}`}>
+            <button
+              type="button"
+              onClick={() => setNotifOpen(open => !open)}
+              aria-expanded={notifOpen}
+              aria-label={`${unreadTotal} unread personal message${unreadTotal === 1 ? '' : 's'}`}
+              title="Unread personal messages"
+              className="notification-pill flex items-center gap-2 rounded-full border border-amber-300/30 bg-[#15181d]/95 py-1.5 pl-2.5 pr-1.5 text-xs shadow-[0_10px_30px_rgba(0,0,0,0.36)] backdrop-blur-xl transition-transform hover:scale-[1.03]"
+            >
+              <span className="relative flex items-center justify-center text-[#f1b46a]">
+                <Bell className="h-3.5 w-3.5" />
+                <span className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-amber-400" />
+              </span>
+              <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-400 px-1.5 text-[10px] font-bold tabular-nums text-[#25170c]">
+                {unreadTotal}
+              </span>
+            </button>
+            {notifOpen && (
+              <div role="dialog" aria-label="Unread personal messages" className="notification-popover absolute right-0 mt-2 w-[min(86vw,300px)] overflow-hidden rounded-2xl border border-white/[.12] bg-[#15181d]/95 p-1.5 shadow-2xl backdrop-blur-xl">
+                <div className="flex items-center justify-between px-2.5 py-2">
+                  <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#c8874e]">
+                    Personal messages · {unreadTotal}
+                  </span>
+                  <button type="button" onClick={() => setNotifOpen(false)} aria-label="Close notifications" className="rounded-md p-1 text-[#8b867f] hover:bg-white/[.06] hover:text-[#eee9e2]">
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+                <div className="max-h-72 space-y-1 overflow-y-auto">
+                  {unreadContacts.map(sender => (
+                    <button
+                      key={sender.id}
+                      type="button"
+                      onClick={() => { setNotifOpen(false); void openConversation(sender); }}
+                      className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-white/[.06]"
+                    >
+                      <span className="relative inline-flex shrink-0">
+                        <UserAvatar username={sender.username} src={sender.profileImage} size="sm" />
+                        <span className={"absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-[#15181d] " + (onlineIds.has(sender.id) ? "bg-emerald-400" : "bg-[#77736d]")} />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center gap-1">
+                          <MemberBadges badges={sender.badges} role={sender.role} />
+                          <span className="truncate text-xs font-semibold text-[#eee9e2]">{sender.username}</span>
+                        </span>
+                        {sender.lastMessage && <span className="mt-0.5 block truncate text-[10px] text-[#8b867f]">{sender.lastMessage}</span>}
+                      </span>
+                      <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-amber-400 px-1.5 text-[10px] font-bold tabular-nums text-[#25170c]">
+                        {sender.unreadCount}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
         {selectedContact || selectedRoom ? (
           <>
             <header className="flex h-[72px] shrink-0 items-center gap-3 border-b border-white/[0.07] bg-[#0f1216] px-3 sm:px-6">
@@ -891,7 +1233,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
               {selectedContact && <button onClick={() => void openProfile(selectedContact.id)} className="rounded-lg border border-white/[0.07] p-2 text-[#aaa39a] transition-colors hover:border-amber-300/20 hover:bg-white/[0.05] hover:text-amber-200" aria-label="View profile and account details" title="Profile and details"><MoreHorizontal className="h-5 w-5" /></button>}
             </header>
 
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-3 pb-5 sm:px-8">
+            <div ref={messageListRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-3 pb-5 sm:px-8">
               <div className="mx-auto flex min-h-full max-w-3xl flex-col">
                 {selectedRoom && (selectedRoom.bannerText || selectedRoom.bannerImageUrl) && <section className="room-sticky-banner sticky top-3 z-10 mb-4 shrink-0 overflow-hidden rounded-2xl border border-amber-200/[.14] bg-[#14171c]/92 text-left shadow-[0_10px_28px_rgba(0,0,0,0.32)] backdrop-blur-md">{selectedRoom.bannerImageUrl && <img src={selectedRoom.bannerImageUrl} alt="Room banner" className="max-h-24 w-full object-cover sm:max-h-28" />}{selectedRoom.bannerText && <p className="px-4 py-2.5 text-xs leading-5 text-[#ead8c0]">{selectedRoom.bannerText}</p>}</section>}
                 <div className="flex flex-1 flex-col justify-end">
@@ -944,12 +1286,12 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
                       {shareMenuOpen && <div role="menu" className="share-media-menu absolute bottom-11 left-0 z-30 w-56 rounded-2xl border border-white/[.1] bg-[#15181d]/95 p-1.5 shadow-2xl backdrop-blur-xl"><button type="button" role="menuitem" onClick={() => { setShareMenuOpen(false); imageInputRef.current?.click(); }} className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs text-[#d4cdc4] hover:bg-white/[.06]"><ImagePlus className="h-4 w-4 text-[#e8bd8d]" /><span><span className="block font-medium">Image or GIF</span><span className="mt-0.5 block text-[9px] text-[#8b867f]">Live only · up to 1 MB</span></span></button><button type="button" role="menuitem" onClick={() => { setShareMenuOpen(false); setYoutubeModalOpen(true); }} className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs text-[#d4cdc4] hover:bg-white/[.06]"><Youtube className="h-4 w-4 text-red-400" /><span><span className="block font-medium">Find YouTube video</span><span className="mt-0.5 block text-[9px] text-[#8b867f]">Search and paste a video link</span></span></button></div>}
                     </div>
                     <button type="button" disabled={socketStatus !== 'connected'} onClick={() => audioInputRef.current?.click()} className="mb-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl text-[#a49a8d] transition-colors hover:bg-white/[.06] hover:text-amber-200 disabled:opacity-40" aria-label="Share one-time audio" title="Live audio · up to 1 MB"><AudioLines className="h-4 w-4" /></button>
-                    <textarea ref={composerRef} value={draft} onChange={event => {
+                    <textarea ref={composerRef} value={draft} enterKeyHint="send" onChange={event => {
                       setDraft(event.target.value.slice(0, 2000));
                       event.target.style.height = '38px';
                       event.target.style.height = `${Math.min(event.target.scrollHeight, 128)}px`;
                     }} onKeyDown={handleComposerKey} placeholder="Write a message…" rows={1} maxLength={2000} className="max-h-32 min-h-[38px] flex-1 resize-none bg-transparent px-3 py-2 text-sm leading-5 text-[#eee9e2] outline-none placeholder:text-[#79736d]" aria-label="Message" />
-                    <button type="submit" disabled={!draft.trim()} aria-label="Send message" className="mb-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-amber-300 to-orange-500 text-[#28180d] shadow-sm transition-[filter,opacity] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-35">
+                    <button type="submit" onPointerDown={event => event.preventDefault()} disabled={!draft.trim()} aria-label="Send message" className="mb-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-amber-300 to-orange-500 text-[#28180d] shadow-sm transition-[filter,opacity] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-35">
                       <Send className="h-4 w-4" />
                     </button>
                   </div>
@@ -978,7 +1320,49 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       {viewedImage && <div className="profile-overlay fixed inset-0 z-[60] grid place-items-center bg-black/85 p-4 backdrop-blur-md" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setViewedImage(null); }}><div className="relative max-h-[88dvh] max-w-[92vw] overflow-hidden rounded-2xl border border-white/[.1] bg-[#101317] p-2 shadow-2xl"><button onClick={() => setViewedImage(null)} className="absolute right-3 top-3 z-10 rounded-full bg-black/60 p-2 text-white" aria-label="Close image preview"><X className="h-4 w-4" /></button><img src={`data:${viewedImage.mimeType};base64,${viewedImage.payload}`} alt="Live image shared in chat" className="max-h-[82dvh] max-w-[88vw] rounded-xl object-contain" /></div></div>}
       {youtubeModalOpen && <div className="profile-overlay fixed inset-0 z-[70] grid place-items-center bg-black/65 p-4 backdrop-blur-sm" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setYoutubeModalOpen(false); }}><section role="dialog" aria-modal="true" aria-labelledby="youtube-search-title" className="profile-panel w-full max-w-lg rounded-3xl border border-white/[.1] bg-[#101317] p-5 shadow-2xl sm:p-6"><header className="mb-5 flex items-center justify-between"><div><p className="text-[9px] font-semibold uppercase tracking-[.17em] text-red-300">YouTube</p><h2 id="youtube-search-title" className="mt-1 text-sm font-semibold">Find and share a video</h2></div><button onClick={() => setYoutubeModalOpen(false)} className="rounded-lg p-2 text-[#aaa39a] hover:bg-white/[.05]" aria-label="Close YouTube search"><X className="h-4 w-4" /></button></header><label className="mb-2 block text-[11px] font-medium text-[#c5bfb7]" htmlFor="youtube-search-query">Search on YouTube</label><div className="flex gap-2"><input id="youtube-search-query" value={youtubeSearchQuery} onChange={event => setYoutubeSearchQuery(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && youtubeSearchQuery.trim()) window.open(`https://www.youtube.com/results?search_query=${encodeURIComponent(youtubeSearchQuery.trim())}`, '_blank', 'noopener,noreferrer'); }} placeholder="Artist or video name" className="h-10 min-w-0 flex-1 rounded-xl border border-white/[.08] bg-[#171b20] px-3 text-xs outline-none focus:border-red-400/40" /><a href={youtubeSearchQuery.trim() ? `https://www.youtube.com/results?search_query=${encodeURIComponent(youtubeSearchQuery.trim())}` : undefined} target="_blank" rel="noreferrer" aria-disabled={!youtubeSearchQuery.trim()} className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-red-500 px-3 text-[11px] font-semibold text-white aria-disabled:opacity-40"><Search className="h-3.5 w-3.5" />Search</a></div><p className="mt-2 text-[10px] leading-4 text-[#8b867f]">Search opens YouTube. Copy a video link and paste it here to preview or share it. No API key needed.</p><label className="mb-2 mt-5 block text-[11px] font-medium text-[#c5bfb7]" htmlFor="youtube-video-url">Video link</label><input id="youtube-video-url" type="url" inputMode="url" value={youtubeUrlDraft} onChange={event => setYoutubeUrlDraft(event.target.value)} placeholder="https://youtu.be/…" className="h-10 w-full rounded-xl border border-white/[.08] bg-[#171b20] px-3 text-xs outline-none focus:border-red-400/40" />{youtubeUrlDraft && !youtubeDraftVideoId && <p role="alert" className="mt-2 text-[10px] text-rose-300">Paste a valid YouTube video URL.</p>}{youtubeDraftVideoId && <div className="mt-4 overflow-hidden rounded-2xl border border-white/[.08] bg-black/15"><img src={`https://i.ytimg.com/vi/${youtubeDraftVideoId}/hqdefault.jpg`} alt="YouTube video preview" className="aspect-video w-full object-cover" /><div className="flex flex-wrap gap-2 p-3"><button type="button" onClick={() => setYoutubePreview({ videoId: youtubeDraftVideoId, title: 'YouTube video' })} className="inline-flex h-9 items-center gap-2 rounded-xl border border-white/[.1] px-3 text-[11px] text-[#d4cdc4] hover:bg-white/[.05]"><Play className="h-3.5 w-3.5" />Preview</button><button type="button" onClick={() => playYoutube({ videoId: youtubeDraftVideoId, title: 'YouTube video' })} className="inline-flex h-9 items-center gap-2 rounded-xl bg-red-500 px-3 text-[11px] font-semibold text-white"><Play className="h-3.5 w-3.5" />Play in mini player</button><button type="button" onClick={() => void shareYoutubeLink()} disabled={!selectedContact && !selectedRoom} className="ml-auto inline-flex h-9 items-center gap-2 rounded-xl bg-gradient-to-r from-amber-300 to-orange-500 px-3 text-[11px] font-semibold text-[#28180d] disabled:opacity-40">Share to chat</button></div></div>}</section></div>}
       {youtubePreview && <div className="profile-overlay fixed inset-0 z-[75] grid place-items-center bg-black/70 p-4 backdrop-blur-sm" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setYoutubePreview(null); }}><section role="dialog" aria-modal="true" aria-labelledby="youtube-preview-title" className="profile-panel w-full max-w-2xl overflow-hidden rounded-3xl border border-white/[.1] bg-[#101317] shadow-2xl"><header className="flex items-center justify-between gap-3 p-4"><div className="flex min-w-0 items-center gap-2"><Youtube className="h-4 w-4 shrink-0 text-red-400" /><h2 id="youtube-preview-title" className="truncate text-sm font-semibold">{youtubePreview.title}</h2></div><button onClick={() => setYoutubePreview(null)} aria-label="Close YouTube preview" className="rounded-lg p-2 text-[#aaa39a] hover:bg-white/[.05]"><X className="h-4 w-4" /></button></header><div className="aspect-video bg-black"><iframe className="h-full w-full" src={`https://www.youtube-nocookie.com/embed/${youtubePreview.videoId}?playsinline=1&rel=0`} title="YouTube video preview" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen /></div><footer className="flex flex-wrap justify-end gap-2 p-4"><button onClick={() => void shareYoutubeVideo(youtubePreview.videoId)} className="h-9 rounded-xl border border-white/[.1] px-3 text-[11px] text-[#d4cdc4]">Share to chat</button><button onClick={() => playYoutube(youtubePreview)} className="inline-flex h-9 items-center gap-2 rounded-xl bg-red-500 px-3 text-[11px] font-semibold text-white"><Play className="h-3.5 w-3.5" />Play floating</button></footer></section></div>}
-      {youtubePlayer && <aside className={`youtube-floating-player fixed bottom-4 right-4 z-[65] overflow-hidden rounded-2xl border border-white/[.14] bg-[#101317] shadow-2xl transition-all ${youtubePlayerMinimized ? 'w-[min(76vw,250px)]' : 'w-[min(90vw,360px)]'}`} aria-label="Floating YouTube player"><header className="flex h-9 items-center gap-2 px-2.5"><Youtube className="h-3.5 w-3.5 shrink-0 text-red-400" /><span className="min-w-0 flex-1 truncate text-[10px] font-medium text-[#d4cdc4]">{youtubePlayer.title}</span><button onClick={() => setYoutubePlayerMinimized(value => !value)} className="rounded-md p-1 text-[#aaa39a] hover:bg-white/[.08]" aria-label={youtubePlayerMinimized ? 'Expand player' : 'Minimize player'}>{youtubePlayerMinimized ? <ChevronUp className="h-3.5 w-3.5" /> : <Minimize2 className="h-3.5 w-3.5" />}</button><button onClick={() => setYoutubePlayer(null)} className="rounded-md p-1 text-[#aaa39a] hover:bg-white/[.08]" aria-label="Stop and close player"><X className="h-3.5 w-3.5" /></button></header><div className="aspect-video bg-black"><iframe className="h-full w-full" src={`https://www.youtube-nocookie.com/embed/${youtubePlayer.videoId}?autoplay=1&playsinline=1&rel=0`} title={youtubePlayer.title} allow="autoplay; encrypted-media; picture-in-picture; web-share" allowFullScreen /></div></aside>}
+      {youtubePlayer && (
+        <>
+          <aside
+            ref={youtubeCardRef}
+            style={youtubePlayerMinimized ? undefined : youtubePos ? { left: youtubePos.x, top: youtubePos.y } : undefined}
+            className={youtubePlayerMinimized
+              ? 'pointer-events-none fixed -left-[9999px] top-0 h-[180px] w-[320px] opacity-0'
+              : `youtube-floating-player fixed z-[65] w-[min(90vw,360px)] overflow-hidden rounded-2xl border border-white/[.14] bg-[#101317] shadow-2xl ${youtubePos ? '' : 'bottom-4 right-4'}`}
+            aria-label="Floating YouTube player"
+            aria-hidden={youtubePlayerMinimized}
+          >
+            <header
+              onPointerDown={startYoutubeDrag}
+              className="flex h-9 cursor-grab touch-none select-none items-center gap-2 px-2.5 active:cursor-grabbing"
+              title="Drag player"
+            >
+              <GripHorizontal className="h-3.5 w-3.5 shrink-0 text-[#77736d]" />
+              <Youtube className="h-3.5 w-3.5 shrink-0 text-red-400" />
+              <span className="min-w-0 flex-1 truncate text-[10px] font-medium text-[#d4cdc4]">{youtubePlayer.title}</span>
+              <button type="button" onClick={() => setYoutubePlayerMinimized(true)} className="rounded-md p-1 text-[#aaa39a] hover:bg-white/[.08]" aria-label="Minimize player" title="Minimize to background"><Minimize2 className="h-3.5 w-3.5" /></button>
+              <button type="button" onClick={() => { setYoutubePlayer(null); setYoutubePos(null); setYoutubePlayerMinimized(false); }} className="rounded-md p-1 text-[#aaa39a] hover:bg-white/[.08]" aria-label="Stop and close player" title="Close player"><X className="h-3.5 w-3.5" /></button>
+            </header>
+            <div className="aspect-video bg-black">
+              <iframe className="h-full w-full" src={`https://www.youtube-nocookie.com/embed/${youtubePlayer.videoId}?autoplay=1&playsinline=1&rel=0`} title={youtubePlayer.title} allow="autoplay; encrypted-media; picture-in-picture; web-share" allowFullScreen />
+            </div>
+          </aside>
+          {youtubePlayerMinimized && (
+            <button
+              type="button"
+              onClick={() => setYoutubePlayerMinimized(false)}
+              aria-label="Open YouTube player controls"
+              title={`Playing: ${youtubePlayer.title} · Click to open controls`}
+              className="youtube-mini-dock fixed right-0 top-1/2 z-[65] flex -translate-y-1/2 items-center gap-1.5 rounded-l-2xl border border-r-0 border-white/[.16] bg-[#15181d]/95 py-2.5 pl-2.5 pr-2 text-[#eee9e2] shadow-2xl backdrop-blur-xl transition-transform hover:-translate-x-0.5"
+            >
+              <ChevronLeft className="h-3.5 w-3.5 text-[#aaa39a]" />
+              <span className="relative flex items-center justify-center">
+                <Youtube className="h-4 w-4 text-red-400" />
+                <span className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-red-400 animate-ping" />
+              </span>
+            </button>
+          )}
+        </>
+      )}
       {logoutConfirmOpen && <div className="profile-overlay fixed inset-0 z-[80] grid place-items-center bg-black/60 p-4 backdrop-blur-sm" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setLogoutConfirmOpen(false); }}><section role="alertdialog" aria-modal="true" aria-labelledby="logout-title" aria-describedby="logout-description" className="profile-panel w-full max-w-sm rounded-2xl border border-white/[.1] bg-[#101317] p-5 shadow-2xl"><div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl border border-rose-300/15 bg-rose-300/[.07] text-rose-200"><LogOut className="h-4 w-4" /></div><h2 id="logout-title" className="text-base font-semibold">Sign out of Goszip?</h2><p id="logout-description" className="mt-2 text-xs leading-5 text-[#9a948b]">You can sign back in whenever you’re ready.</p><div className="mt-6 flex justify-end gap-2"><button type="button" onClick={() => setLogoutConfirmOpen(false)} className="rounded-lg border border-white/[.1] px-3.5 py-2 text-xs font-medium text-[#c8c1b8] transition-colors hover:bg-white/[.05]">Stay signed in</button><button type="button" onClick={logout} className="rounded-lg bg-rose-400/90 px-3.5 py-2 text-xs font-semibold text-[#261311] transition-colors hover:bg-rose-300">Sign out</button></div></section></div>}
       {profileTarget && (
         <div className="profile-overlay fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-0 backdrop-blur-sm sm:items-center sm:p-5" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setProfileTarget(null); }}>

@@ -4,6 +4,7 @@ import { getRequestUser } from '@/lib/auth';
 import { connectDB } from '@/lib/mongodb';
 import ChatMessage from '@/models/ChatMessage';
 import User from '@/models/User';
+import { broadcastDirectMessage } from '@/lib/realtimeHub';
 
 export const dynamic = 'force-dynamic';
 
@@ -78,16 +79,18 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       recipientId: access.peer!._id,
       text
     });
+    const messagePayload = {
+      id: stored._id.toString(),
+      senderId: stored.senderId.toString(),
+      recipientId: stored.recipientId.toString(),
+      senderUsername: stored.senderUsername,
+      text: stored.text,
+      sentAt: stored.sentAt.toISOString()
+    };
+    broadcastDirectMessage(messagePayload);
     return NextResponse.json({
       success: true,
-      message: {
-        id: stored._id.toString(),
-        senderId: stored.senderId.toString(),
-        recipientId: stored.recipientId.toString(),
-        senderUsername: stored.senderUsername,
-        text: stored.text,
-        sentAt: stored.sentAt.toISOString()
-      }
+      message: messagePayload
     }, { status: 201 });
   } catch (error) {
     console.error('Chatroom send message error:', error);
