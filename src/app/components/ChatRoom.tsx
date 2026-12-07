@@ -1141,9 +1141,9 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
                   <span className={"absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-[#0f1216] " + (onlineIds.has(contact.id) ? "bg-emerald-400" : "bg-[#77736d]")} />
                 </button>
                 <button onClick={() => openConversation(contact)} className="flex min-w-0 flex-1 items-center justify-between gap-2 py-0.5 text-left">
-                  <span className="flex min-w-0 flex-1 flex-col items-start justify-center gap-0.5">
+                  <span className="flex min-w-0 flex-1 flex-col items-start justify-center gap-0.5 overflow-hidden">
                     {hasBadge && <MemberBadges badges={contact.badges} role={contact.role} />}
-                    <span className="block max-w-full break-words text-sm font-semibold leading-snug text-[#e7e1d9]">{contact.username}</span>
+                    <span className="block w-full truncate text-sm font-semibold leading-snug text-[#e7e1d9]">{contact.username}</span>
                   </span>
                   {contact.unreadCount > 0 && <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-amber-400 px-1 text-[10px] font-bold text-[#25170c]" aria-label={contact.unreadCount + ' unread messages'}>{contact.unreadCount}</span>}
                 </button>
@@ -1155,7 +1155,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
         <footer className="relative flex shrink-0 items-center justify-between gap-2 border-t border-white/[0.07] px-4 py-3">
           <button type="button" onClick={() => void openProfile(user.id)} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl py-0.5 text-left transition-opacity hover:opacity-80" aria-label="View your profile">
             <UserAvatar username={user.username} src={user.profileImage} size="md" />
-            <span className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
+            <span className="flex min-w-0 flex-1 flex-col items-start gap-0.5 overflow-hidden">
               {(user.badges?.length || user.role === 'admin') ? <span className="flex"><MemberBadges badges={user.badges} role={user.role} /></span> : null}
               <span className="block max-w-full truncate text-sm font-semibold leading-tight text-[#d3cdc4]">{user.username}</span>
             </span>
@@ -1254,7 +1254,17 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
                 <span className={"absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-[#0f1216] " + (onlineIds.has(selectedContact.id) ? "bg-emerald-400" : "bg-[#77736d]")} />
               </button> : <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-white/[0.07] bg-white/[0.03] text-[#e7ae6b]"><RoomGlyph icon={selectedRoom!.icon} className="h-3.5 w-3.5" /></span>}
               <div className="min-w-0 flex-1">
-                {selectedContact ? <><button type="button" onClick={() => void openProfile(selectedContact.id)} className="flex min-w-0 max-w-full flex-col items-start gap-0.5 text-left"><MemberBadges badges={selectedContact.badges} role={selectedContact.role} /><h2 className="max-w-full truncate text-sm font-semibold leading-tight">{selectedContact.username}</h2></button><p className={"mt-0.5 truncate text-[9px] leading-tight " + (onlineIds.has(selectedContact.id) ? "text-emerald-400" : "text-[#8b867f]")}>{onlineIds.has(selectedContact.id) ? "Online now" : lastSeenLabel(selectedContact.lastActive)}</p></> : <><h2 className="truncate text-sm font-semibold leading-tight">{selectedRoom!.name}</h2><p className="mt-0.5 truncate text-[9px] leading-tight text-[#8b867f]">{selectedRoom!.onlineCount} online{selectedRoom!.visibility === 'private' ? ' · Private room' : ''}</p></>}
+                {selectedContact ? (
+                  <div className="flex min-w-0 items-center justify-between gap-2">
+                    <button type="button" onClick={() => void openProfile(selectedContact.id)} className="min-w-0 flex-1 text-left">
+                      <h2 className="truncate text-sm font-semibold leading-tight">{selectedContact.username}</h2>
+                      <p className={"mt-0.5 truncate text-[9px] leading-tight " + (onlineIds.has(selectedContact.id) ? "text-emerald-400" : "text-[#8b867f]")}>{onlineIds.has(selectedContact.id) ? "Online now" : lastSeenLabel(selectedContact.lastActive)}</p>
+                    </button>
+                    {(selectedContact.badges?.length || selectedContact.role === 'admin') ? <span className="flex shrink-0 items-center"><MemberBadges badges={selectedContact.badges} role={selectedContact.role} /></span> : null}
+                  </div>
+                ) : (
+                  <><h2 className="truncate text-sm font-semibold leading-tight">{selectedRoom!.name}</h2><p className="mt-0.5 truncate text-[9px] leading-tight text-[#8b867f]">{selectedRoom!.onlineCount} online{selectedRoom!.visibility === 'private' ? ' · Private room' : ''}</p></>
+                )}
               </div>
               {selectedRoom?.isDefault && <button onClick={() => setBirthdayOpen(true)} className="rounded-lg border border-white/[0.07] p-1.5 text-[#aaa39a] transition-colors hover:border-amber-300/20 hover:bg-white/[0.05] hover:text-amber-200" aria-label="Member birthdays" title="Member birthdays"><Cake className="h-3.5 w-3.5" /></button>}
               {selectedRoom && user.role === 'admin' && <button onClick={() => openRoomSettings(selectedRoom)} className="rounded-lg border border-white/[0.07] p-1.5 text-[#aaa39a] transition-colors hover:border-amber-300/20 hover:bg-white/[0.05] hover:text-amber-200" aria-label="Room settings" title="Room banner and icon"><Settings2 className="h-3.5 w-3.5" /></button>}
@@ -1281,7 +1291,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
                         return (
                           <div key={message.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
                             <div className={`max-w-[86%] break-words rounded-xl px-3 py-1.5 sm:max-w-[70%] ${mine ? 'sent-message-bubble rounded-br-md' : 'received-message-bubble rounded-bl-md border border-white/[0.06] bg-[#171b20] text-[#e8e1d9]'}`}>
-                              {selectedRoom && <div className="mb-1 flex flex-col items-start gap-1"><MemberBadges badges={mine ? user.badges : contacts.find(contact => contact.id === message.senderId)?.badges} role={mine ? user.role : contacts.find(contact => contact.id === message.senderId)?.role} /><div className="flex items-center gap-1.5">{!mine && <button type="button" onClick={() => void openProfile(message.senderId)} aria-label={`View ${message.senderUsername}'s profile`}><UserAvatar username={message.senderUsername} src={contacts.find(contact => contact.id === message.senderId)?.profileImage} size="xs" /></button>}<button type="button" onClick={() => !mine && void openProfile(message.senderId)} disabled={mine} className={`text-sm font-semibold leading-5 ${mine ? 'sent-message-name' : 'text-[#bd9d78] hover:underline'}`}>{mine ? 'You' : message.senderUsername}</button></div></div>}
+                              {selectedRoom && <div className="mb-1 flex min-w-0 items-center gap-1.5">{!mine && <button type="button" onClick={() => void openProfile(message.senderId)} className="inline-flex shrink-0 items-center justify-center rounded-full" aria-label={`View ${message.senderUsername}'s profile`}><UserAvatar username={message.senderUsername} src={contacts.find(contact => contact.id === message.senderId)?.profileImage} size="xxs" /></button>}<button type="button" onClick={() => !mine && void openProfile(message.senderId)} disabled={mine} className={`min-w-0 max-w-[150px] truncate text-[11px] font-semibold leading-none sm:max-w-[220px] ${mine ? 'sent-message-name' : 'text-[#bd9d78] hover:underline'}`}>{mine ? 'You' : message.senderUsername}</button><MemberBadges badges={mine ? user.badges : contacts.find(contact => contact.id === message.senderId)?.badges} role={mine ? user.role : contacts.find(contact => contact.id === message.senderId)?.role} /></div>}
                               <div className="flex items-end gap-2">
                               <div className="min-w-0 flex-1">
                                 {message.text && (youtubeVideoId(message.text.trim()) ? <button type="button" onClick={() => setYoutubePreview({ videoId: youtubeVideoId(message.text.trim())!, title: 'YouTube video' })} className="youtube-link-card mt-1 flex w-[min(68vw,280px)] items-center gap-3 overflow-hidden rounded-xl border border-current/10 bg-black/[.06] p-2 text-left"><img src={`https://i.ytimg.com/vi/${youtubeVideoId(message.text.trim())}/mqdefault.jpg`} alt="" className="aspect-video w-24 rounded-lg object-cover" /><span className="min-w-0 flex-1"><span className="block text-[11px] font-semibold">YouTube video</span><span className="mt-1 block truncate text-[9px] opacity-70">Tap to preview · {message.text.trim()}</span></span><Play className="h-4 w-4 shrink-0" /></button> : <p className="whitespace-pre-wrap text-sm leading-5">{message.text}</p>)}
