@@ -1607,7 +1607,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
   };
 
   const deleteRoom = async (room: ChatRoomInfo) => {
-    if (!window.confirm(`Delete the #${room.name} room? Its messages will expire on the normal seven-day schedule.`)) return;
+    if (!window.confirm(`Delete the #${room.name} room? Its messages will expire on the normal one-day schedule.`)) return;
     const response = await fetch(`/api/chat/rooms/${room.id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
     const data = await response.json();
     if (!response.ok) {

@@ -41,7 +41,7 @@ export async function GET(request: NextRequest, { params }: Context) {
   const messages = await ChatRoomMessage.find({
     roomId: access.room!._id,
     expiresAt: { $gt: now },
-    sentAt: { $gte: new Date(now.getTime() - 3 * 24 * 60 * 60 * 1000) },
+    sentAt: { $gte: new Date(now.getTime() - 1 * 24 * 60 * 60 * 1000) },
   })
     .sort({ sentAt: -1 })
     .limit(100)

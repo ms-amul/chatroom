@@ -12,7 +12,7 @@ import {
 
 export const MAX_MEDIA_BYTES = 1_048_576; // 1 MB cap fits comfortably inside MongoDB Atlas M0 512 MB free tier.
 export const ROOM_MEDIA_TTL_MS = 3 * 60 * 60 * 1000; // 3 hours max for room attachments
-export const DM_MEDIA_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days for direct message attachments
+export const DM_MEDIA_TTL_MS = 3 * 24 * 60 * 60 * 1000; // 3 days for direct message attachments
 export const EFFECT_MESSAGE_TTL_MS = 5 * 60 * 1000; // 5 minutes for DM special effect messages
 
 export const ALLOWED_EFFECT_EMOJIS = [

@@ -197,7 +197,7 @@ export async function GET(request: NextRequest) {
                 peer.joinedRooms = new Set(joinedRooms.map(id => id.toString()));
               }
               const newRoomMessages = joinedRooms.length ? await ChatRoomMessage.find({
-                _id: { $gt: lastRoomMessageId }, roomId: { $in: joinedRooms }, expiresAt: { $gt: now }, sentAt: { $gte: new Date(now.getTime() - 3 * 24 * 60 * 60 * 1000) }
+                _id: { $gt: lastRoomMessageId }, roomId: { $in: joinedRooms }, expiresAt: { $gt: now }, sentAt: { $gte: new Date(now.getTime() - 1 * 24 * 60 * 60 * 1000) }
               }).sort({ _id: 1 }).limit(100).lean() : [];
               for (const stored of newRoomMessages) {
                 const messageId = stored._id.toString();

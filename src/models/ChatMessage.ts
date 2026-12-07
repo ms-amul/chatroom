@@ -32,12 +32,12 @@ const ChatMessageSchema = new mongoose.Schema({
   expiresAt: {
     type: Date,
     expires: 0,
-    default: () => new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+    default: () => new Date(Date.now() + 3 * 24 * 60 * 60 * 1000),
   },
 });
 
 ChatMessageSchema.index({ senderId: 1, recipientId: 1, sentAt: -1 });
 ChatMessageSchema.index({ recipientId: 1, senderId: 1, readAt: 1, sentAt: -1 });
-ChatMessageSchema.index({ sentAt: 1 }, { expireAfterSeconds: 7 * 24 * 60 * 60 });
+ChatMessageSchema.index({ sentAt: 1 }, { expireAfterSeconds: 3 * 24 * 60 * 60 });
 
 export default mongoose.models.ChatroomMessage || mongoose.model('ChatroomMessage', ChatMessageSchema);

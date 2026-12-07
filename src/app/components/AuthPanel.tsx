@@ -82,7 +82,7 @@ export default function AuthPanel({ onAuthenticated }: AuthPanelProps) {
         <div className="rounded-2xl border border-white/[0.09] bg-[#101317]/90 p-6 shadow-[0_24px_70px_rgba(0,0,0,0.34)] sm:p-8">
           <h1 className="text-2xl font-semibold tracking-tight">{modeTitle}</h1>
           <p className="mt-2 text-sm leading-6 text-[#96938f]">
-            {mode === 'bootstrap' ? 'Use the setup key from your environment to provision the Goszip owner.' : 'Message people whenever you like. Direct messages stay for seven days; room messages stay for three.'}
+            {mode === 'bootstrap' ? 'Use the setup key from your environment to provision the Goszip owner.' : 'Message people whenever you like. Direct messages stay for three days; room messages stay for one.'}
           </p>
 
           <form onSubmit={submit} className="mt-7 space-y-4">
@@ -161,7 +161,7 @@ export default function AuthPanel({ onAuthenticated }: AuthPanelProps) {
             )}
           </div>
         </div>
-        <p className="mt-5 text-center text-[11px] text-[#66645f]">Messages are automatically deleted after seven days.</p>
+        <p className="mt-5 text-center text-[11px] text-[#66645f]">Messages are automatically deleted after three days in DMs and one day in rooms.</p>
       </section>
     </main>
   );

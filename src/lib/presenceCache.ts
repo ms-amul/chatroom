@@ -86,7 +86,7 @@ export async function getCachedPresenceSnapshot(forceRefresh = false): Promise<C
         id: room._id.toString(),
         isStaff: Boolean(room.isStaff),
         memberIds,
-        onlineCount: memberIds.filter(id => onlineSet.has(id)).length,
+        onlineCount: memberIds.filter((id: string) => onlineSet.has(id)).length,
       };
     });
     const nextSnapshot: CachedPresenceSnapshot = {

@@ -27,11 +27,11 @@ const ChatRoomMessageSchema = new mongoose.Schema({
     default: null,
   },
   sentAt: { type: Date, default: Date.now },
-  expiresAt: { type: Date, expires: 0, default: () => new Date(Date.now() + 3 * 24 * 60 * 60 * 1000) },
+  expiresAt: { type: Date, expires: 0, default: () => new Date(Date.now() + 1 * 24 * 60 * 60 * 1000) },
 });
 
 ChatRoomMessageSchema.index({ roomId: 1, sentAt: -1 });
-ChatRoomMessageSchema.index({ sentAt: 1 }, { expireAfterSeconds: 3 * 24 * 60 * 60 });
+ChatRoomMessageSchema.index({ sentAt: 1 }, { expireAfterSeconds: 1 * 24 * 60 * 60 });
 
 export default mongoose.models.ChatroomRoomMessage ||
   mongoose.model('ChatroomRoomMessage', ChatRoomMessageSchema, 'chatroom_room_messages');

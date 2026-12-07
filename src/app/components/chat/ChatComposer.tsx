@@ -166,7 +166,7 @@ export default function ChatComposer({
                       <span>
                         <span className="block font-medium">Image or GIF</span>
                         <span className="mt-0.5 block text-[9px] text-[#8b867f]">
-                          {showEffects ? 'Stored 7 days · up to 1 MB' : 'Stored 3 hours · up to 1 MB'}
+                          {showEffects ? 'Stored 3 days · up to 1 MB' : 'Stored 3 hours · up to 1 MB'}
                         </span>
                       </span>
                     </button>
@@ -183,7 +183,7 @@ export default function ChatComposer({
                       <span>
                         <span className="block font-medium">Voice message</span>
                         <span className="mt-0.5 block text-[9px] text-[#8b867f]">
-                          {showEffects ? 'Record audio · 7d storage' : 'Record audio · 3h storage'}
+                          {showEffects ? 'Record audio · 3d storage' : 'Record audio · 3h storage'}
                         </span>
                       </span>
                     </button>
