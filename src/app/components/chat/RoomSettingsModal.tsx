@@ -1,0 +1,227 @@
+'use client';
+
+import type { FormEvent } from 'react';
+import { Search, X } from 'lucide-react';
+import MemberBadges from '@/app/components/MemberBadges';
+import UserAvatar from '@/app/components/UserAvatar';
+import { RoomGlyph, roomIconLabels, roomIcons, type ChatRoomInfo, type Contact, type RoomIconKey } from './types';
+
+interface RoomSettingsModalProps {
+  selectedRoom: ChatRoomInfo;
+  contacts: Contact[];
+  roomSettingsIconDraft: RoomIconKey;
+  onIconChange: (icon: RoomIconKey) => void;
+  roomSettingsBannerTextDraft: string;
+  onBannerTextChange: (value: string) => void;
+  roomSettingsBannerImageDraft: string;
+  onBannerImageChange: (value: string) => void;
+  roomSettingsNotificationsDraft: boolean;
+  onNotificationsChange: (checked: boolean) => void;
+  roomSettingsPasswordDraft: string;
+  onPasswordChange: (value: string) => void;
+  roomSettingsMembersDraft: string[];
+  onToggleMember: (memberId: string) => void;
+  roomSettingsMemberSearch: string;
+  onMemberSearchChange: (value: string) => void;
+  roomSettingsSaving: boolean;
+  roomSettingsError: string;
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  onClose: () => void;
+}
+
+export default function RoomSettingsModal({
+  selectedRoom,
+  contacts,
+  roomSettingsIconDraft,
+  onIconChange,
+  roomSettingsBannerTextDraft,
+  onBannerTextChange,
+  roomSettingsBannerImageDraft,
+  onBannerImageChange,
+  roomSettingsNotificationsDraft,
+  onNotificationsChange,
+  roomSettingsPasswordDraft,
+  onPasswordChange,
+  roomSettingsMembersDraft,
+  onToggleMember,
+  roomSettingsMemberSearch,
+  onMemberSearchChange,
+  roomSettingsSaving,
+  roomSettingsError,
+  onSubmit,
+  onClose,
+}: RoomSettingsModalProps) {
+  return (
+    <div
+      className="profile-overlay fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-0 backdrop-blur-sm sm:items-center sm:p-5"
+      onMouseDown={event => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="room-settings-title"
+        className="profile-panel max-h-[90dvh] w-full overflow-y-auto rounded-t-3xl border border-white/[0.09] bg-[#101317] p-5 shadow-2xl sm:max-w-lg sm:rounded-3xl"
+      >
+        <header className="mb-5 flex items-center justify-between">
+          <div>
+            <p className="text-[9px] uppercase tracking-[.16em] text-[#a58d72]">Owner tools</p>
+            <h2 id="room-settings-title" className="text-sm font-semibold">
+              #{selectedRoom.name} settings
+            </h2>
+          </div>
+          <button onClick={onClose} className="rounded-lg p-2 text-[#aaa39a] hover:bg-white/[.05]" aria-label="Close">
+            <X className="h-4 w-4" />
+          </button>
+        </header>
+
+        <form onSubmit={onSubmit} className="space-y-4">
+          <fieldset>
+            <legend className="mb-2 text-[11px] text-[#c5bfb7]">Room icon</legend>
+            <div className="grid grid-cols-4 gap-2 sm:grid-cols-8">
+              {(Object.keys(roomIcons) as RoomIconKey[]).map(icon => (
+                <button
+                  key={icon}
+                  type="button"
+                  onClick={() => onIconChange(icon)}
+                  aria-label={roomIconLabels[icon]}
+                  title={roomIconLabels[icon]}
+                  aria-pressed={roomSettingsIconDraft === icon}
+                  className={`grid h-10 place-items-center rounded-xl border transition-colors ${
+                    roomSettingsIconDraft === icon
+                      ? 'border-amber-300/45 bg-amber-300/[.1] text-amber-200'
+                      : 'border-white/[.07] bg-white/[.02] text-[#8f887f] hover:bg-white/[.05]'
+                  }`}
+                >
+                  <RoomGlyph icon={icon} />
+                </button>
+              ))}
+            </div>
+          </fieldset>
+
+          <label className="block">
+            <span className="mb-1.5 block text-[11px] text-[#c5bfb7]">Banner text</span>
+            <input
+              maxLength={180}
+              value={roomSettingsBannerTextDraft}
+              onChange={event => onBannerTextChange(event.target.value)}
+              placeholder="Announcement for this room"
+              className="h-10 w-full rounded-xl border border-white/[.08] bg-[#171b20] px-3 text-xs outline-none focus:border-orange-400/50"
+            />
+          </label>
+
+          <label className="block">
+            <span className="mb-1.5 block text-[11px] text-[#c5bfb7]">Banner image (HTTPS URL)</span>
+            <input
+              type="url"
+              maxLength={500}
+              value={roomSettingsBannerImageDraft}
+              onChange={event => onBannerImageChange(event.target.value)}
+              placeholder="https://…"
+              className="h-10 w-full rounded-xl border border-white/[.08] bg-[#171b20] px-3 text-xs outline-none focus:border-orange-400/50"
+            />
+          </label>
+
+          {selectedRoom.isStaff && (
+            <div className="rounded-xl border border-white/[.08] bg-white/[0.02] p-3">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <span className="text-[11px] font-medium text-[#c5bfb7]">Staff Room members</span>
+                <span className="text-[10px] tabular-nums text-[#8b867f]">{roomSettingsMembersDraft.length} selected</span>
+              </div>
+              <div className="relative mb-2.5">
+                <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#77736d]" />
+                <input
+                  value={roomSettingsMemberSearch}
+                  onChange={event => onMemberSearchChange(event.target.value)}
+                  placeholder="Search users to add…"
+                  aria-label="Search users for Staff Room"
+                  className="h-9 w-full rounded-lg border border-white/[.08] bg-[#171b20] pl-8 pr-3 text-xs text-[#eee9e2] outline-none placeholder:text-[#77736d] focus:border-orange-400/45"
+                />
+              </div>
+              <div className="max-h-44 space-y-1 overflow-y-auto pr-1">
+                {contacts
+                  .filter(
+                    contact =>
+                      !roomSettingsMemberSearch.trim() ||
+                      contact.username.toLowerCase().includes(roomSettingsMemberSearch.trim().toLowerCase())
+                  )
+                  .map(contact => {
+                    const checked = roomSettingsMembersDraft.includes(contact.id) || contact.role === 'admin';
+                    return (
+                      <label
+                        key={contact.id}
+                        className="flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-xs text-[#d4cdc4] hover:bg-white/[.04]"
+                      >
+                        <span className="flex min-w-0 items-center gap-2">
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            disabled={contact.role === 'admin'}
+                            onChange={() => onToggleMember(contact.id)}
+                            className="accent-orange-400"
+                          />
+                          <UserAvatar username={contact.username} src={contact.profileImage} gender={contact.gender} size="xxs" />
+                          <MemberBadges badges={contact.badges} role={contact.role} size="xs" />
+                          <span className="truncate">{contact.username}</span>
+                        </span>
+                        {contact.role === 'admin' && (
+                          <span className="shrink-0 text-[9px] uppercase tracking-wider text-[#c8874e]">Owner</span>
+                        )}
+                      </label>
+                    );
+                  })}
+              </div>
+            </div>
+          )}
+
+          {!selectedRoom.isDefault && (
+            <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-white/[.07] bg-white/[.02] p-3 text-xs text-[#d4cdc4]">
+              <span>
+                <span className="block font-medium">Room chat notifications</span>
+                <span className="mt-0.5 block text-[10px] text-[#8b867f]">
+                  Ring bell and alert members when new messages arrive here
+                </span>
+              </span>
+              <input
+                type="checkbox"
+                checked={roomSettingsNotificationsDraft}
+                onChange={event => onNotificationsChange(event.target.checked)}
+                className="h-4 w-4 shrink-0 accent-orange-400"
+              />
+            </label>
+          )}
+
+          {!selectedRoom.isStaff && selectedRoom.visibility === 'private' && (
+            <label className="block">
+              <span className="mb-1.5 block text-[11px] text-[#c5bfb7]">New room password (optional)</span>
+              <input
+                type="password"
+                minLength={4}
+                maxLength={72}
+                autoComplete="new-password"
+                value={roomSettingsPasswordDraft}
+                onChange={event => onPasswordChange(event.target.value)}
+                placeholder="Leave blank to keep current password"
+                className="h-10 w-full rounded-xl border border-white/[.08] bg-[#171b20] px-3 text-xs outline-none focus:border-orange-400/50"
+              />
+            </label>
+          )}
+
+          {roomSettingsError && (
+            <p role="alert" className="text-xs text-rose-300">
+              {roomSettingsError}
+            </p>
+          )}
+
+          <button
+            disabled={roomSettingsSaving}
+            className="h-10 w-full rounded-xl bg-gradient-to-r from-amber-300 to-orange-500 text-xs font-semibold text-[#28180d] disabled:opacity-50"
+          >
+            {roomSettingsSaving ? 'Saving…' : 'Save room settings'}
+          </button>
+        </form>
+      </section>
+    </div>
+  );
+}

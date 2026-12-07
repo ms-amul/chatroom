@@ -21,11 +21,12 @@ export async function GET(request: NextRequest) {
     const query: Record<string, unknown> = { _id: { $ne: currentUser._id } };
     if (search) query.username = { $regex: search.slice(0, 40), $options: 'i' };
 
-    const users = await User.find(query).select('_id username profileImage badges dateOfBirth role lastActive').sort({ username: 1 }).lean() as unknown as Array<ContactRecord & { profileImage?: string; badges?: string[]; dateOfBirth?: Date | null; role?: 'user' | 'admin' }>;
+    const users = await User.find(query).select('_id username profileImage gender badges dateOfBirth role lastActive').sort({ username: 1 }).lean() as unknown as Array<ContactRecord & { profileImage?: string; gender?: string; badges?: string[]; dateOfBirth?: Date | null; role?: 'user' | 'admin' }>;
     const mapped = sortUsersByRank(users.map(user => ({
       id: user._id.toString(),
       username: user.username,
       profileImage: user.profileImage || '',
+      gender: user.gender || '',
       badges: user.badges || [],
       role: user.role || 'user',
       lastActive: user.lastActive?.toISOString() || null,

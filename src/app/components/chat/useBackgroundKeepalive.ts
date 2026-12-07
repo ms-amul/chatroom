@@ -1,0 +1,234 @@
+'use client';
+
+import { useCallback, useEffect, useRef } from 'react';
+import type { ChatroomUser } from '@/app/components/AuthPanel';
+import type { SharedYouTube } from './types';
+
+interface UseBackgroundKeepaliveOptions {
+  user: ChatroomUser | null;
+  token: string | null;
+  youtubePlayer: SharedYouTube | null;
+  onSyncPermission: (permission: 'default' | 'granted' | 'denied' | 'unsupported') => void;
+}
+
+export function useBackgroundKeepalive({
+  user,
+  token,
+  youtubePlayer,
+  onSyncPermission,
+}: UseBackgroundKeepaliveOptions) {
+  const notificationAudioRef = useRef<HTMLAudioElement | null>(null);
+  const keepaliveAudioRef = useRef<HTMLAudioElement | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const notifRequestedRef = useRef(false);
+  const lastSoundAtRef = useRef(0);
+
+  const playNotificationSound = useCallback((senderName?: string, messagePreview?: string, tag?: string) => {
+    const now = Date.now();
+    if (now - lastSoundAtRef.current >= 450) {
+      lastSoundAtRef.current = now;
+      try {
+        if (!notificationAudioRef.current) {
+          const audio = new Audio('/notification.mp3');
+          audio.volume = 0.72;
+          notificationAudioRef.current = audio;
+        }
+        if (audioCtxRef.current?.state === 'suspended') {
+          void audioCtxRef.current.resume().catch(() => {});
+        }
+        notificationAudioRef.current.currentTime = 0;
+        void notificationAudioRef.current.play().catch(() => {
+          const ctx = audioCtxRef.current;
+          if (!ctx) return;
+          try {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(880, ctx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(1174.66, ctx.currentTime + 0.09);
+            gain.gain.setValueAtTime(0.08, ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.35);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start();
+            osc.stop(ctx.currentTime + 0.36);
+          } catch {
+            // Ignore audio synth errors.
+          }
+        });
+      } catch {
+        // Ignore audio playback errors when blocked before user interaction.
+      }
+    }
+    if (senderName && typeof document !== 'undefined' && document.hidden && 'Notification' in window && Notification.permission === 'granted') {
+      try {
+        const title = `${senderName} · Goszip`;
+        const options: NotificationOptions = {
+          body: messagePreview || 'New personal message',
+          icon: '/icon.svg',
+          tag: tag || `msg-${senderName}`,
+        };
+        if ('serviceWorker' in navigator) {
+          void navigator.serviceWorker
+            .getRegistration()
+            .then(registration => {
+              if (registration) {
+                return registration.showNotification(title, options);
+              }
+              const notice = new Notification(title, options);
+              notice.onclick = () => {
+                window.focus();
+                notice.close();
+              };
+            })
+            .catch(() => {});
+        } else {
+          const notice = new Notification(title, options);
+          notice.onclick = () => {
+            window.focus();
+            notice.close();
+          };
+        }
+      } catch {
+        // Ignore OS notification errors where restricted.
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!user || !token) return;
+    if ('serviceWorker' in navigator) {
+      void navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
+    let keepaliveUrl = '';
+    const isCoarsePointer = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
+    const ensureKeepaliveAudio = (force = false) => {
+      if (!force && !isCoarsePointer && !document.hidden) return;
+      if (!keepaliveAudioRef.current) {
+        const sampleRate = 8000;
+        const sampleCount = 8000;
+        const buffer = new ArrayBuffer(44 + sampleCount);
+        const view = new DataView(buffer);
+        const writeStr = (offset: number, str: string) => {
+          for (let i = 0; i < str.length; i += 1) view.setUint8(offset + i, str.charCodeAt(i));
+        };
+        writeStr(0, 'RIFF');
+        view.setUint32(4, 36 + sampleCount, true);
+        writeStr(8, 'WAVE');
+        writeStr(12, 'fmt ');
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true);
+        view.setUint16(22, 1, true);
+        view.setUint32(24, sampleRate, true);
+        view.setUint32(28, sampleRate, true);
+        view.setUint16(32, 1, true);
+        view.setUint16(34, 8, true);
+        writeStr(36, 'data');
+        view.setUint32(40, sampleCount, true);
+        for (let i = 0; i < sampleCount; i += 1) {
+          view.setUint8(44 + i, 128 + Math.round(Math.sin((2 * Math.PI * 18 * i) / sampleRate) * 2));
+        }
+        keepaliveUrl = URL.createObjectURL(new Blob([buffer], { type: 'audio/wav' }));
+        const audio = new Audio(keepaliveUrl);
+        audio.loop = true;
+        audio.volume = 0.002;
+        keepaliveAudioRef.current = audio;
+      }
+      if (keepaliveAudioRef.current.paused) {
+        void keepaliveAudioRef.current
+          .play()
+          .then(() => {
+            if (!youtubePlayer && 'mediaSession' in navigator) {
+              try {
+                navigator.mediaSession.metadata = new MediaMetadata({
+                  title: 'Goszip',
+                  artist: 'Live Chat Active',
+                });
+                navigator.mediaSession.playbackState = 'playing';
+              } catch {
+                // Ignore MediaSession errors.
+              }
+            }
+          })
+          .catch(() => {});
+      }
+    };
+    const unlockBackgroundAudio = () => {
+      try {
+        if (!notificationAudioRef.current) {
+          const audio = new Audio('/notification.mp3');
+          audio.volume = 0.72;
+          audio.preload = 'auto';
+          notificationAudioRef.current = audio;
+          audio.load();
+        }
+        const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        if (Ctx && !audioCtxRef.current) {
+          audioCtxRef.current = new Ctx();
+        }
+        if (audioCtxRef.current?.state === 'suspended') {
+          void audioCtxRef.current.resume().catch(() => {});
+        }
+        ensureKeepaliveAudio(isCoarsePointer);
+        if (!notifRequestedRef.current && 'Notification' in window && Notification.permission === 'default') {
+          notifRequestedRef.current = true;
+          void Notification.requestPermission().then(next => onSyncPermission(next)).catch(() => {});
+        }
+      } catch {
+        // Audio unlock will retry on next user gesture.
+      }
+    };
+    const onVisibilityKeepalive = () => {
+      if ('Notification' in window) onSyncPermission(Notification.permission);
+      if (document.hidden || isCoarsePointer) {
+        ensureKeepaliveAudio(true);
+      } else if (keepaliveAudioRef.current && !keepaliveAudioRef.current.paused && !isCoarsePointer) {
+        keepaliveAudioRef.current.pause();
+      }
+    };
+    window.addEventListener('pointerup', unlockBackgroundAudio, { passive: true });
+    window.addEventListener('keydown', unlockBackgroundAudio, { passive: true });
+    document.addEventListener('visibilitychange', onVisibilityKeepalive);
+    return () => {
+      window.removeEventListener('pointerup', unlockBackgroundAudio);
+      window.removeEventListener('keydown', unlockBackgroundAudio);
+      document.removeEventListener('visibilitychange', onVisibilityKeepalive);
+      if (keepaliveAudioRef.current) {
+        keepaliveAudioRef.current.pause();
+        keepaliveAudioRef.current = null;
+      }
+      if (keepaliveUrl) URL.revokeObjectURL(keepaliveUrl);
+    };
+  }, [user, token, youtubePlayer, onSyncPermission]);
+
+  useEffect(() => {
+    if (!youtubePlayer) return;
+    let wakeLockSentinel: { release: () => Promise<void> } | null = null;
+    const requestWakeLock = async () => {
+      if (document.visibilityState !== 'visible') return;
+      try {
+        const nav = navigator as Navigator & { wakeLock?: { request: (type: 'screen') => Promise<{ release: () => Promise<void> }> } };
+        if (nav.wakeLock && !wakeLockSentinel) {
+          wakeLockSentinel = await nav.wakeLock.request('screen');
+        }
+      } catch {
+        // Wake lock is optional and may not be supported in all browsers.
+      }
+    };
+    void requestWakeLock();
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void requestWakeLock();
+      } else {
+        wakeLockSentinel = null;
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      if (wakeLockSentinel) void wakeLockSentinel.release().catch(() => {});
+    };
+  }, [youtubePlayer]);
+
+  return { playNotificationSound };
+}

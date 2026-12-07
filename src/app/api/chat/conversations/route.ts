@@ -34,7 +34,25 @@ export async function GET(request: NextRequest) {
             senderId: { $toString: '$latest.senderId' },
             recipientId: { $toString: '$latest.recipientId' },
             senderUsername: '$latest.senderUsername',
-            text: '$latest.text',
+            text: {
+              $cond: [
+                { $ne: [{ $ifNull: ['$latest.text', ''] }, ''] },
+                '$latest.text',
+                {
+                  $cond: [
+                    { $eq: ['$latest.media.kind', 'audio'] },
+                    'Voice message',
+                    {
+                      $cond: [
+                        { $eq: ['$latest.media.kind', 'image'] },
+                        'Shared an image',
+                        { $ifNull: ['$latest.effect', ''] }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
             sentAt: '$latest.sentAt'
           }
         }

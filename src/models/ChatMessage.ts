@@ -1,26 +1,39 @@
 import mongoose from 'mongoose';
 
+const MediaMetaSchema = new mongoose.Schema(
+  {
+    id: { type: String, required: true },
+    kind: { type: String, enum: ['image', 'audio'], required: true },
+    mimeType: { type: String, required: true },
+    name: { type: String, default: '' },
+    expiresAt: { type: Date, required: true },
+  },
+  { _id: false }
+);
+
 const ChatMessageSchema = new mongoose.Schema({
   senderId: { type: mongoose.Schema.Types.ObjectId, ref: 'ChatroomUser', required: true },
   senderUsername: { type: String, required: true },
   recipientId: { type: mongoose.Schema.Types.ObjectId, ref: 'ChatroomUser', required: true },
-  text: { type: String, required: true, maxlength: 2000 },
+  text: { type: String, default: '', maxlength: 2000 },
+  effect: { type: String, default: '', maxlength: 16 },
+  media: { type: MediaMetaSchema, default: null },
   replyTo: {
     type: {
       id: { type: String, default: '' },
       senderUsername: { type: String, default: '' },
-      text: { type: String, maxlength: 200, default: '' }
+      text: { type: String, maxlength: 200, default: '' },
     },
     _id: false,
-    default: null
+    default: null,
   },
   sentAt: { type: Date, default: Date.now },
   readAt: { type: Date, default: null },
   expiresAt: {
     type: Date,
     expires: 0,
-    default: () => new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
-  }
+    default: () => new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+  },
 });
 
 ChatMessageSchema.index({ senderId: 1, recipientId: 1, sentAt: -1 });

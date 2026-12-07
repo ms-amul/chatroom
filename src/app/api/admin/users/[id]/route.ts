@@ -16,7 +16,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const { id } = await params;
     if (!mongoose.isValidObjectId(id)) return NextResponse.json({ error: 'Invalid account.' }, { status: 400 });
     await connectDB();
-    const person = await User.findById(id).select('_id username role createdAt lastActive profileImage badges dateOfBirth lastIpLocation +lastIp').lean() as any;
+    const person = await User.findById(id).select('_id username role createdAt lastActive profileImage gender badges dateOfBirth lastIpLocation +lastIp').lean() as any;
     if (!person) return NextResponse.json({ error: 'User not found.' }, { status: 404 });
     const ipLocation = await lookupIpLocation(person.lastIp || '');
     const storedLocation = person.lastIpLocation || {};
@@ -25,7 +25,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       user: {
         id: person._id.toString(), username: person.username, role: person.role,
         createdAt: person.createdAt, lastActive: person.lastActive,
-        profileImage: person.profileImage || '', badges: person.badges || [],
+        profileImage: person.profileImage || '', gender: person.gender || '', badges: person.badges || [],
         dateOfBirth: person.dateOfBirth || null,
         ip: person.lastIp || '',
         location: {

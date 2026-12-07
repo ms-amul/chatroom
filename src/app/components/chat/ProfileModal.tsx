@@ -1,0 +1,335 @@
+'use client';
+
+import type { FormEvent } from 'react';
+import dynamic from 'next/dynamic';
+import { Bell, Check, LoaderCircle, MapPin, Pencil, X } from 'lucide-react';
+import type { ChatroomUser } from '@/app/components/AuthPanel';
+import MemberBadges from '@/app/components/MemberBadges';
+import UserAvatar from '@/app/components/UserAvatar';
+import { BADGE_LABELS, MEMBER_BADGES } from '@/lib/badges';
+import type { UserGender } from '@/lib/profile';
+import { GENDER_OPTIONS, type ProfileDetails } from './types';
+
+const ProfileImagePicker = dynamic(() => import('@/app/components/ProfileImagePicker'), {
+  loading: () => <div className="h-24 animate-pulse rounded-xl border border-white/[0.06] bg-white/[0.02]" />,
+});
+
+interface ProfileModalProps {
+  profileTarget: string;
+  user: ChatroomUser;
+  profileDetails: ProfileDetails | null;
+  profileLoading: boolean;
+  profileError: string;
+  usernameDraft: string;
+  onUsernameDraftChange: (value: string) => void;
+  profileImageDraft: string;
+  onProfileImageDraftChange: (value: string) => void;
+  genderDraft: UserGender | '';
+  onGenderDraftChange: (updater: (current: UserGender | '') => UserGender | '') => void;
+  birthDateDraft: string;
+  onBirthDateDraftChange: (value: string) => void;
+  notifPermission: 'default' | 'granted' | 'denied' | 'unsupported';
+  notifPromptNote: string;
+  onPushNotificationsClick: () => void;
+  profileSaving: boolean;
+  profileSaved: boolean;
+  badgeDraft: string;
+  onBadgeDraftChange: (value: string) => void;
+  onUpdateMemberBadge: (badge: string, grant: boolean) => void;
+  onSaveProfile: (event: FormEvent<HTMLFormElement>) => void;
+  onClose: () => void;
+}
+
+export default function ProfileModal({
+  profileTarget,
+  user,
+  profileDetails,
+  profileLoading,
+  profileError,
+  usernameDraft,
+  onUsernameDraftChange,
+  profileImageDraft,
+  onProfileImageDraftChange,
+  genderDraft,
+  onGenderDraftChange,
+  birthDateDraft,
+  onBirthDateDraftChange,
+  notifPermission,
+  notifPromptNote,
+  onPushNotificationsClick,
+  profileSaving,
+  profileSaved,
+  badgeDraft,
+  onBadgeDraftChange,
+  onUpdateMemberBadge,
+  onSaveProfile,
+  onClose,
+}: ProfileModalProps) {
+  const isOwn = profileTarget === user.id;
+
+  return (
+    <div
+      className="profile-overlay fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-0 backdrop-blur-sm sm:items-center sm:p-5"
+      role="presentation"
+      onMouseDown={event => {
+        if (event.target === event.currentTarget && !profileSaving) onClose();
+      }}
+    >
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="profile-title"
+        className="profile-panel max-h-[92dvh] w-full overflow-y-auto rounded-t-3xl border border-white/[0.09] bg-[#101317] shadow-[0_28px_100px_rgba(0,0,0,0.55)] sm:max-w-lg sm:rounded-3xl"
+      >
+        <header className="sticky top-0 z-10 flex items-center justify-between border-b border-white/[0.07] bg-[#101317]/95 px-5 py-4 backdrop-blur-xl sm:px-6">
+          <div>
+            <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-[#c8874e]">Member profile</p>
+            <h2 id="profile-title" className="mt-1 text-sm font-semibold text-[#eee9e2]">
+              {isOwn ? 'Your profile' : 'About this member'}
+            </h2>
+          </div>
+          <button
+            onClick={onClose}
+            disabled={profileSaving}
+            className="rounded-xl border border-white/[0.08] p-2 text-[#aaa39a] transition-colors hover:bg-white/[0.05] hover:text-white disabled:opacity-40"
+            aria-label="Close profile"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </header>
+
+        {profileLoading ? (
+          <div className="grid min-h-56 place-items-center">
+            <LoaderCircle className="h-5 w-5 animate-spin text-[#efa64b]" />
+          </div>
+        ) : profileError && !profileDetails ? (
+          <p role="alert" className="p-6 text-sm text-rose-300">
+            {profileError}
+          </p>
+        ) : (
+          profileDetails && (
+            <div className="space-y-5 p-5 sm:p-6">
+              <div className="flex flex-col items-center gap-2.5 text-center">
+                <UserAvatar
+                  username={isOwn ? usernameDraft || profileDetails.username : profileDetails.username}
+                  src={isOwn ? profileImageDraft : profileDetails.profileImage}
+                  gender={isOwn ? genderDraft : profileDetails.gender}
+                  size="profile"
+                  className="shadow-[0_12px_40px_rgba(0,0,0,.22)]"
+                />
+                <h3 className="max-w-full break-all text-xl font-semibold text-[#f0e9df]">{profileDetails.username}</h3>
+                {profileDetails.badges?.length || profileDetails.role === 'admin' ? (
+                  <MemberBadges badges={profileDetails.badges} role={profileDetails.role} variant="pill" />
+                ) : null}
+              </div>
+
+              {isOwn ? (
+                <form onSubmit={onSaveProfile} className="space-y-4 border-t border-white/[0.07] pt-5">
+                  <label className="block">
+                    <span className="mb-1.5 block text-[11px] font-medium text-[#c5bfb7]">Username</span>
+                    <input
+                      required
+                      minLength={3}
+                      maxLength={24}
+                      pattern="[A-Za-z0-9_]+"
+                      value={usernameDraft}
+                      onChange={event => onUsernameDraftChange(event.target.value)}
+                      className="h-10 w-full rounded-xl border border-white/[0.08] bg-[#171b20] px-3 text-xs text-[#eee9e2] outline-none focus:border-orange-400/50"
+                    />
+                  </label>
+                  <ProfileImagePicker
+                    username={usernameDraft || profileDetails.username}
+                    value={profileImageDraft}
+                    onChange={onProfileImageDraftChange}
+                    showPreview={false}
+                  />
+                  <div>
+                    <span className="mb-1.5 block text-[11px] font-medium text-[#c5bfb7]">Gender</span>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {GENDER_OPTIONS.map(([value, label]) => {
+                        const selected = genderDraft === value || (value === 'trans' && genderDraft === 'other');
+                        return (
+                          <button
+                            key={value}
+                            type="button"
+                            aria-pressed={selected}
+                            onClick={() => onGenderDraftChange(current => (current === value ? '' : value))}
+                            className={`h-9 rounded-xl border text-xs font-medium transition-colors ${
+                              selected
+                                ? 'border-amber-300/45 bg-amber-300/[.1] text-amber-200'
+                                : 'border-white/[.08] bg-[#171b20] text-[#9c958c] hover:bg-white/[.04]'
+                            }`}
+                          >
+                            {label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  <label className="block">
+                    <span className="mb-1.5 block text-[11px] font-medium text-[#c5bfb7]">Date of birth</span>
+                    <input
+                      type="date"
+                      value={birthDateDraft}
+                      onChange={event => onBirthDateDraftChange(event.target.value)}
+                      max={new Date().toISOString().slice(0, 10)}
+                      className="h-10 w-full rounded-xl border border-white/[0.08] bg-[#171b20] px-3 text-xs text-[#eee9e2] outline-none focus:border-orange-400/50"
+                    />
+                    <span className="mt-1.5 block text-[10px] leading-4 text-[#77736d]">
+                      Only the month and day appear on the Lounge birthday wall. Your birth year stays private.
+                    </span>
+                  </label>
+                  <div>
+                    <button
+                      type="button"
+                      onClick={onPushNotificationsClick}
+                      className={`flex h-10 w-full items-center justify-between gap-2 rounded-xl border px-3 text-xs font-medium transition-colors ${
+                        notifPermission === 'granted'
+                          ? 'push-notif-allowed border-emerald-400/35 bg-emerald-500/15 text-emerald-300'
+                          : 'border-white/[0.09] bg-white/[0.03] text-[#d8cfc4] hover:border-amber-300/35 hover:bg-amber-300/[0.06]'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2">
+                        {notifPermission === 'granted' ? (
+                          <Check className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                        ) : (
+                          <Bell className="h-3.5 w-3.5 shrink-0 text-[#efa64b]" />
+                        )}
+                        <span>
+                          {notifPermission === 'granted'
+                            ? 'Push notifications · Allowed'
+                            : notifPermission === 'denied'
+                              ? 'Push notifications · Blocked (tap to retry)'
+                              : 'Enable push notifications'}
+                        </span>
+                      </span>
+                      <span className={`text-[10px] ${notifPermission === 'granted' ? 'text-emerald-300/80' : 'text-[#9b948b]'}`}>
+                        {notifPermission === 'granted' ? 'Active' : 'Prompt'}
+                      </span>
+                    </button>
+                    {notifPromptNote && <p className="mt-1.5 text-[10px] leading-4 text-[#b39d82]">{notifPromptNote}</p>}
+                  </div>
+                  {profileError && (
+                    <p role="alert" className="text-xs text-rose-300">
+                      {profileError}
+                    </p>
+                  )}
+                  <button
+                    disabled={profileSaving || profileSaved}
+                    className={`flex h-10 w-full items-center justify-center gap-2 rounded-xl text-xs font-semibold shadow-sm transition-all duration-300 ${
+                      profileSaved
+                        ? 'scale-[1.01] bg-emerald-500 text-[#052314] shadow-[0_6px_22px_rgba(16,185,129,0.35)]'
+                        : 'bg-gradient-to-r from-amber-300 to-orange-500 text-[#28180d] hover:brightness-110 disabled:opacity-65'
+                    }`}
+                  >
+                    {profileSaving ? (
+                      <LoaderCircle className="h-4 w-4 animate-spin" />
+                    ) : profileSaved ? (
+                      <Check className="theme-toggle-icon h-4 w-4 stroke-[2.6]" />
+                    ) : (
+                      <Pencil className="h-3.5 w-3.5" />
+                    )}
+                    {profileSaving ? 'Saving profile…' : profileSaved ? 'Profile saved' : 'Save profile'}
+                  </button>
+                </form>
+              ) : (
+                <div className="space-y-4 border-t border-white/[0.07] pt-5">
+                  {user.role === 'admin' && (
+                    <section className="rounded-xl border border-white/[0.07] bg-white/[0.02] p-3">
+                      <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-[#a69a89]">Member badge · one at a time</p>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {(profileDetails.badges || []).slice(0, 1).map(badge => (
+                          <button
+                            key={badge}
+                            onClick={() => onUpdateMemberBadge(badge, false)}
+                            className="flex items-center gap-1 rounded-full hover:opacity-70"
+                            title="Remove badge"
+                          >
+                            <MemberBadges badges={[badge]} variant="pill" />
+                            <span className="text-[10px] text-[#8a8176]">×</span>
+                          </button>
+                        ))}
+                        <select
+                          aria-label="Set member badge"
+                          value={badgeDraft}
+                          onChange={event => {
+                            const value = event.target.value;
+                            onBadgeDraftChange(value);
+                            if (value) onUpdateMemberBadge(value, true);
+                          }}
+                          className="h-6 rounded-full border border-white/[0.09] bg-[#171b20] px-2 text-[9px] text-[#c5bfb7]"
+                        >
+                          <option value="">Set badge…</option>
+                          {MEMBER_BADGES.filter(value => (profileDetails.badges || [])[0] !== value).map(value => (
+                            <option key={value} value={value}>
+                              {BADGE_LABELS[value]}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </section>
+                  )}
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3">
+                      <p className="text-[9px] uppercase tracking-wider text-[#77736d]">Birthday</p>
+                      <p className="mt-1 text-xs text-[#d5cec5]">
+                        {profileDetails.dateOfBirth
+                          ? new Date(profileDetails.dateOfBirth).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
+                          : profileDetails.birthday
+                            ? new Date('2000-' + profileDetails.birthday + 'T00:00:00Z').toLocaleDateString(undefined, { month: 'long', day: 'numeric', timeZone: 'UTC' })
+                            : 'Not shared'}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3">
+                      <p className="text-[9px] uppercase tracking-wider text-[#77736d]">Member since</p>
+                      <p className="mt-1 text-xs text-[#d5cec5]">
+                        {profileDetails.createdAt ? new Date(profileDetails.createdAt).toLocaleDateString(undefined, { month: 'short', year: 'numeric' }) : '—'}
+                      </p>
+                    </div>
+                  </div>
+                  {profileDetails.ip !== undefined && (
+                    <section className="rounded-2xl border border-amber-200/[0.1] bg-gradient-to-br from-amber-300/[0.06] to-transparent p-4">
+                      <div className="mb-3 flex items-center gap-2">
+                        <MapPin className="h-4 w-4 text-[#efad61]" />
+                        <h3 className="text-xs font-semibold text-[#e8dfd3]">Recent sign-in location</h3>
+                      </div>
+                      <div className="grid grid-cols-2 gap-x-4 gap-y-3 text-[11px]">
+                        <div>
+                          <p className="text-[9px] uppercase tracking-wider text-[#77736d]">IP address</p>
+                          <p className="mt-1 break-all text-[#cfc7bd]">{profileDetails.ip || 'Unavailable'}</p>
+                        </div>
+                        <div>
+                          <p className="text-[9px] uppercase tracking-wider text-[#77736d]">Location</p>
+                          <p className="mt-1 text-[#cfc7bd]">
+                            {[profileDetails.location?.city, profileDetails.location?.region, profileDetails.location?.country].filter(Boolean).join(', ') ||
+                              'Unavailable'}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-[9px] uppercase tracking-wider text-[#77736d]">Organization</p>
+                          <p className="mt-1 text-[#cfc7bd]">{profileDetails.location?.organization || 'Unavailable'}</p>
+                        </div>
+                        <div>
+                          <p className="text-[9px] uppercase tracking-wider text-[#77736d]">Coordinates</p>
+                          <p className="mt-1 text-[#cfc7bd]">
+                            {profileDetails.location?.latitude && profileDetails.location?.longitude
+                              ? profileDetails.location.latitude + ', ' + profileDetails.location.longitude
+                              : 'Unavailable'}
+                          </p>
+                        </div>
+                      </div>
+                      <p className="mt-3 text-[9px] leading-4 text-[#77736d]">
+                        Approximate IP geolocation can be inaccurate, especially when using a VPN or mobile network.{' '}
+                        {profileDetails.ipLocationConfigured ? '' : 'Set IPINFO_TOKEN to enable enriched city and organization details.'}
+                      </p>
+                    </section>
+                  )}
+                </div>
+              )}
+            </div>
+          )
+        )}
+      </section>
+    </div>
+  );
+}

@@ -1,0 +1,224 @@
+'use client';
+
+import type { ReactNode, RefObject } from 'react';
+import { Cake, LoaderCircle, MessageCircle, Settings2 } from 'lucide-react';
+import type { ChatroomUser } from '@/app/components/AuthPanel';
+import type { ReplyQuote } from '@/lib/reply';
+import MessageThread, { TypingIndicator } from './MessageThread';
+import { RoomGlyph, type ChatMessage, type ChatRoomInfo, type Contact, type LiveMedia, type SharedYouTube } from './types';
+
+interface RoomWorkspaceProps {
+  selectedRoom: ChatRoomInfo;
+  hasOverlayChat: boolean;
+  user: ChatroomUser;
+  contacts: Contact[];
+  messages: ChatMessage[];
+  upcomingBirthdays: Array<{ contact: Contact; next: Date; days: number }>;
+  historyLoading: boolean;
+  activeTypers: string[];
+  messageError: string;
+  selectedMessageId: string | null;
+  replyTarget: ReplyQuote | null;
+  deletingMessageId: string | null;
+  activeAudioId: string | null;
+  messageListRef: RefObject<HTMLDivElement | null>;
+  bottomRef: RefObject<HTMLDivElement | null>;
+  onScroll: () => void;
+  onOpenBirthdays: () => void;
+  onOpenRoomSettings: (room: ChatRoomInfo) => void;
+  onOpenConversation: (contact: Contact) => void;
+  onSelectMessage: (updater: (current: string | null) => string | null) => void;
+  onReplyToMessage: (reply: ReplyQuote) => void;
+  onDeleteMessage: (message: ChatMessage) => void;
+  onOpenProfile: (userId: string) => void;
+  onTagUser: (username: string) => void;
+  onPreviewYouTube: (video: SharedYouTube) => void;
+  onExpandMedia: (media: LiveMedia) => void;
+  onActivateAudio: (messageId: string) => void;
+  composer: ReactNode;
+}
+
+export default function RoomWorkspace({
+  selectedRoom,
+  hasOverlayChat,
+  user,
+  contacts,
+  messages,
+  upcomingBirthdays,
+  historyLoading,
+  activeTypers,
+  messageError,
+  selectedMessageId,
+  replyTarget,
+  deletingMessageId,
+  activeAudioId,
+  messageListRef,
+  bottomRef,
+  onScroll,
+  onOpenBirthdays,
+  onOpenRoomSettings,
+  onOpenConversation,
+  onSelectMessage,
+  onReplyToMessage,
+  onDeleteMessage,
+  onOpenProfile,
+  onTagUser,
+  onPreviewYouTube,
+  onExpandMedia,
+  onActivateAudio,
+  composer,
+}: RoomWorkspaceProps) {
+  return (
+    <div className="flex min-h-0 flex-1 flex-col" aria-hidden={hasOverlayChat}>
+      <header className="flex min-h-14 shrink-0 items-center gap-3 border-b border-white/[0.07] bg-[#0f1216] px-4 py-2 sm:px-5">
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-white/[0.07] bg-white/[0.03] text-[#e7ae6b]">
+          <RoomGlyph icon={selectedRoom.icon} className="h-3.5 w-3.5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate text-sm font-semibold leading-tight">{selectedRoom.name}</h2>
+          <p className="mt-0.5 truncate text-[9px] leading-tight text-[#8b867f]">
+            {selectedRoom.onlineCount} online{selectedRoom.visibility === 'private' ? ' · Private room' : ''}
+          </p>
+        </div>
+        {selectedRoom.isDefault && (
+          <button
+            type="button"
+            onClick={onOpenBirthdays}
+            className="rounded-lg border border-white/[0.07] p-1.5 text-[#aaa39a] transition-colors hover:border-amber-300/20 hover:bg-white/[0.05] hover:text-amber-200"
+            aria-label="Member birthdays"
+            title="Member birthdays"
+          >
+            <Cake className="h-3.5 w-3.5" />
+          </button>
+        )}
+        {user.role === 'admin' && (
+          <button
+            type="button"
+            onClick={() => onOpenRoomSettings(selectedRoom)}
+            className="rounded-lg border border-white/[0.07] p-1.5 text-[#aaa39a] transition-colors hover:border-amber-300/20 hover:bg-white/[0.05] hover:text-amber-200"
+            aria-label="Room settings"
+            title="Room banner and icon"
+          >
+            <Settings2 className="h-3.5 w-3.5" />
+          </button>
+        )}
+      </header>
+
+      <div
+        ref={hasOverlayChat ? undefined : messageListRef}
+        onScroll={hasOverlayChat ? undefined : onScroll}
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-3 pb-5 sm:px-8"
+      >
+        <div className="mx-auto flex min-h-full max-w-3xl flex-col">
+          {(selectedRoom.bannerText || selectedRoom.bannerImageUrl) && (
+            <section className="room-sticky-banner sticky top-3 z-10 mb-4 shrink-0 overflow-hidden rounded-2xl border border-amber-200/[.14] bg-[#14171c]/92 text-left shadow-[0_10px_28px_rgba(0,0,0,0.32)] backdrop-blur-md">
+              {selectedRoom.bannerImageUrl && (
+                <img src={selectedRoom.bannerImageUrl} alt="Room banner" className="max-h-24 w-full object-cover sm:max-h-28" />
+              )}
+              {selectedRoom.bannerText && <p className="px-4 py-2.5 text-xs leading-5 text-[#ead8c0]">{selectedRoom.bannerText}</p>}
+            </section>
+          )}
+
+          <div className="flex flex-1 flex-col justify-end">
+            {selectedRoom.isDefault && (
+              <section className="mb-5 rounded-2xl border border-amber-200/[.1] bg-gradient-to-br from-amber-300/[0.06] to-transparent p-3.5 text-left">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <Cake className="h-4 w-4 shrink-0 text-[#efad61]" />
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-semibold text-[#ead8c0]">Birthday wall</p>
+                      <p className="mt-0.5 truncate text-[10px] text-[#a89c8c]">
+                        {upcomingBirthdays.some(item => item.days === 0)
+                          ? upcomingBirthdays
+                              .filter(item => item.days === 0)
+                              .map(item => item.contact.username)
+                              .join(', ') + ' today'
+                          : upcomingBirthdays.length
+                            ? `${upcomingBirthdays.length} upcoming member birthday${upcomingBirthdays.length === 1 ? '' : 's'}`
+                            : 'Celebrate members who choose to share'}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    onClick={onOpenBirthdays}
+                    className="shrink-0 rounded-lg border border-amber-200/[.12] px-2.5 py-1.5 text-[10px] font-medium text-[#e8bd8d] hover:bg-amber-200/[.06]"
+                  >
+                    View
+                  </button>
+                </div>
+                {upcomingBirthdays.filter(item => item.days === 0).length > 0 && (
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {upcomingBirthdays
+                      .filter(item => item.days === 0)
+                      .map(item => (
+                        <button
+                          key={item.contact.id}
+                          onClick={() => onOpenConversation(item.contact)}
+                          className="rounded-full border border-white/[.08] bg-black/10 px-2 py-1 text-[9px] text-[#dec7aa] hover:bg-white/[.06]"
+                        >
+                          {item.contact.username} · Say happy birthday
+                        </button>
+                      ))}
+                  </div>
+                )}
+              </section>
+            )}
+
+            {!hasOverlayChat && historyLoading ? (
+              <div className="my-auto flex justify-center">
+                <LoaderCircle className="h-5 w-5 animate-spin text-[#d38a42]" />
+              </div>
+            ) : messages.length === 0 ? (
+              <div className="my-auto text-center">
+                <span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-white/[0.08] bg-white/[0.025] text-[#efa64b]">
+                  <MessageCircle className="h-6 w-6" />
+                </span>
+                <h3 className="text-sm font-semibold text-[#e7e1d9]">Welcome to {selectedRoom.name}</h3>
+                <p className="mt-1 text-xs text-[#8b867f]">
+                  {selectedRoom.description || 'Start the conversation with everyone in this room.'}
+                </p>
+                {!hasOverlayChat && activeTypers.length > 0 && (
+                  <div className="mt-3 flex justify-center">
+                    <TypingIndicator typers={activeTypers} />
+                  </div>
+                )}
+              </div>
+            ) : (
+              <>
+                <MessageThread
+                  items={messages}
+                  user={user}
+                  contacts={contacts}
+                  inRoom={true}
+                  interactive={!hasOverlayChat}
+                  selectedMessageId={selectedMessageId}
+                  replyTarget={replyTarget}
+                  deletingMessageId={deletingMessageId}
+                  activeAudioId={activeAudioId}
+                  onSelectMessage={onSelectMessage}
+                  onReplyToMessage={onReplyToMessage}
+                  onDeleteMessage={onDeleteMessage}
+                  onOpenProfile={onOpenProfile}
+                  onTagUser={onTagUser}
+                  onPreviewYouTube={onPreviewYouTube}
+                  onExpandMedia={onExpandMedia}
+                  onActivateAudio={onActivateAudio}
+                />
+                {!hasOverlayChat && <TypingIndicator typers={activeTypers} />}
+                {!hasOverlayChat && <div ref={bottomRef} />}
+              </>
+            )}
+
+            {!hasOverlayChat && messageError && (
+              <p role="alert" className="mt-4 text-center text-xs text-rose-300">
+                {messageError}
+              </p>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {!hasOverlayChat ? composer : <div className="h-[86px] shrink-0 border-t border-white/[0.07] bg-[#0f1216]" />}
+    </div>
+  );
+}

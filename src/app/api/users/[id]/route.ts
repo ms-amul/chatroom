@@ -14,7 +14,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const { id } = await params;
     if (!mongoose.isValidObjectId(id)) return NextResponse.json({ error: 'Invalid profile.' }, { status: 400 });
     await connectDB();
-    const person = await User.findById(id).select('username role profileImage badges dateOfBirth createdAt');
+    const person = await User.findById(id).select('username role profileImage gender badges dateOfBirth createdAt');
     if (!person) return NextResponse.json({ error: 'User not found.' }, { status: 404 });
     const isSelf = person._id.toString() === current._id.toString();
     const dob = dateOnly(person.dateOfBirth);
@@ -22,7 +22,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       success: true,
       profile: {
         id: person._id.toString(), username: person.username, role: person.role,
-        profileImage: person.profileImage || '', badges: person.badges || [],
+        profileImage: person.profileImage || '', gender: person.gender || '', badges: person.badges || [],
         birthday: dob ? dob.slice(5) : null,
         dateOfBirth: isSelf || current.role === 'admin' ? dob : null,
         createdAt: person.createdAt

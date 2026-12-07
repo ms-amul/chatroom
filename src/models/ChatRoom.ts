@@ -12,6 +12,7 @@ const ChatRoomSchema = new mongoose.Schema({
   createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'ChatroomUser', required: true },
   isDefault: { type: Boolean, default: false },
   isStaff: { type: Boolean, default: false },
+  notificationsEnabled: { type: Boolean, default: false },
   deletedAt: { type: Date, default: null, index: true }
 }, { timestamps: true });
 ChatRoomSchema.index({ name: 1, visibility: 1 });

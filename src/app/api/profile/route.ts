@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getRequestUser } from '@/lib/auth';
 import { connectDB } from '@/lib/mongodb';
-import { dateOfBirthSchema, dateOnly, profileImageSchema } from '@/lib/profile';
+import { dateOfBirthSchema, dateOnly, genderSchema, profileImageSchema } from '@/lib/profile';
 import User from '@/models/User';
 
 export const dynamic = 'force-dynamic';
@@ -10,6 +10,7 @@ export const dynamic = 'force-dynamic';
 const profileSchema = z.object({
   username: z.string().trim().min(3).max(24).regex(/^[a-zA-Z0-9_]+$/).optional(),
   profileImage: profileImageSchema.optional(),
+  gender: genderSchema.optional(),
   dateOfBirth: z.union([dateOfBirthSchema, z.literal(''), z.null()]).optional()
 });
 
@@ -18,13 +19,13 @@ export async function GET(request: NextRequest) {
     const current = await getRequestUser(request);
     if (!current) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     await connectDB();
-    const user = await User.findById(current._id).select('username role profileImage badges dateOfBirth');
+    const user = await User.findById(current._id).select('username role profileImage gender badges dateOfBirth');
     if (!user) return NextResponse.json({ error: 'Account not found.' }, { status: 404 });
     return NextResponse.json({
       success: true,
       profile: {
         id: user._id.toString(), username: user.username, role: user.role,
-        profileImage: user.profileImage || '', badges: user.badges || [],
+        profileImage: user.profileImage || '', gender: user.gender || '', badges: user.badges || [],
         dateOfBirth: dateOnly(user.dateOfBirth)
       }
     });
@@ -51,16 +52,17 @@ export async function PATCH(request: NextRequest) {
       updates.usernameLower = username.toLowerCase();
     }
     if (parsed.data.profileImage !== undefined) updates.profileImage = parsed.data.profileImage;
+    if (parsed.data.gender !== undefined) updates.gender = parsed.data.gender;
     if (parsed.data.dateOfBirth !== undefined) updates.dateOfBirth = parsed.data.dateOfBirth ? new Date(parsed.data.dateOfBirth + 'T00:00:00.000Z') : null;
     await connectDB();
     const user = await User.findByIdAndUpdate(current._id, { $set: updates }, { new: true })
-      .select('username role profileImage badges dateOfBirth');
+      .select('username role profileImage gender badges dateOfBirth');
     if (!user) return NextResponse.json({ error: 'Account not found.' }, { status: 404 });
     return NextResponse.json({
       success: true,
       profile: {
         id: user._id.toString(), username: user.username, role: user.role,
-        profileImage: user.profileImage || '', badges: user.badges || [],
+        profileImage: user.profileImage || '', gender: user.gender || '', badges: user.badges || [],
         dateOfBirth: dateOnly(user.dateOfBirth)
       }
     });

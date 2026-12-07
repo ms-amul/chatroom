@@ -20,14 +20,15 @@ Use this guide for every new Goszip screen and feature. Read it with the product
 
 ## Layout rules
 
-- Keep one full-height app canvas and prevent the page itself from scrolling.
+- Keep one full-height app canvas synced to `visualViewport` (`--chat-vh` height and `--chat-top` offset) so mobile keyboards on both Android and iOS Safari keep the header, active message bottom, and composer aligned without page scroll.
 - Keep the sidebar open as a fixed column on desktop. On mobile, show it as a slide-over with a dimmed scrim and clear close affordance. Choosing a destination closes the mobile drawer.
 - Start at a public, animated Goszip home page. Authentication begins only after the visitor chooses to enter. Confirm sign-out before clearing the session.
 - Keep the selected sidebar tab and active chat or room in URL parameters; reuse in-memory histories when a member switches between already loaded destinations.
+- Members land in the Lounge by default. Opening a personal direct chat keeps the active room mounted behind it and renders `DirectChatOverlay` on top; minimizing shrinks it down to the bottom-left dock beside the mobile hamburger (first slot reserved for minimized YouTube playback, plus up to two minimized chat PFPs).
 - Keep chat content centered and readable; message width should remain bounded on desktop and nearly full width on phones.
-- Avatars use a square source, a stable 1:1 crop, and a small set of fixed sizes.
+- Avatars (`UserAvatar`) use a square source, circular 1:1 crop, fixed size tokens, and subtle static GPU glowy gender rings (`avatar-ring-male` blue, `avatar-ring-female` pink, `avatar-ring-neutral` neutral white).
 - Put birthdays on the Lounge wall. Do not add birthday cards or icons to direct-message headers.
-- Keep media actions beside the composer. The image action opens a compact menu for image/GIF upload or YouTube link search. Audio upload remains unchanged.
+- Keep media and special effect actions beside the composer. The `+` menu offers spaced tiles for Image/GIF upload, inline Voice recording (`MediaRecorder`), and YouTube link search; selecting Voice recording transforms the composer input box into a pulsing waveform recorder bar with a Cancel (`X`) button directly before Send. The adjacent Sparkles button appears only in personal DMs and sends a persistent 5-minute TTL effect message that auto-plays layered GPU centerpiece, radial burst, parallax emoji rain, and screen-edge aura effects once on first view per member.
 
 ## Badges and motion
 
@@ -44,9 +45,17 @@ Use this guide for every new Goszip screen and feature. Read it with the product
 - Avoid nested buttons and make modal backdrops close only when the backdrop itself is clicked.
 - Preserve a clear loading, empty, offline, and error state for every async surface.
 - Keep the initial main surface in a compact loading state until people and room lists have finished loading; do not flash a zero-count empty chat view.
-- The composer textarea does not use the global square focus outline. Its rounded container supplies the focus ring.
-- Room creation offers the fixed icon set. Private rooms are invite-only and password-gated. Admins can update a room’s text/image banner and icon, or soft-delete it.
-- One-time media is ephemeral: JPG, PNG, WebP, GIF, or supported audio up to 1 MB. It is not saved. Images remain in page memory until reload; audio behavior remains unchanged.
+- The composer textarea does not use the global square focus outline. Its rounded container supplies the focus ring. Keep its font size at `16px` (`text-base sm:text-sm`) on touch screens to prevent iOS Safari focus zoom, and drive auto-sizing (`38px`/`40px` min to `128px` max with conditional internal scroll) declaratively from `draft` state.
+- Typing indicators use a compact received-style frosted pill with `.typing-dot` wave animation relayed ephemerally over WebSocket.
+- Room creation offers the fixed icon set. Private rooms are invite-only and password-gated. Admins can update a room’s text/image banner, icon, Staff Room member list, or notification switch (hidden for Lounge), or soft-delete custom rooms. `NotificationBell` shows unread DMs and one grouped notification card per enabled room (stacked sender avatars + latest message).
+- Uploaded media is temporary and capped at 1 MB: JPG, PNG, WebP, GIF images or inline-recorded voice notes store in UploadThing (via `UPLOADTHING_TOKEN`, with optional R2/MongoDB fallback) alongside `MediaAsset` TTL metadata (`POST /api/chat/media` / signed range `GET /api/chat/media/[id]`), expiring at 3 hours in rooms and 7 days in personal DMs with automatic expired + oldest-first rolling eviction before exceeding quota. `/admin` displays storage usage in a progress bar with a full purge action. All sent messages—including media and DM effects—support reply and sender/admin deletion. Special effect DM messages expire after 5 minutes.
+
+## Modular components & lazy loading
+
+- Do not add heavy modals, media pickers, or secondary overlays directly into `ChatRoom.tsx`. Break UI into focused client modules under `src/app/components/chat/`:
+  - Core shell: `ChatSidebar.tsx`, `RoomWorkspace.tsx`, `DirectChatOverlay.tsx`, `MessageThread.tsx`, `ChatComposer.tsx`, `NotificationBell.tsx`, `types.tsx`, and `useBackgroundKeepalive.ts`.
+  - Lazily loaded via `next/dynamic` (`loading: () => null` or light fallback): `ScreenEffectOverlay.tsx`, `ProfileModal.tsx`, `RoomCreateModal.tsx`, `RoomPasswordModal.tsx`, `RoomSettingsModal.tsx`, `BirthdaysModal.tsx`, `ImageLightbox.tsx`, `YouTubeSearchModal.tsx`, `YouTubePreviewModal.tsx`, `FloatingYouTubePlayer.tsx`, and `ConfirmDialogs.tsx`.
+- `GoszipEntry.tsx` dynamically imports `AuthPanel` and `ChatRoom` so unauthenticated landing visitors only download `HomePage`. `AuthPanel.tsx` and `ProfileModal.tsx` dynamically load `ProfileImagePicker.tsx`.
 
 ## Before adding a new pattern
 

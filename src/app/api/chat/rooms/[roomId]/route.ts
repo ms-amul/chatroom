@@ -14,7 +14,8 @@ const updateSchema = z.object({
   bannerText: z.string().trim().max(180).optional(),
   bannerImageUrl: z.string().trim().max(500).refine(value => !value || /^https:\/\//i.test(value), 'Use an HTTPS image link.').optional(),
   password: z.string().min(4, 'Room password must be at least 4 characters.').max(72).optional(),
-  memberIds: z.array(z.string()).max(500).optional()
+  memberIds: z.array(z.string()).max(500).optional(),
+  notificationsEnabled: z.boolean().optional()
 });
 
 export async function POST(request: NextRequest, { params }: Context) {
@@ -55,8 +56,13 @@ export async function PATCH(request: NextRequest, { params }: Context) {
     return NextResponse.json({ error: parsed.success ? 'No room updates provided.' : parsed.error.issues[0]?.message || 'Check the room banner or icon.' }, { status: 400 });
   }
   await connectDB();
-  const { password, memberIds, ...restUpdates } = parsed.data;
+  const existingRoom = await ChatRoom.findOne({ _id: roomId, deletedAt: null }).select('isDefault');
+  if (!existingRoom) return NextResponse.json({ error: 'Room not found.' }, { status: 404 });
+  const { password, memberIds, notificationsEnabled, ...restUpdates } = parsed.data;
   const updates: Record<string, unknown> = { ...restUpdates };
+  if (notificationsEnabled !== undefined && !existingRoom.isDefault) {
+    updates.notificationsEnabled = notificationsEnabled;
+  }
   if (password) {
     updates.passwordHash = await bcrypt.hash(password, 10);
   }
@@ -83,6 +89,7 @@ export async function PATCH(request: NextRequest, { params }: Context) {
       id: String(room._id), name: room.name, description: room.description || '', visibility: room.visibility,
       icon: room.icon || 'hash', memberCount, joined: true, requiresPassword: Boolean(room.passwordHash),
       isDefault: Boolean(room.isDefault), isStaff: Boolean(room.isStaff),
+      notificationsEnabled: !room.isDefault && Boolean(room.notificationsEnabled),
       ...(room.isStaff ? { staffMemberIds: nextMemberIds } : {}),
       canManage: true, bannerText: room.bannerText || '', bannerImageUrl: room.bannerImageUrl || ''
     }

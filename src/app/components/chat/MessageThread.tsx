@@ -1,0 +1,311 @@
+'use client';
+
+import { AudioLines, CornerUpLeft, LoaderCircle, Play, Sparkles, Trash2 } from 'lucide-react';
+import type { ChatroomUser } from '@/app/components/AuthPanel';
+import MemberBadges from '@/app/components/MemberBadges';
+import UserAvatar from '@/app/components/UserAvatar';
+import type { ReplyQuote } from '@/lib/reply';
+import { youtubeVideoId, type ChatMessage, type Contact, type LiveMedia, type SharedYouTube } from './types';
+
+interface MessageThreadProps {
+  items: ChatMessage[];
+  user: ChatroomUser;
+  contacts: Contact[];
+  inRoom: boolean;
+  interactive: boolean;
+  selectedMessageId: string | null;
+  replyTarget: ReplyQuote | null;
+  deletingMessageId: string | null;
+  activeAudioId: string | null;
+  onSelectMessage: (updater: (current: string | null) => string | null) => void;
+  onReplyToMessage: (reply: ReplyQuote) => void;
+  onDeleteMessage: (message: ChatMessage) => void;
+  onOpenProfile: (userId: string) => void;
+  onTagUser: (username: string) => void;
+  onPreviewYouTube: (video: SharedYouTube) => void;
+  onExpandMedia: (media: LiveMedia) => void;
+  onActivateAudio: (messageId: string) => void;
+  onPlayEffect?: (emoji: string) => void;
+}
+
+export function TypingIndicator({ typers }: { typers: string[] }) {
+  if (!typers.length) return null;
+  return (
+    <div className="flex items-center pt-2">
+      <div className="received-message-bubble inline-flex items-center gap-2 rounded-2xl rounded-bl-md border border-white/[0.07] bg-[#171b20]/90 px-3 py-2 text-[11px] text-[#b9b2a8] shadow-sm">
+        <span className="flex items-center gap-1" aria-hidden="true">
+          <span className="typing-dot h-1.5 w-1.5 rounded-full bg-[#efa64b]" />
+          <span className="typing-dot typing-dot-2 h-1.5 w-1.5 rounded-full bg-[#efa64b]" />
+          <span className="typing-dot typing-dot-3 h-1.5 w-1.5 rounded-full bg-[#efa64b]" />
+        </span>
+        <span className="max-w-[210px] truncate">
+          {typers.length === 1
+            ? `${typers[0]} is typing…`
+            : typers.length === 2
+              ? `${typers[0]} & ${typers[1]} are typing…`
+              : `${typers[0]} & ${typers.length - 1} others are typing…`}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+export default function MessageThread({
+  items,
+  user,
+  contacts,
+  inRoom,
+  interactive,
+  selectedMessageId,
+  replyTarget,
+  deletingMessageId,
+  activeAudioId,
+  onSelectMessage,
+  onReplyToMessage,
+  onDeleteMessage,
+  onOpenProfile,
+  onTagUser,
+  onPreviewYouTube,
+  onExpandMedia,
+  onActivateAudio,
+  onPlayEffect,
+}: MessageThreadProps) {
+  const renderMessageText = (text: string) => {
+    const parts = text.split(/(@[A-Za-z0-9_]{3,24}\b)/g);
+    if (parts.length === 1) return text;
+    return parts.map((part, index) => {
+      if (!part.startsWith('@')) return <span key={index}>{part}</span>;
+      const handle = part.slice(1).toLowerCase();
+      const isMe = user.username.toLowerCase() === handle;
+      const matched = contacts.find(contact => contact.username.toLowerCase() === handle);
+      if (!isMe && !matched) return <span key={index}>{part}</span>;
+      return (
+        <button
+          key={index}
+          type="button"
+          onClick={() => {
+            if (matched) onOpenProfile(matched.id);
+          }}
+          className={`mention-tag ${isMe ? 'mention-tag-self' : ''} ${matched ? 'cursor-pointer hover:brightness-110' : 'cursor-default'}`}
+        >
+          {part}
+        </button>
+      );
+    });
+  };
+
+  return (
+    <div className="space-y-2.5">
+      {items.map(message => {
+        const mine = message.senderId === user.id;
+        const senderContact = inRoom && !mine ? contacts.find(contact => contact.id === message.senderId) : undefined;
+        const canDelete = mine || user.role === 'admin';
+        const isSelected = interactive && selectedMessageId === message.id;
+        const isReplyingToThis = interactive && replyTarget?.id === message.id;
+        const replyPreview = message.effect
+          ? `Screen effect ${message.effect}`
+          : message.text.trim()
+            ? message.text.slice(0, 140)
+            : message.media?.kind === 'audio'
+              ? 'Voice message'
+              : message.media?.kind === 'image'
+                ? 'Shared image'
+                : 'Attachment';
+        const actionControls = isSelected ? (
+          <div className="reply-actions reply-actions-in flex shrink-0 items-center gap-0.5 rounded-full border border-white/[.08] bg-[#14181d]/90 px-1 py-0.5 shadow-md">
+            <button
+              type="button"
+              onClick={() =>
+                onReplyToMessage({
+                  id: message.id,
+                  senderUsername: message.senderUsername,
+                  text: replyPreview,
+                })
+              }
+              aria-label="Reply to message"
+              title="Reply"
+              className="rounded-full p-1 text-[#b7afa4] transition-colors hover:bg-white/[.08] hover:text-[#f1b46a]"
+            >
+              <CornerUpLeft className="h-3.5 w-3.5" />
+            </button>
+            {canDelete && (
+              <button
+                type="button"
+                disabled={deletingMessageId === message.id}
+                onClick={() => onDeleteMessage(message)}
+                aria-label="Delete message"
+                title="Delete message"
+                className="rounded-full p-1 text-[#b7afa4] transition-colors hover:bg-rose-400/[.14] hover:text-rose-300 disabled:opacity-40"
+              >
+                {deletingMessageId === message.id ? (
+                  <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Trash2 className="h-3.5 w-3.5" />
+                )}
+              </button>
+            )}
+          </div>
+        ) : null;
+
+        const ytId = message.text ? youtubeVideoId(message.text.trim()) : null;
+
+        return (
+          <div key={message.id} className={`flex items-center gap-1.5 ${mine ? 'justify-end' : 'justify-start'}`}>
+            {mine && actionControls}
+            <div
+              onClick={
+                interactive
+                  ? event => {
+                      if ((event.target as HTMLElement).closest('button, a, audio')) return;
+                      onSelectMessage(current => (current === message.id ? null : message.id));
+                    }
+                  : undefined
+              }
+              className={`max-w-[82%] cursor-pointer break-words rounded-xl px-3 py-1.5 transition-[box-shadow,transform] duration-200 sm:max-w-[68%] ${
+                mine
+                  ? 'sent-message-bubble rounded-br-md'
+                  : 'received-message-bubble rounded-bl-md border border-white/[0.06] bg-[#171b20] text-[#e8e1d9]'
+              } ${
+                isReplyingToThis
+                  ? 'scale-[1.01] ring-1 ring-amber-400/55 shadow-[0_0_16px_rgba(239,173,97,0.16)]'
+                  : isSelected
+                    ? 'ring-1 ring-white/[0.16]'
+                    : ''
+              }`}
+            >
+              {inRoom && (
+                <div className="mb-1 flex min-w-0 items-center gap-1.5">
+                  {!mine && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenProfile(message.senderId)}
+                      className="inline-flex shrink-0 items-center justify-center rounded-full"
+                      aria-label={`View ${message.senderUsername}'s profile`}
+                    >
+                      <UserAvatar
+                        username={message.senderUsername}
+                        src={senderContact?.profileImage}
+                        gender={senderContact?.gender}
+                        size="xxs"
+                      />
+                    </button>
+                  )}
+                  <MemberBadges
+                    badges={mine ? user.badges : senderContact?.badges}
+                    role={mine ? user.role : senderContact?.role}
+                    size="xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => onTagUser(message.senderUsername)}
+                    title={`Tag @${message.senderUsername}`}
+                    className={`inline-flex min-w-0 max-w-[150px] items-center text-[11px] font-semibold leading-normal sm:max-w-[220px] ${
+                      mine ? 'sent-message-name hover:underline' : 'text-[#bd9d78] hover:underline'
+                    }`}
+                  >
+                    <span className="truncate">{mine ? 'You' : message.senderUsername}</span>
+                  </button>
+                </div>
+              )}
+
+              {message.replyTo && (
+                <div className="mb-1.5 rounded-r-lg border-l-2 border-amber-400/75 bg-black/[0.14] px-2 py-1 text-[11px] leading-4">
+                  <p className="truncate text-[10px] font-semibold text-[#e6bd8d]">@{message.replyTo.senderUsername}</p>
+                  <p className="truncate opacity-80">{message.replyTo.text}</p>
+                </div>
+              )}
+
+              <div className="flex items-end gap-2">
+                <div className="min-w-0 flex-1">
+                  {message.effect && (
+                    <button
+                      type="button"
+                      onClick={event => {
+                        event.stopPropagation();
+                        onPlayEffect?.(message.effect!);
+                      }}
+                      className="mt-0.5 inline-flex items-center gap-2 rounded-xl border border-amber-300/25 bg-black/[.14] px-2.5 py-1.5 text-left transition-colors hover:border-amber-300/45 hover:bg-black/[.22]"
+                      aria-label={`Replay ${message.effect} screen effect`}
+                      title="Tap to replay · expires in 5 minutes"
+                    >
+                      <span className="text-xl leading-none">{message.effect}</span>
+                      <span className="min-w-0">
+                        <span className="flex items-center gap-1 text-[11px] font-semibold">
+                          <Sparkles className="h-3 w-3 text-[#efa64b]" />
+                          Screen effect
+                        </span>
+                        <span className="block text-[9px] opacity-70">Auto-expires · tap to replay</span>
+                      </span>
+                    </button>
+                  )}
+                  {!message.effect &&
+                    message.text &&
+                    (ytId ? (
+                      <button
+                        type="button"
+                        onClick={() => onPreviewYouTube({ videoId: ytId, title: 'YouTube video' })}
+                        className="youtube-link-card mt-1 flex w-[min(68vw,280px)] items-center gap-3 overflow-hidden rounded-xl border border-current/10 bg-black/[.06] p-2 text-left"
+                      >
+                        <img
+                          src={`https://i.ytimg.com/vi/${ytId}/mqdefault.jpg`}
+                          alt=""
+                          className="aspect-video w-24 rounded-lg object-cover"
+                        />
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-[11px] font-semibold">YouTube video</span>
+                          <span className="mt-1 block truncate text-[9px] opacity-70">Tap to preview · {message.text.trim()}</span>
+                        </span>
+                        <Play className="h-4 w-4 shrink-0" />
+                      </button>
+                    ) : (
+                      <p className="whitespace-pre-wrap text-sm leading-5">{renderMessageText(message.text)}</p>
+                    ))}
+                  {(() => {
+                    const media = message.media;
+                    const mediaSrc = media ? media.url || (media.payload ? `data:${media.mimeType};base64,${media.payload}` : '') : '';
+                    if (!media || !mediaSrc) return null;
+                    if (media.kind === 'image') {
+                      return (
+                        <button
+                          type="button"
+                          onClick={() => onExpandMedia(media)}
+                          className="mt-1 block overflow-hidden rounded-xl border border-current/15 bg-black/[.08]"
+                          aria-label="Expand image"
+                        >
+                          <img src={mediaSrc} alt="Image shared in chat" className="h-36 w-36 object-cover" />
+                        </button>
+                      );
+                    }
+                    return activeAudioId === message.id ? (
+                      <audio
+                        className="mt-1 h-9 max-w-[220px]"
+                        controls
+                        src={mediaSrc}
+                        aria-label="Voice message"
+                      />
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => onActivateAudio(message.id)}
+                        className="mt-1 flex h-9 max-w-[220px] items-center gap-2 rounded-full border border-current/15 bg-black/[.08] px-3 text-[10px]"
+                        aria-label="Listen to voice message"
+                      >
+                        <AudioLines className="h-4 w-4" />
+                        Tap to listen
+                        <span className="max-w-24 truncate opacity-70">{media.name}</span>
+                      </button>
+                    );
+                  })()}
+                </div>
+                <div className={`mb-0.5 flex shrink-0 items-center gap-0.5 text-[8px] leading-none ${mine ? 'sent-message-time' : 'text-[#88827b]'}`}>
+                  <time>{new Date(message.sentAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</time>
+                </div>
+              </div>
+            </div>
+            {!mine && actionControls}
+          </div>
+        );
+      })}
+    </div>
+  );
+}

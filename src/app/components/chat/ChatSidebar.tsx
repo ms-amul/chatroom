@@ -1,0 +1,390 @@
+'use client';
+
+import Link from 'next/link';
+import {
+  LoaderCircle,
+  LockKeyhole,
+  LogOut,
+  Monitor,
+  Moon,
+  Pencil,
+  Search,
+  Shield,
+  Sun,
+  Trash2,
+  UserRound,
+} from 'lucide-react';
+import type { ChatroomUser } from '@/app/components/AuthPanel';
+import MemberBadges from '@/app/components/MemberBadges';
+import UserAvatar from '@/app/components/UserAvatar';
+import { RoomGlyph, type ChatMessage, type ChatRoomInfo, type Contact } from './types';
+
+interface ChatSidebarProps {
+  sidebarOpen: boolean;
+  onCloseSidebar: () => void;
+  search: string;
+  onSearchChange: (value: string) => void;
+  peopleTab: 'conversations' | 'rooms' | 'all';
+  onTabChange: (tab: 'conversations' | 'rooms' | 'all') => void;
+  rooms: ChatRoomInfo[];
+  contacts: Contact[];
+  messages: Record<string, ChatMessage[]>;
+  visibleContacts: Contact[];
+  contactsLoading: boolean;
+  onlineIds: Set<string>;
+  selectedId: string | null;
+  activeRoomId: string | null;
+  socketStatus: 'connecting' | 'connected' | 'disconnected' | 'unconfigured';
+  socketIssue: string;
+  user: ChatroomUser;
+  theme: 'light' | 'dark' | 'system';
+  themeMenuOpen: boolean;
+  onToggleThemeMenu: () => void;
+  onSelectTheme: (value: 'light' | 'dark' | 'system') => void;
+  onOpenRoom: (room: ChatRoomInfo) => void;
+  onDeleteRoom: (room: ChatRoomInfo) => void;
+  onOpenRoomCreate: () => void;
+  onOpenProfile: (userId: string) => void;
+  onOpenConversation: (contact: Contact) => void;
+  onDeleteChat: (contact: Contact) => void;
+  onOpenLogoutConfirm: () => void;
+}
+
+export default function ChatSidebar({
+  sidebarOpen,
+  onCloseSidebar,
+  search,
+  onSearchChange,
+  peopleTab,
+  onTabChange,
+  rooms,
+  contacts,
+  messages,
+  visibleContacts,
+  contactsLoading,
+  onlineIds,
+  selectedId,
+  activeRoomId,
+  socketStatus,
+  socketIssue,
+  user,
+  theme,
+  themeMenuOpen,
+  onToggleThemeMenu,
+  onSelectTheme,
+  onOpenRoom,
+  onDeleteRoom,
+  onOpenRoomCreate,
+  onOpenProfile,
+  onOpenConversation,
+  onDeleteChat,
+  onOpenLogoutConfirm,
+}: ChatSidebarProps) {
+  return (
+    <>
+      {sidebarOpen && (
+        <button
+          className="fixed inset-0 z-30 cursor-default bg-black/60 backdrop-blur-[2px] md:hidden"
+          aria-label="Close sidebar"
+          onClick={onCloseSidebar}
+        />
+      )}
+      <aside
+        className={`chat-sidebar fixed inset-y-0 left-0 z-40 flex w-[min(88vw,360px)] shrink-0 flex-col border-r border-white/[0.08] bg-[#0f1216] shadow-[24px_0_80px_rgba(0,0,0,.45)] transition-transform duration-300 md:relative md:translate-x-0 md:shadow-none ${
+          sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
+        {sidebarOpen && (
+          <button
+            type="button"
+            onClick={onCloseSidebar}
+            aria-label="Close sidebar"
+            title="Close sidebar"
+            className="absolute -right-4 bottom-[58px] z-50 grid h-9 w-9 place-items-center rounded-xl border border-white/[0.12] bg-[#20252b] text-[#c8c1b8] shadow-lg transition-colors hover:bg-[#30363e] hover:text-white md:hidden"
+          >
+            <span aria-hidden="true" className="-mt-0.5 text-2xl font-light leading-none">‹</span>
+          </button>
+        )}
+
+        <div className="shrink-0 px-4 pb-3 pt-5">
+          <label className="relative block">
+            <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#77736d]" />
+            <input
+              value={search}
+              onChange={event => onSearchChange(event.target.value)}
+              placeholder="Search people"
+              className="h-11 w-full rounded-xl border border-white/[0.06] bg-[#171b20] pl-10 pr-4 text-base outline-none transition-colors placeholder:text-[#77736d] focus:border-orange-400/50 sm:text-sm"
+            />
+          </label>
+        </div>
+
+        <nav aria-label="Chat sections" className="chat-section-tabs mx-3 mb-3 grid grid-cols-3 gap-1 rounded-xl border border-white/[0.08] bg-[#111519] p-1">
+          {([
+            { id: 'rooms', label: 'Rooms', count: rooms.length, title: 'Chat rooms' },
+            {
+              id: 'conversations',
+              label: 'Chats',
+              count: contacts.filter(contact => Boolean(contact.lastMessage || messages[contact.id]?.length)).length,
+              title: 'Conversations',
+            },
+            { id: 'all', label: 'All users', count: contacts.length, title: 'All users' },
+          ] as const).map(tab => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => onTabChange(tab.id)}
+              aria-pressed={peopleTab === tab.id}
+              title={tab.title}
+              className={
+                'flex min-w-0 items-center justify-center gap-1.5 rounded-lg px-1.5 py-2 text-[10px] font-semibold transition-colors sm:text-[11px] ' +
+                (peopleTab === tab.id ? 'bg-[#2a2119] text-[#f1b46a] shadow-sm' : 'text-[#8b867f] hover:bg-white/[0.04] hover:text-[#d3cdc4]')
+              }
+            >
+              <span className="truncate">{tab.label}</span>
+              <span className={'shrink-0 text-[9px] tabular-nums ' + (peopleTab === tab.id ? 'text-[#d5a15e]' : 'text-[#625e58]')}>
+                {tab.count}
+              </span>
+            </button>
+          ))}
+        </nav>
+
+        <div className="flex items-center justify-between px-5 pb-2 pt-1">
+          <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#79756f]">
+            {peopleTab === 'rooms' ? 'Chat rooms' : 'People'}
+          </span>
+          <span className="text-[10px] tabular-nums text-[#79756f]">{onlineIds.size}</span>
+        </div>
+
+        {peopleTab === 'rooms' ? (
+          <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
+            {rooms.map(room => (
+              <div
+                key={room.id}
+                className={`mb-1 flex items-center rounded-xl transition-colors ${activeRoomId === room.id ? 'bg-[#2a2119]' : 'hover:bg-white/[0.035]'}`}
+              >
+                <button onClick={() => onOpenRoom(room)} className="flex min-w-0 flex-1 items-center gap-3 px-3 py-3 text-left">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-white/[0.07] bg-white/[0.03] text-[#e7ae6b]">
+                    <RoomGlyph icon={room.icon} className="h-4 w-4" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-1.5 truncate text-sm font-medium">
+                      {room.name}
+                      {(room.visibility === 'private' || room.requiresPassword) && <LockKeyhole className="h-3 w-3 shrink-0 text-[#a88b69]" />}
+                    </span>
+                    <span className="mt-0.5 block truncate text-[10px] text-[#817c75]">
+                      {room.onlineCount} online{!room.isDefault && room.description ? ` · ${room.description}` : ''}
+                    </span>
+                  </span>
+                </button>
+                {user.role === 'admin' && !room.isDefault && !room.isStaff && (
+                  <button
+                    type="button"
+                    onClick={() => onDeleteRoom(room)}
+                    className="mr-1 rounded-lg p-2 text-[#716b65] transition-colors hover:bg-rose-400/[.08] hover:text-rose-300"
+                    title={`Delete ${room.name}`}
+                    aria-label={`Delete ${room.name}`}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+            ))}
+            {user.role === 'admin' && (
+              <button
+                onClick={onOpenRoomCreate}
+                className="mx-2 mt-2 w-[calc(100%-1rem)] rounded-xl border border-dashed border-white/[0.12] py-2.5 text-xs text-[#c9a276] hover:border-amber-300/30 hover:bg-amber-300/[0.04]"
+              >
+                + Create a room
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-3">
+            {contactsLoading ? (
+              <div className="flex justify-center py-10">
+                <LoaderCircle className="h-5 w-5 animate-spin text-[#8b8177]" />
+              </div>
+            ) : visibleContacts.length === 0 ? (
+              <div className="px-5 py-12 text-center">
+                <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.025] text-[#827d76]">
+                  <UserRound className="h-5 w-5" />
+                </div>
+                <p className="text-xs font-medium text-[#c5bfb7]">
+                  {socketStatus === 'unconfigured'
+                    ? 'Realtime is not configured'
+                    : socketStatus === 'disconnected'
+                      ? 'Realtime service is offline'
+                      : peopleTab === 'conversations'
+                        ? 'No conversations yet. Choose All users to start a chat.'
+                        : 'No other users are registered yet.'}
+                </p>
+                <p className="mt-1 text-[11px] leading-5 text-[#77736d]">
+                  {socketStatus === 'unconfigured'
+                    ? 'Enable Fluid Compute and confirm MONGODB_URI and JWT_SECRET are set in Vercel.'
+                    : socketStatus === 'disconnected'
+                      ? socketIssue || 'Check that Fluid Compute and the realtime route are enabled.'
+                      : peopleTab === 'all'
+                        ? 'Registered users will appear here.'
+                        : 'Your list will update when you start or receive a conversation.'}
+                </p>
+              </div>
+            ) : (
+              visibleContacts.map(contact => {
+                const active = selectedId === contact.id;
+                return (
+                  <div
+                    key={contact.id}
+                    data-active={active}
+                    className="user-list-card group mb-1 flex min-h-[44px] items-center gap-2.5 rounded-xl px-2.5 py-1.5 transition-colors"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => onOpenProfile(contact.id)}
+                      className="relative inline-flex shrink-0 items-center justify-center rounded-full"
+                      aria-label={`View ${contact.username}'s profile`}
+                    >
+                      <UserAvatar username={contact.username} src={contact.profileImage} gender={contact.gender} size="sm" />
+                      <span
+                        className={
+                          'absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-[#0f1216] ' +
+                          (onlineIds.has(contact.id) ? 'bg-emerald-400' : 'bg-[#77736d]')
+                        }
+                      />
+                    </button>
+                    <button onClick={() => onOpenConversation(contact)} className="flex min-w-0 flex-1 items-center justify-between gap-2 text-left">
+                      <span className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden">
+                        <MemberBadges badges={contact.badges} role={contact.role} size="xs" />
+                        <span className="min-w-0 truncate text-[13px] font-medium leading-tight text-[#e7e1d9]">
+                          {contact.username}
+                        </span>
+                      </span>
+                      {contact.unreadCount > 0 && (
+                        <span
+                          className="flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-amber-400 px-1 text-[9px] font-bold text-[#25170c]"
+                          aria-label={contact.unreadCount + ' unread messages'}
+                        >
+                          {contact.unreadCount}
+                        </span>
+                      )}
+                    </button>
+                    {peopleTab === 'conversations' && (
+                      <button
+                        type="button"
+                        onClick={event => {
+                          event.stopPropagation();
+                          onDeleteChat(contact);
+                        }}
+                        aria-label={`Delete chat with ${contact.username}`}
+                        title={`Delete chat with ${contact.username}`}
+                        className="shrink-0 rounded-lg p-1.5 text-[#7c766e] opacity-75 transition-colors hover:bg-rose-400/[.1] hover:text-rose-300 hover:opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+        )}
+
+        <footer className="relative flex shrink-0 items-center justify-between gap-2 border-t border-white/[0.07] px-3 py-2">
+          <button
+            type="button"
+            onClick={() => onOpenProfile(user.id)}
+            className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg py-0.5 text-left transition-opacity hover:opacity-80"
+            aria-label="View your profile"
+          >
+            <UserAvatar username={user.username} src={user.profileImage} gender={user.gender} size="sm" />
+            <span className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden">
+              <MemberBadges badges={user.badges} role={user.role} size="xs" />
+              <span className="min-w-0 truncate text-[13px] font-semibold leading-tight text-[#d3cdc4]">{user.username}</span>
+            </span>
+          </button>
+          <div className="flex shrink-0 items-center gap-0.5">
+            <button
+              type="button"
+              onClick={() => onOpenProfile(user.id)}
+              aria-label="Edit profile"
+              title="Edit profile"
+              className="rounded-lg p-1.5 text-[#8b867f] transition-colors hover:bg-white/[0.05] hover:text-[#f1ae62]"
+            >
+              <Pencil className="h-3.5 w-3.5" />
+            </button>
+            <div className="relative">
+              <button
+                type="button"
+                onClick={onToggleThemeMenu}
+                aria-label="Choose theme"
+                aria-expanded={themeMenuOpen}
+                title="Choose theme"
+                className="theme-toggle rounded-lg p-1.5 text-[#8b867f] transition-colors hover:bg-white/[0.05] hover:text-[#f1ae62]"
+              >
+                {theme === 'system' ? (
+                  <Monitor className="theme-toggle-icon h-3.5 w-3.5" />
+                ) : theme === 'light' ? (
+                  <Sun className="theme-toggle-icon h-3.5 w-3.5" />
+                ) : (
+                  <Moon className="theme-toggle-icon h-3.5 w-3.5" />
+                )}
+              </button>
+              {themeMenuOpen && (
+                <div
+                  role="menu"
+                  aria-label="Theme"
+                  className="theme-menu absolute bottom-12 right-0 z-40 w-44 space-y-1.5 rounded-2xl border border-white/[0.12] bg-[#15181d]/90 p-2.5 shadow-2xl backdrop-blur-2xl"
+                >
+                  {([
+                    ['light', Sun, 'Light'],
+                    ['dark', Moon, 'Dark'],
+                    ['system', Monitor, 'System'],
+                  ] as const).map(([value, Icon, label]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={theme === value}
+                      onClick={() => onSelectTheme(value)}
+                      className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs transition-colors ${
+                        theme === value ? 'bg-amber-300/[0.12] text-[#efbd83]' : 'text-[#c2bcb4] hover:bg-white/[0.06]'
+                      }`}
+                    >
+                      <Icon className="h-3.5 w-3.5" />
+                      {label}
+                      {theme === value && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-amber-300" />}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+            {user.role === 'admin' && (
+              <Link
+                href="/admin"
+                onClick={() => {
+                  try {
+                    sessionStorage.setItem('goszip-from-chat', '1');
+                    sessionStorage.setItem('goszip-return-chat-url', `${window.location.pathname}${window.location.search}`);
+                  } catch {
+                    // Ignore storage restrictions.
+                  }
+                }}
+                title="Owner panel"
+                className="rounded-lg p-1.5 text-[#8b867f] transition-colors hover:bg-white/[0.05] hover:text-[#f1ae62]"
+              >
+                <Shield className="h-3.5 w-3.5" />
+              </Link>
+            )}
+            <button
+              onClick={onOpenLogoutConfirm}
+              aria-label="Log out"
+              title="Log out"
+              className="rounded-lg p-1.5 text-[#8b867f] transition-colors hover:bg-white/[0.05] hover:text-rose-300"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </footer>
+      </aside>
+    </>
+  );
+}

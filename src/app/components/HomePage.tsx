@@ -5,7 +5,7 @@ import { ArrowDown, ArrowRight, AudioLines, MessageCircle, ShieldCheck, Sparkles
 
 interface Particle { x: number; y: number; vx: number; vy: number; size: number; phase: number }
 
-export default function HomePage({ onEnter }: { onEnter: () => void }) {
+export default function HomePage({ onEnter, onPreload }: { onEnter: () => void; onPreload?: () => void }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const pageRef = useRef<HTMLElement>(null);
 
@@ -123,7 +123,7 @@ export default function HomePage({ onEnter }: { onEnter: () => void }) {
         <h1 className="goszip-display-heading mt-7 text-[clamp(3.25rem,7.5vw,6.1rem)] font-medium leading-[.96] tracking-[-.04em]">Good people.<br /><span className="goszip-title-accent">Good conversation.</span></h1>
         <p className="goszip-home-copy mt-7 max-w-[470px] text-[15px] leading-7 text-[#a49d94] sm:text-base">A warm corner for the chats that turn into something. Meet in a room, start a one-to-one, and pick up right where you left off.</p>
         <div className="mt-9 flex flex-wrap items-center gap-3">
-          <button type="button" onClick={onEnter} className="goszip-primary-cta">Step inside <ArrowRight className="h-4 w-4" /></button>
+          <button type="button" onClick={onEnter} onMouseEnter={onPreload} onFocus={onPreload} className="goszip-primary-cta">Step inside <ArrowRight className="h-4 w-4" /></button>
           <a href="#rooms" className="goszip-secondary-cta">Take a look <ArrowDown className="h-3.5 w-3.5" /></a>
         </div>
         <div className="goszip-home-subtle mt-12 flex items-center gap-3 text-[11px] text-[#817b73]"><span className="flex -space-x-2"><i className="goszip-avatar-orb goszip-orb-one">G</i><i className="goszip-avatar-orb goszip-orb-two">Z</i><i className="goszip-avatar-orb goszip-orb-three">✦</i></span><span>Small moments make a good community.</span></div>
@@ -162,12 +162,12 @@ export default function HomePage({ onEnter }: { onEnter: () => void }) {
 
     <section className="goszip-home-note goszip-reveal relative z-[1] mx-5 mb-20 overflow-hidden rounded-[28px] px-6 py-12 sm:mx-8 sm:px-12 sm:py-16 lg:mx-auto lg:mb-28 lg:max-w-7xl lg:px-16">
       <div className="goszip-note-glow" />
-      <div className="relative z-[1] grid gap-8 md:grid-cols-[1fr_auto] md:items-end"><div><p className="goszip-section-kicker">A good place to come back to</p><h2 className="goszip-display-heading mt-5 max-w-2xl text-4xl font-medium leading-tight tracking-[-.035em] sm:text-5xl">Your people are just<br className="hidden sm:block" /> <span className="goszip-title-accent">one hello away.</span></h2></div><button type="button" onClick={onEnter} className="goszip-primary-cta w-fit">Join the conversation <ArrowRight className="h-4 w-4" /></button></div>
+      <div className="relative z-[1] grid gap-8 md:grid-cols-[1fr_auto] md:items-end"><div><p className="goszip-section-kicker">A good place to come back to</p><h2 className="goszip-display-heading mt-5 max-w-2xl text-4xl font-medium leading-tight tracking-[-.035em] sm:text-5xl">Your people are just<br className="hidden sm:block" /> <span className="goszip-title-accent">one hello away.</span></h2></div><button type="button" onClick={onEnter} onMouseEnter={onPreload} onFocus={onPreload} className="goszip-primary-cta w-fit">Join the conversation <ArrowRight className="h-4 w-4" /></button></div>
     </section>
 
     <footer className="goszip-home-footer relative z-[1] mx-auto flex max-w-7xl flex-col gap-5 border-t border-white/[.08] px-5 py-8 text-[11px] text-[#77716a] sm:flex-row sm:items-center sm:justify-between sm:px-8 lg:px-12">
       <div className="flex items-center gap-2"><span className="goszip-footer-mark"><svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" aria-hidden="true"><path d="M5.5 11.5C5.5 7.91 8.63 5 12.5 5C16.37 5 19.5 7.91 19.5 11.5C19.5 15.09 16.37 18 12.5 18C11.27 18 10.11 17.71 9.1 17.19L5.5 18.5L6.52 15.17C5.87 14.11 5.5 12.85 5.5 11.5Z" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" /><circle cx="10.2" cy="11.5" r="1.15" fill="currentColor" /><circle cx="14.4" cy="11.5" r="1.15" fill="currentColor" /></svg></span><span className="goszip-brand-wordmark text-[15px] leading-none text-[#e5ddd2]">Gos<span className="goszip-brand-zip">Zip</span></span><span className="pl-1">A little space for good conversation.</span></div>
-      <div className="flex items-center gap-5"><a href="#rooms" className="goszip-home-navlink">Explore</a><button type="button" onClick={onEnter} className="goszip-home-navlink">Sign in</button><span>© {new Date().getFullYear()} GosZip</span></div>
+      <div className="flex items-center gap-5"><a href="#rooms" className="goszip-home-navlink">Explore</a><button type="button" onClick={onEnter} onMouseEnter={onPreload} onFocus={onPreload} className="goszip-home-navlink">Sign in</button><span>© {new Date().getFullYear()} GosZip</span></div>
     </footer>
   </main>;
 }

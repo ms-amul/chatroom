@@ -1,3 +1,4 @@
+import type { ClientMediaRef } from '@/lib/mediaStorage';
 import type { ReplyQuote } from '@/lib/reply';
 
 export interface RealtimeSocket {
@@ -40,8 +41,11 @@ export function broadcastDirectMessage(message: {
   recipientId: string;
   senderUsername: string;
   text: string;
+  effect?: string;
+  media?: ClientMediaRef;
   replyTo?: ReplyQuote | null;
   sentAt: string;
+  expiresAt?: string;
 }) {
   for (const peer of localPeers.values()) {
     if (peer.userId === message.recipientId || peer.userId === message.senderId) {
@@ -57,6 +61,7 @@ export function broadcastRoomMessage(roomId: string, message: {
   senderId: string;
   senderUsername: string;
   text: string;
+  media?: ClientMediaRef;
   replyTo?: ReplyQuote | null;
   sentAt: string;
 }) {

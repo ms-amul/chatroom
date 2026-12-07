@@ -23,7 +23,8 @@ const createSchema = z.object({
   icon: iconSchema.default('hash'),
   password: z.string().max(72).optional().default(''),
   bannerText: z.string().trim().max(180).optional().default(''),
-  bannerImageUrl: imageUrlSchema.optional().default('')
+  bannerImageUrl: imageUrlSchema.optional().default(''),
+  notificationsEnabled: z.boolean().optional().default(false)
 }).superRefine((room, context) => {
   if (room.visibility === 'private' && room.password.length < 4) context.addIssue({ code: 'custom', path: ['password'], message: 'Private rooms need a password of at least 4 characters.' });
 });
@@ -37,6 +38,7 @@ function serializeRoom(room: any, userId: string, canManage: boolean, onlineIds:
     onlineCount: room.members.filter((id: mongoose.Types.ObjectId) => onlineIds.has(id.toString())).length,
     joined, requiresPassword: Boolean(room.passwordHash), isDefault: Boolean(room.isDefault),
     isStaff: Boolean(room.isStaff),
+    notificationsEnabled: !room.isDefault && Boolean(room.notificationsEnabled),
     ...(canManage && room.isStaff ? { staffMemberIds: memberIds } : {}),
     canManage,
     bannerText: room.bannerText || '', bannerImageUrl: room.bannerImageUrl || ''
@@ -76,6 +78,7 @@ export async function POST(request: NextRequest) {
     const room = await ChatRoom.create({
       name: parsed.data.name, description: parsed.data.description, visibility: parsed.data.visibility,
       icon: parsed.data.icon, bannerText: parsed.data.bannerText, bannerImageUrl: parsed.data.bannerImageUrl,
+      notificationsEnabled: parsed.data.notificationsEnabled,
       passwordHash, invitedMembers: [], members: [adminId], createdBy: adminId
     });
     return NextResponse.json({ success: true, room: serializeRoom(room, adminId.toString(), true, new Set([adminId.toString()])) }, { status: 201 });

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Activity, ArrowLeft, LoaderCircle, MessageSquareText, Search, ShieldCheck, Trash2, UserRound, UsersRound, X } from 'lucide-react';
+import { Activity, ArrowLeft, HardDrive, LoaderCircle, MessageSquareText, Search, ShieldCheck, Trash2, UserRound, UsersRound, X } from 'lucide-react';
 import MemberBadges from '@/app/components/MemberBadges';
 import UserAvatar from '@/app/components/UserAvatar';
 import { BADGE_LABELS, MEMBER_BADGES, type MemberBadge } from '@/lib/badges';
@@ -15,6 +15,7 @@ interface AdminUser {
   createdAt: string;
   lastActive: string | null;
   profileImage?: string;
+  gender?: string;
   badges: string[];
   dateOfBirth?: string | null;
 }
@@ -28,6 +29,23 @@ interface AdminStats {
 }
 interface ActivityDay { date: string; newUsers: number; messages: number }
 interface CountryCount { country: string; users: number }
+interface AdminStorage {
+  provider: 'uploadthing' | 'r2' | 'mongo';
+  usedBytes: number;
+  limitBytes: number;
+  capBytes: number;
+  filesCount: number;
+  roomFilesCount: number;
+  dmFilesCount: number;
+  activeAssetsBytes: number;
+}
+
+function formatStorageSize(bytes: number) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+}
 
 function ActivityChart({ activity }: { activity: ActivityDay[] }) {
   const width = 760, height = 190, padX = 14, padY = 16;
@@ -71,6 +89,11 @@ export default function AdminPage() {
   const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
   const [clearingWall, setClearingWall] = useState(false);
   const [wallNotice, setWallNotice] = useState('');
+  const [storage, setStorage] = useState<AdminStorage | null>(null);
+  const [purgeStorageOpen, setPurgeStorageOpen] = useState(false);
+  const [purgingStorage, setPurgingStorage] = useState(false);
+  const [storageNotice, setStorageNotice] = useState('');
+  const [chatReturnHref, setChatReturnHref] = useState('/?tab=rooms');
   const [error, setError] = useState('');
   const token = typeof window !== 'undefined' ? localStorage.getItem('chatroom-token') : null;
 
@@ -80,19 +103,38 @@ export default function AdminPage() {
   }, [search, users]);
 
   const loadAdminData = async (authToken: string) => {
-    const [usersResponse, overviewResponse] = await Promise.all([
+    const [usersResponse, overviewResponse, storageResponse] = await Promise.all([
       fetch('/api/admin/users', { headers: { Authorization: `Bearer ${authToken}` } }),
-      fetch('/api/admin/overview', { headers: { Authorization: `Bearer ${authToken}` } })
+      fetch('/api/admin/overview', { headers: { Authorization: `Bearer ${authToken}` } }),
+      fetch('/api/admin/storage', { headers: { Authorization: `Bearer ${authToken}` } }),
     ]);
-    const [usersData, overviewData] = await Promise.all([usersResponse.json(), overviewResponse.json()]);
+    const [usersData, overviewData, storageData] = await Promise.all([
+      usersResponse.json(),
+      overviewResponse.json(),
+      storageResponse.json(),
+    ]);
     if (!usersResponse.ok || !overviewResponse.ok) throw new Error(usersData.error || overviewData.error || 'Unable to load admin panel.');
     setUsers(usersData.users);
     setStats(overviewData.stats);
     setActivity(overviewData.activity || []);
     setLocations(overviewData.locations || []);
+    if (storageResponse.ok && storageData.success) setStorage(storageData.storage);
   };
 
   useEffect(() => {
+    const resolveChatReturnHref = () => {
+      try {
+        const saved = sessionStorage.getItem('goszip-return-chat-url');
+        if (saved && (saved.includes('tab=') || saved.includes('room=') || saved.includes('chat='))) {
+          return saved;
+        }
+      } catch {
+        // Ignore storage restrictions.
+      }
+      return '/?tab=rooms';
+    };
+    const nextHref = resolveChatReturnHref();
+
     const authToken = localStorage.getItem('chatroom-token');
     if (!authToken) {
       router.replace('/');
@@ -103,10 +145,28 @@ export default function AdminPage() {
         const data = await response.json();
         if (!response.ok || data.user?.role !== 'admin') throw new Error('Owner access required.');
         setAdminId(data.user.id);
+        setChatReturnHref(nextHref);
         await loadAdminData(authToken);
       })
       .catch(() => router.replace('/'))
       .finally(() => setLoading(false));
+
+    let cameFromChat = false;
+    try {
+      cameFromChat = sessionStorage.getItem('goszip-from-chat') === '1';
+    } catch {
+      cameFromChat = false;
+    }
+    if (!cameFromChat) {
+      window.history.pushState({ goszipAdminGuard: true }, '', window.location.href);
+    }
+    const onPopState = () => {
+      router.replace(nextHref);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => {
+      window.removeEventListener('popstate', onPopState);
+    };
   }, [router]);
 
   const updateRole = async (person: AdminUser) => {
@@ -194,6 +254,29 @@ export default function AdminPage() {
     }
   };
 
+  const purgeAllStorageFiles = async () => {
+    setPurgingStorage(true);
+    setError('');
+    setStorageNotice('');
+    try {
+      const response = await fetch('/api/admin/storage', {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.error || 'Unable to purge stored media files.');
+      setPurgeStorageOpen(false);
+      if (data.storage) setStorage(data.storage);
+      const removed = Number(data.deletedRemoteFiles ?? data.deletedAssets ?? 0);
+      setStorageNotice(`Deleted ${removed} stored media file${removed === 1 ? '' : 's'} from storage.`);
+      await loadAdminData(token || '');
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : 'Network error.');
+    } finally {
+      setPurgingStorage(false);
+    }
+  };
+
   if (loading) return <main className="grid min-h-[100dvh] place-items-center bg-[#090b0e]"><LoaderCircle className="h-6 w-6 animate-spin text-[#efa64b]" /></main>;
 
   return (
@@ -201,7 +284,21 @@ export default function AdminPage() {
       <div className="mx-auto max-w-6xl">
         <header className="mb-7 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <Link href="/" aria-label="Back to Goszip" className="rounded-lg border border-white/[0.08] p-2 text-[#aaa39a] transition-colors hover:bg-white/[0.04] hover:text-white"><ArrowLeft className="h-4 w-4" /></Link>
+            <Link
+              href={chatReturnHref}
+              onClick={() => {
+                try {
+                  sessionStorage.removeItem('goszip-from-chat');
+                } catch {
+                  // Ignore storage restrictions.
+                }
+              }}
+              aria-label="Back to chat"
+              title="Back to chat"
+              className="rounded-lg border border-white/[0.08] p-2 text-[#aaa39a] transition-colors hover:bg-white/[0.04] hover:text-white"
+            >
+              <ArrowLeft className="h-4 w-4" />
+            </Link>
             <div>
               <div className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-[#efa64b]" /><p className="text-[10px] font-semibold uppercase tracking-[0.17em] text-[#c8874e]">Goszip</p></div>
               <h1 className="mt-1 text-xl font-semibold tracking-tight sm:text-2xl">Owner console</h1>
@@ -251,7 +348,7 @@ export default function AdminPage() {
             {filteredUsers.length === 0 ? <p className="col-span-full px-5 py-10 text-center text-sm text-[#8e8982]">No accounts found.</p> : filteredUsers.map(person => (
               <article key={person.id} className="min-w-0 rounded-xl border border-white/[0.07] bg-white/[0.02] p-3.5">
                 <div className="flex min-w-0 items-center gap-3">
-                  <UserAvatar username={person.username} src={person.profileImage} size="sm" />
+                  <UserAvatar username={person.username} src={person.profileImage} gender={person.gender} size="sm" />
                   <div className="min-w-0 flex-1">
                     <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                       <MemberBadges badges={person.badges} role={person.role} />
@@ -307,6 +404,80 @@ export default function AdminPage() {
             </button>
           </div>
         </section>
+
+        {storage && (
+          <section className="mt-6 rounded-xl border border-white/[0.08] bg-[#101317] p-4 sm:p-5">
+            {(() => {
+              const limit = Math.max(1, storage.limitBytes);
+              const rawPct = Math.min(100, Math.round((storage.usedBytes / limit) * 1000) / 10);
+              const barPct = storage.usedBytes > 0 ? Math.max(1.5, rawPct) : 0;
+              const providerLabel =
+                storage.provider === 'uploadthing'
+                  ? 'UploadThing · Free 2 GB tier'
+                  : storage.provider === 'r2'
+                    ? 'Cloudflare R2'
+                    : 'MongoDB TTL fallback';
+              const barTone =
+                rawPct >= 85
+                  ? 'from-rose-400 to-orange-500'
+                  : rawPct >= 65
+                    ? 'from-amber-400 to-orange-500'
+                    : 'from-emerald-400 to-amber-300';
+
+              return (
+                <>
+                  <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <HardDrive className="h-4 w-4 text-[#efa64b]" />
+                        <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#c8874e]">
+                          Media storage · {providerLabel}
+                        </p>
+                      </div>
+                      <h2 className="mt-1 text-sm font-semibold text-[#f0e9df]">
+                        {formatStorageSize(storage.usedBytes)} used of {formatStorageSize(storage.limitBytes)} ({rawPct}%)
+                      </h2>
+                      <p className="mt-1 text-[11px] leading-5 text-[#8e8982]">
+                        {storage.filesCount} file{storage.filesCount === 1 ? '' : 's'} stored ({storage.roomFilesCount} room ·{' '}
+                        {storage.dmFilesCount} DM). Auto-deletes expired files and oldest media before reaching{' '}
+                        {formatStorageSize(storage.capBytes)}.
+                      </p>
+                      {storageNotice && <p role="status" className="mt-2 text-xs font-medium text-emerald-300">{storageNotice}</p>}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setPurgeStorageOpen(true)}
+                      disabled={purgingStorage}
+                      className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-rose-400/25 bg-rose-400/[0.1] px-4 text-xs font-semibold text-rose-200 transition-colors hover:bg-rose-400/[0.18] disabled:opacity-45"
+                    >
+                      {purgingStorage ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                      Delete all stored files
+                    </button>
+                  </div>
+
+                  <div className="mt-4">
+                    <div className="h-2.5 w-full overflow-hidden rounded-full border border-white/[0.06] bg-[#171b20]">
+                      <div
+                        role="progressbar"
+                        aria-label="Media storage used"
+                        aria-valuenow={Math.round(rawPct)}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        className={`h-full rounded-full bg-gradient-to-r transition-[width] duration-300 ${barTone}`}
+                        style={{ width: `${barPct}%` }}
+                      />
+                    </div>
+                    <div className="mt-1.5 flex items-center justify-between text-[10px] text-[#817c75]">
+                      <span>0 B</span>
+                      <span>Auto-prune cap: {formatStorageSize(storage.capBytes)}</span>
+                      <span>{formatStorageSize(storage.limitBytes)}</span>
+                    </div>
+                  </div>
+                </>
+              );
+            })()}
+          </section>
+        )}
       </div>
 
       {clearConfirmOpen && (
@@ -340,6 +511,42 @@ export default function AdminPage() {
               >
                 {clearingWall && <LoaderCircle className="h-3.5 w-3.5 animate-spin" />}
                 {clearingWall ? 'Clearing…' : 'Delete all'}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
+      {purgeStorageOpen && (
+        <div
+          className="profile-overlay fixed inset-0 z-50 grid place-items-center bg-black/65 p-4 backdrop-blur-sm"
+          role="presentation"
+          onMouseDown={event => { if (event.target === event.currentTarget && !purgingStorage) setPurgeStorageOpen(false); }}
+        >
+          <section role="alertdialog" aria-modal="true" aria-labelledby="purge-storage-title" aria-describedby="purge-storage-description" className="profile-panel w-full max-w-sm rounded-2xl border border-white/[.1] bg-[#101317] p-5 shadow-2xl">
+            <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl border border-rose-400/20 bg-rose-400/[0.08] text-rose-300">
+              <Trash2 className="h-4 w-4" />
+            </div>
+            <h2 id="purge-storage-title" className="text-base font-semibold text-[#f0e9df]">Delete all stored media files?</h2>
+            <p id="purge-storage-description" className="mt-2 text-xs leading-5 text-[#9a948b]">
+              This will permanently remove all {storage?.filesCount ?? 0} uploaded image and voice files ({formatStorageSize(storage?.usedBytes ?? 0)}) from storage and detach them from chats. This cannot be undone.
+            </p>
+            <div className="mt-6 flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={purgingStorage}
+                onClick={() => setPurgeStorageOpen(false)}
+                className="rounded-lg border border-white/[.1] px-3.5 py-2 text-xs font-medium text-[#c8c1b8] transition-colors hover:bg-white/[.05] disabled:opacity-45"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={purgingStorage}
+                onClick={() => void purgeAllStorageFiles()}
+                className="inline-flex items-center gap-2 rounded-lg bg-rose-400 px-3.5 py-2 text-xs font-semibold text-[#261311] transition-colors hover:bg-rose-300 disabled:opacity-60"
+              >
+                {purgingStorage && <LoaderCircle className="h-3.5 w-3.5 animate-spin" />}
+                {purgingStorage ? 'Deleting…' : 'Delete all files'}
               </button>
             </div>
           </section>

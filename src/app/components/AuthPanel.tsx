@@ -1,14 +1,20 @@
 'use client';
 
 import { FormEvent, useEffect, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { ArrowRight, KeyRound, LockKeyhole, MessageCircle, UserRound } from 'lucide-react';
-import ProfileImagePicker from '@/app/components/ProfileImagePicker';
+
+const loadProfileImagePicker = () => import('@/app/components/ProfileImagePicker');
+const ProfileImagePicker = dynamic(loadProfileImagePicker, {
+  loading: () => <div className="h-24 animate-pulse rounded-xl border border-white/[0.06] bg-white/[0.02]" />,
+});
 
 export interface ChatroomUser {
   id: string;
   username: string;
   role: 'user' | 'admin';
   profileImage?: string;
+  gender?: string;
   badges?: string[];
   dateOfBirth?: string | null;
 }
@@ -24,6 +30,7 @@ export default function AuthPanel({ onAuthenticated }: AuthPanelProps) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [profileImage, setProfileImage] = useState('');
+  const [gender, setGender] = useState<'male' | 'female' | 'trans' | ''>('');
   const [setupKey, setSetupKey] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -46,7 +53,7 @@ export default function AuthPanel({ onAuthenticated }: AuthPanelProps) {
           'Content-Type': 'application/json',
           ...(mode === 'bootstrap' ? { 'x-admin-setup-key': setupKey } : {})
         },
-        body: JSON.stringify({ username, password, ...(mode === 'signup' ? { profileImage } : {}) })
+        body: JSON.stringify({ username, password, ...(mode === 'signup' ? { profileImage, gender } : {}) })
       });
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.error || 'Unable to continue.');
@@ -96,7 +103,34 @@ export default function AuthPanel({ onAuthenticated }: AuthPanelProps) {
               </span>
             </label>
             {mode === 'signup' && (
-              <ProfileImagePicker username={username} value={profileImage} onChange={setProfileImage} />
+              <>
+                <ProfileImagePicker username={username} value={profileImage} onChange={setProfileImage} />
+                <fieldset>
+                  <legend className="mb-1.5 block text-xs font-medium text-[#c5c0ba]">Gender (optional)</legend>
+                  <div className="grid grid-cols-3 gap-2">
+                    {([
+                      { value: 'male', label: 'Male', dot: 'bg-sky-400 shadow-[0_0_6px_rgba(56,189,248,0.6)]' },
+                      { value: 'female', label: 'Female', dot: 'bg-pink-400 shadow-[0_0_6px_rgba(244,114,182,0.6)]' },
+                      { value: 'trans', label: 'Trans / Other', dot: 'bg-white/90 shadow-[0_0_6px_rgba(255,255,255,0.5)]' }
+                    ] as const).map(option => (
+                      <button
+                        key={option.value}
+                        type="button"
+                        onClick={() => setGender(current => current === option.value ? '' : option.value)}
+                        aria-pressed={gender === option.value}
+                        className={`flex h-9 items-center justify-center gap-1.5 rounded-lg border px-2 text-xs font-medium transition-colors ${
+                          gender === option.value
+                            ? 'border-amber-300/45 bg-amber-300/[.1] text-[#f4d7b2]'
+                            : 'border-white/[.08] bg-[#171b20] text-[#b4aea6] hover:bg-white/[.05]'
+                        }`}
+                      >
+                        <span className={`h-2 w-2 rounded-full ${option.dot}`} />
+                        <span>{option.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </fieldset>
+              </>
             )}
             <label className="block">
               <span className="mb-1.5 block text-xs font-medium text-[#c5c0ba]">Password</span>
@@ -119,7 +153,7 @@ export default function AuthPanel({ onAuthenticated }: AuthPanelProps) {
           <div className="mt-6 border-t border-white/[0.08] pt-5 text-center text-xs text-[#8d8985]">
             {mode === 'login' ? (
               <>
-                New to Goszip? <button onClick={() => { setError(''); setMode('signup'); }} className="font-medium text-[#efad61] hover:text-[#ffd095]">Create account</button>
+                New to Goszip? <button type="button" onMouseEnter={() => void loadProfileImagePicker()} onFocus={() => void loadProfileImagePicker()} onClick={() => { setError(''); setMode('signup'); }} className="font-medium text-[#efad61] hover:text-[#ffd095]">Create account</button>
                 {bootstrapAvailable && <p className="mt-3"><button onClick={() => { setError(''); setMode('bootstrap'); }} className="text-[#77736e] underline decoration-white/15 underline-offset-4 hover:text-[#c5c0ba]">Set up Goszip owner</button></p>}
               </>
             ) : (

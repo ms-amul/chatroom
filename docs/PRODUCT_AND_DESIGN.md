@@ -6,11 +6,19 @@
 - **Chat navigation:** selected tab and active conversation or room are reflected in URL query parameters. Loaded message histories stay in page memory for quick switching.
 
 - **Lounge:** the default shared room. A member is enrolled when the authenticated client loads the room list.
-- **Public rooms:** listed for every authenticated member. A member must join before reading or posting.
-- **Private rooms:** visible only to invited members and administrators. Joining requires the room password; store only a bcrypt hash. Administrators choose invitees and can soft-delete rooms.
-- **Direct chats:** persistent one-to-one messages that can be sent while the recipient is offline.
-- **People:** searchable member list with presence and unread counts.
-- **Birthdays:** opt-in month/day visibility. A birthday entry opens a direct chat with that member.
+- **Public rooms:** listed for every authenticated member. A member must join before reading or posting. Admins can enable a notification switch per custom or Staff room (not needed for the default Lounge) so members outside that room receive alert chimes and see one compact grouped card per room inside `NotificationBell` (with sender avatars and latest message preview).
+- **Private rooms:** password-gated rooms created by administrators (passwords stored as bcrypt hashes). The Staff Room is visible to everyone in the roster while membership/access stays admin-configured with user search. Administrators can soft-delete custom rooms.
+- **Direct chats:** persistent one-to-one messages that can be sent while the recipient is offline. Opening a direct chat overlays `DirectChatOverlay` above the current room and can be minimized (up to two simultaneously) to the bottom dock beside the mobile menu trigger.
+- **People:** searchable rank-sorted member list with presence badges and unread counts. Both participants can permanently clear a conversation from the Chats list with confirmation.
+- **Birthdays & Gender:** opt-in month/day visibility on the Lounge wall (`BirthdaysModal`). Optional gender (`male`, `female`, `trans` / `other`) drives subtle static outline glow rings around `UserAvatar`.
+
+## Client architecture & component breakdown
+
+- **Entry & SEO (`src/app/`, `src/lib/site.ts`):** `page.tsx` is a Server Component rendering SEO metadata, JSON-LD structured data, and `GoszipEntry`. `layout.tsx` configures `metadataBase`, title templates, canonical `/`, `robots`, and `openGraph`/`twitter` defaults, backed by `robots.ts`, `sitemap.ts`, `opengraph-image.tsx`, `twitter-image.tsx`, and `admin/layout.tsx` (`noindex` on `/admin`).
+- **Route lazy loading (`GoszipEntry.tsx`, `AuthPanel.tsx`):** `GoszipEntry` uses `next/dynamic` (with CTA hover/focus preloading) so visitors on `HomePage` do not download `AuthPanel` or `ChatRoom` until entering. `AuthPanel` dynamically imports `ProfileImagePicker` only on signup.
+- **Chat orchestrator (`ChatRoom.tsx`):** Manages session bootstrap, WebSocket realtime connection, REST history cache, room/DM state, and coordinates modular subcomponents under `src/app/components/chat/`:
+  - Always-ready workspace modules: `types.tsx`, `useBackgroundKeepalive.ts`, `ChatSidebar.tsx`, `RoomWorkspace.tsx`, `DirectChatOverlay.tsx`, `MessageThread.tsx`, `ChatComposer.tsx`, `NotificationBell.tsx`.
+  - On-demand `next/dynamic` modules: `ScreenEffectOverlay.tsx`, `ProfileModal.tsx`, `RoomCreateModal.tsx`, `RoomPasswordModal.tsx`, `RoomSettingsModal.tsx`, `BirthdaysModal.tsx`, `ImageLightbox.tsx`, `YouTubeSearchModal.tsx`, `YouTubePreviewModal.tsx`, `FloatingYouTubePlayer.tsx`, `ConfirmDialogs.tsx`.
 
 ## Admin controls
 
@@ -27,21 +35,22 @@ Administrators can manage member roles and one active badge in `/admin`. The cha
 - Hold the main chat shell until initial people and room requests settle; show a compact loading state rather than a false empty list.
 - The message field uses the rounded composer container for focus feedback. Do not apply the global square focus outline to its textarea.
 - Birthdays appear in the shared Lounge wall and its birthday dialog, never in a direct-message header.
-- Image sharing uses a compact square one-time icon; audio sharing uses an inline player revealed on click. Keep attachment actions secondary to text chat.
+- Image sharing uses a compact preview card (`ImageLightbox` on click); voice sharing turns `ChatComposer` into an animated inline `MediaRecorder` bar with Cancel (`X`) directly before Send, storing audio/images up to 1 MB with 3-hour room TTL and 7-day DM TTL. Special Effects (`Sparkles`) are DM-only 5-minute TTL messages that auto-play once on first view per member and disappear after 5 minutes. Keep attachment actions secondary to text chat.
 
 ## Data and realtime
 
-- MongoDB stores members, direct messages, rooms, room membership, room messages, and presence leases.
-- Direct messages expire after seven days and room messages after three days. MongoDB TTL indexes enforce retention, with history queries also enforcing the room cutoff while TTL cleanup runs.
-- Live image and audio payloads do not enter MongoDB or object storage. The client sends at most 1 MB through the WebSocket and keeps it in volatile browser memory. Images stay visible until page reload; the existing audio upload/playback behavior remains.
+- MongoDB stores members, direct messages, rooms, room membership, room messages, presence leases, and temporary uploaded media (`ChatroomMediaAsset`).
+- Direct messages expire after seven days (DM special-effect messages expire after 5 minutes) and room messages after three days (with room media assets capped strictly at 3 hours). MongoDB TTL indexes enforce retention, with history queries and signed media endpoints enforcing cutoffs while TTL cleanup runs.
+- Live typing indicators (`chat:typing`, `room:typing`) relay solely over WebSockets in memory with zero database persistence or polling loops.
+- Before uploading, `src/lib/clientMediaCompression.ts` compresses static images (downscaled to `<= 1280px` and re-encoded as WebP/JPEG targeting ~50–60% size savings while keeping GIF animations intact) and compresses voice recordings (`14 kbps` mono `MediaRecorder` speech capture with silence-trimmed 16 kHz mono WAV reduction for oversized uncompressed clips) before checking the 1 MB cap.
+- Uploaded images/GIFs and recorded voice notes (up to 1 MB) upload via `POST /api/chat/media` to UploadThing (`src/lib/uploadthingStorage.ts` via `UPLOADTHING_TOKEN` using `ufsUrl`, with optional Cloudflare R2 or MongoDB buffer fallback), storing only `ChatroomMediaAsset` TTL metadata in MongoDB and streaming via HMAC-signed `/api/chat/media/[id]` with byte-range (`206`) support for iOS Safari `<audio>` compatibility. Before each upload, `pruneExpiredAndEnforceCap` automatically removes expired files and evicts oldest assets once approaching the rolling quota (`1.8 GB` default on UploadThing's `2 GB` free tier) so overages never block or incur charges. Message, conversation, wall, and `/admin` storage purges (`DELETE /api/admin/storage`) remove both remote files and MongoDB records immediately.
 - YouTube links are ordinary chat text and follow the containing chat's expiry. Users search in YouTube, paste a URL for an embedded preview, and can open it in the floating player. No YouTube Data API key is needed.
-- Vercel pins a WebSocket to one Function instance, but does not guarantee that another member's socket uses that same instance. Without a broker or storage, live media is best-effort to same-instance recipients only. Never describe it as globally reliable; the sender receives an explicit delivery failure when no same-instance recipient is available.
-- The Vercel WebSocket route polls MongoDB for presence and messages so connected clients on different function instances receive updates. REST history endpoints remain authenticated and enforce room membership.
+- The Vercel WebSocket route polls MongoDB for presence and messages so connected clients on different function instances receive updates. REST history and signed media endpoints remain authenticated/verified across all function instances.
 - Authenticated HTTP presence heartbeats also renew MongoDB leases every 12 seconds; each lease expires after 45 seconds. This keeps the member roster accurate during socket reconnects. The connection indicator continues to describe WebSocket transport health.
 - Admin activity reporting shows seven-day member signups and direct/room message totals, plus a country distribution from stored latest-IP location. It does not claim historical online-user counts because the app does not retain daily presence snapshots.
 - Usernames preserve their display casing. Authentication and duplicate checks compare case-insensitively.
 - `ENABLE_ADMIN_BOOTSTRAP` controls whether the first-admin option is exposed. Default it to `false`; enable temporarily alongside `ADMIN_SETUP_KEY` for initial setup, then disable it. Server-side bootstrap remains gated by both the flag and the setup key.
-- `MONGODB_URI`, `JWT_SECRET`, and `ADMIN_SETUP_KEY` are required for deployment. `ENABLE_ADMIN_BOOTSTRAP` defaults to false. `IPINFO_TOKEN` is optional and private.
+- `MONGODB_URI`, `JWT_SECRET`, and `ADMIN_SETUP_KEY` are required for deployment. `ENABLE_ADMIN_BOOTSTRAP` defaults to false. `IPINFO_TOKEN` is optional and private. `UPLOADTHING_TOKEN` enables UploadThing 2 GB free storage (with optional `MEDIA_STORAGE_CAP_MB` override).
 - Room deletion marks the room unavailable and leaves its messages for the existing three-day TTL cleanup.
 
 ## Operational notes

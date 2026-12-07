@@ -10,6 +10,7 @@ import ChatRoomMessage from '@/models/ChatRoomMessage';
 import User from '@/models/User';
 import { sortUsersByRank } from '@/lib/badges';
 import { sanitizeReplyTo } from '@/lib/reply';
+import { hydrateMessageMedia, type StoredMediaMeta } from '@/lib/mediaStorage';
 import { localPeers, rememberDeliveredId, sendSocketEvent as send, type RealtimeSocket as HubRealtimeSocket } from '@/lib/realtimeHub';
 
 export const dynamic = 'force-dynamic';
@@ -67,6 +68,7 @@ interface RosterUser {
   _id: mongoose.Types.ObjectId;
   username: string;
   profileImage?: string;
+  gender?: string;
   badges?: string[];
   role?: 'user' | 'admin';
   lastActive?: Date | null;
@@ -75,20 +77,21 @@ interface RosterUser {
 
 async function getUserRoster(excludeUserId: string) {
   const rows = await User.find({ _id: { $ne: excludeUserId } })
-    .select('_id username profileImage badges dateOfBirth role lastActive')
+    .select('_id username profileImage gender badges dateOfBirth role lastActive')
     .sort({ username: 1 })
     .lean() as unknown as RosterUser[];
   const users = sortUsersByRank(rows.map(row => ({
     id: row._id.toString(),
     username: row.username,
     profileImage: row.profileImage || '',
+    gender: row.gender || '',
     badges: row.badges || [],
     role: row.role || 'user',
     lastActive: row.lastActive ? new Date(row.lastActive).toISOString() : null,
     birthday: row.dateOfBirth ? new Date(row.dateOfBirth).toISOString().slice(5, 10) : null
   })));
   const signature = users
-    .map(item => `${item.id}:${item.username}:${item.profileImage}:${item.badges.join(',')}:${item.role}:${item.birthday || ''}`)
+    .map(item => `${item.id}:${item.username}:${item.profileImage}:${item.gender}:${item.badges.join(',')}:${item.role}:${item.birthday || ''}`)
     .join('|');
   return { users, signature };
 }
@@ -205,9 +208,14 @@ export async function GET(request: NextRequest) {
                 const messageId = stored._id.toString();
                 lastMessageId = new mongoose.Types.ObjectId(messageId);
                 if (!peer || rememberDeliveredId(peer, messageId)) {
+                  const hydratedMedia = hydrateMessageMedia(stored.media as StoredMediaMeta | null);
                   send(socket, { type: 'chat:message', message: {
                     id: messageId, senderId: stored.senderId.toString(), senderUsername: stored.senderUsername,
-                    recipientId: stored.recipientId.toString(), text: stored.text, replyTo: sanitizeReplyTo(stored.replyTo), sentAt: stored.sentAt.toISOString()
+                    recipientId: stored.recipientId.toString(), text: stored.text || '',
+                    ...(stored.effect ? { effect: stored.effect } : {}),
+                    ...(hydratedMedia ? { media: hydratedMedia } : {}),
+                    replyTo: sanitizeReplyTo(stored.replyTo), sentAt: stored.sentAt.toISOString(),
+                    ...(stored.expiresAt ? { expiresAt: stored.expiresAt.toISOString() } : {})
                   } });
                 }
                 if (stored.recipientId.toString() === user.id && stored.readAt == null) {
@@ -226,9 +234,12 @@ export async function GET(request: NextRequest) {
                 const messageId = stored._id.toString();
                 lastRoomMessageId = new mongoose.Types.ObjectId(messageId);
                 if (!peer || rememberDeliveredId(peer, messageId)) {
+                  const hydratedMedia = hydrateMessageMedia(stored.media as StoredMediaMeta | null);
                   send(socket, { type: 'room:message', roomId: stored.roomId.toString(), message: {
                     id: messageId, senderId: stored.senderId.toString(), senderUsername: stored.senderUsername,
-                    text: stored.text, replyTo: sanitizeReplyTo(stored.replyTo), sentAt: stored.sentAt.toISOString()
+                    text: stored.text || '',
+                    ...(hydratedMedia ? { media: hydratedMedia } : {}),
+                    replyTo: sanitizeReplyTo(stored.replyTo), sentAt: stored.sentAt.toISOString()
                   } });
                 }
               }
@@ -337,6 +348,29 @@ export async function GET(request: NextRequest) {
         } catch (error) {
           console.error('Unable to mark Chatroom messages as read:', error);
         }
+        return;
+      }
+
+      if (message.type === 'chat:typing' && typeof message.recipientId === 'string' && mongoose.isValidObjectId(message.recipientId)) {
+        const isTyping = Boolean(message.isTyping);
+        for (const peer of localPeers.values()) {
+          if (peer.userId === message.recipientId) {
+            send(peer.socket, { type: 'chat:typing', userId: user.id, username: user.username, isTyping });
+          }
+        }
+        return;
+      }
+
+      if (message.type === 'room:typing' && typeof message.roomId === 'string' && mongoose.isValidObjectId(message.roomId)) {
+        const peerSelf = localPeers.get(socketId);
+        if (!peerSelf?.joinedRooms.has(message.roomId)) return;
+        const isTyping = Boolean(message.isTyping);
+        for (const [peerId, peer] of localPeers.entries()) {
+          if (peerId !== socketId && peer.joinedRooms.has(message.roomId)) {
+            send(peer.socket, { type: 'room:typing', roomId: message.roomId, userId: user.id, username: user.username, isTyping });
+          }
+        }
+        return;
       }
     });
 

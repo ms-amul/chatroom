@@ -1,0 +1,204 @@
+'use client';
+
+import type { RefObject } from 'react';
+import { Bell, X } from 'lucide-react';
+import MemberBadges from '@/app/components/MemberBadges';
+import UserAvatar from '@/app/components/UserAvatar';
+import { RoomGlyph, type ChatRoomInfo, type Contact, type RoomNotificationSummary } from './types';
+
+interface NotificationBellProps {
+  unreadTotal: number;
+  unreadContacts: Contact[];
+  unreadRooms: Array<{ room: ChatRoomInfo; summary: RoomNotificationSummary }>;
+  contacts: Contact[];
+  hasHeader: boolean;
+  notifOpen: boolean;
+  notifContainerRef: RefObject<HTMLDivElement | null>;
+  onlineIds: Set<string>;
+  onToggleNotif: () => void;
+  onCloseNotif: () => void;
+  onOpenConversation: (contact: Contact) => void;
+  onOpenRoom: (room: ChatRoomInfo) => void;
+  onClearAll: () => void;
+}
+
+export default function NotificationBell({
+  unreadTotal,
+  unreadContacts,
+  unreadRooms,
+  contacts,
+  hasHeader,
+  notifOpen,
+  notifContainerRef,
+  onlineIds,
+  onToggleNotif,
+  onCloseNotif,
+  onOpenConversation,
+  onOpenRoom,
+  onClearAll,
+}: NotificationBellProps) {
+  const roomUnreadTotal = unreadRooms.reduce((sum, item) => sum + item.summary.unreadCount, 0);
+  const totalCount = unreadTotal + roomUnreadTotal;
+  if (totalCount <= 0) return null;
+
+  const contactById = new Map(contacts.map(contact => [contact.id, contact]));
+
+  return (
+    <div ref={notifContainerRef} className={`absolute right-3 z-30 sm:right-5 ${hasHeader ? 'top-[68px]' : 'top-4'}`}>
+      <button
+        type="button"
+        onClick={onToggleNotif}
+        aria-expanded={notifOpen}
+        aria-label={`${totalCount} unread notification${totalCount === 1 ? '' : 's'}`}
+        title="Unread notifications"
+        className="notification-pill flex items-center gap-2 rounded-full border border-amber-300/35 py-1.5 pl-2.5 pr-1.5 text-xs shadow-[0_12px_32px_rgba(0,0,0,0.38),inset_0_1px_0_rgba(255,255,255,0.16)] backdrop-blur-2xl transition-transform hover:scale-[1.03]"
+      >
+        <span className="relative flex items-center justify-center text-[#f1b46a]">
+          <Bell className="h-3.5 w-3.5" />
+          <span className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-amber-400" />
+        </span>
+        <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-400 px-1.5 text-[10px] font-bold tabular-nums text-[#25170c]">
+          {totalCount}
+        </span>
+      </button>
+
+      {notifOpen && (
+        <div
+          role="dialog"
+          aria-label="Unread notifications"
+          className="notification-popover absolute right-0 mt-2 w-[min(88vw,320px)] overflow-hidden rounded-2xl border border-amber-300/30 p-1.5 shadow-[0_22px_54px_rgba(0,0,0,0.46),inset_0_1px_0_rgba(255,255,255,0.18)] backdrop-blur-2xl"
+        >
+          <div className="flex items-center justify-between px-2.5 py-2">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#c8874e]">
+              Notifications · {totalCount}
+            </span>
+            <button
+              type="button"
+              onClick={onCloseNotif}
+              aria-label="Close notifications"
+              className="rounded-md p-1 text-[#aaa39a] hover:bg-white/[.08] hover:text-[#eee9e2]"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+          <div className="max-h-80 space-y-1.5 overflow-y-auto px-0.5">
+            {unreadRooms.length > 0 && (
+              <div className="space-y-1">
+                {unreadContacts.length > 0 && (
+                  <p className="px-2 pt-0.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-[#8b867f]">Rooms</p>
+                )}
+                {unreadRooms.map(({ room, summary }) => {
+                  const shownSenders = summary.senders.slice(0, 4);
+                  const extraSenders = Math.max(0, summary.senders.length - shownSenders.length);
+                  return (
+                    <button
+                      key={`room:${room.id}`}
+                      type="button"
+                      onClick={() => {
+                        onCloseNotif();
+                        onOpenRoom(room);
+                      }}
+                      className="flex w-full flex-col gap-1.5 rounded-xl border border-white/[.06] bg-white/[.025] px-2.5 py-2 text-left transition-colors hover:border-amber-300/25 hover:bg-amber-200/[.09]"
+                    >
+                      <div className="flex items-center gap-2">
+                        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-amber-300/20 bg-amber-300/[.08] text-[#efa64b]">
+                          <RoomGlyph icon={room.icon} className="h-3.5 w-3.5" />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-xs font-semibold text-[#eee9e2]">#{room.name}</span>
+                          <span className="block truncate text-[9px] text-[#8b867f]">
+                            {room.visibility === 'private' ? 'Private room' : 'Public room'} · {summary.senders.length}{' '}
+                            {summary.senders.length === 1 ? 'member' : 'members'}
+                          </span>
+                        </span>
+                        <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-amber-400 px-1.5 text-[10px] font-bold tabular-nums text-[#25170c]">
+                          {summary.unreadCount}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2 pl-0.5">
+                        <div className="flex shrink-0 items-center -space-x-1.5">
+                          {shownSenders.map(sender => {
+                            const contact = contactById.get(sender.userId);
+                            return (
+                              <span key={sender.userId} className="rounded-full ring-2 ring-[#15181d]">
+                                <UserAvatar
+                                  username={sender.username}
+                                  src={contact?.profileImage}
+                                  gender={contact?.gender}
+                                  size="xxs"
+                                />
+                              </span>
+                            );
+                          })}
+                          {extraSenders > 0 && (
+                            <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-white/[.12] px-1 text-[8px] font-semibold text-[#e7e1d9] ring-2 ring-[#15181d]">
+                              +{extraSenders}
+                            </span>
+                          )}
+                        </div>
+                        <p className="min-w-0 flex-1 truncate text-[10px] text-[#aba49b]">
+                          <span className="font-semibold text-[#e6bd8d]">{summary.latestSenderUsername}:</span>{' '}
+                          {summary.latestText}
+                        </p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {unreadContacts.length > 0 && (
+              <div className="space-y-1">
+                {unreadRooms.length > 0 && (
+                  <p className="px-2 pt-1 text-[9px] font-semibold uppercase tracking-[0.14em] text-[#8b867f]">
+                    Personal messages
+                  </p>
+                )}
+                {unreadContacts.map(sender => (
+                  <button
+                    key={sender.id}
+                    type="button"
+                    onClick={() => {
+                      onCloseNotif();
+                      onOpenConversation(sender);
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-amber-200/[.1]"
+                  >
+                    <span className="relative inline-flex shrink-0">
+                      <UserAvatar username={sender.username} src={sender.profileImage} gender={sender.gender} size="sm" />
+                      <span
+                        className={
+                          'absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-[#15181d] ' +
+                          (onlineIds.has(sender.id) ? 'bg-emerald-400' : 'bg-[#77736d]')
+                        }
+                      />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-1">
+                        <MemberBadges badges={sender.badges} role={sender.role} />
+                        <span className="truncate text-xs font-semibold text-[#eee9e2]">{sender.username}</span>
+                      </span>
+                      {sender.lastMessage && <span className="mt-0.5 block truncate text-[10px] text-[#8b867f]">{sender.lastMessage}</span>}
+                    </span>
+                    <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-amber-400 px-1.5 text-[10px] font-bold tabular-nums text-[#25170c]">
+                      {sender.unreadCount}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          <div className="mt-1.5 border-t border-white/[.1] pt-1.5">
+            <button
+              type="button"
+              onClick={onClearAll}
+              className="notification-clear-btn flex h-8 w-full items-center justify-center rounded-xl border border-amber-200/20 text-[11px] font-semibold text-[#e6bd8d] transition-colors"
+            >
+              Clear all
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
