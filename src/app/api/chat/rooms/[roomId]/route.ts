@@ -44,6 +44,12 @@ export async function POST(request: NextRequest, { params }: Context) {
     }
     return NextResponse.json({ success: true });
   }
+  if (!isMember && room.roomType === 'scribble' && room.scribble?.status === 'playing') {
+    return NextResponse.json(
+      { error: 'This Scribble game has already started. Wait for the next game to join.' },
+      { status: 403 }
+    );
+  }
   if (!isMember && room.visibility === 'private' && !room.passwordHash && !isAdmin) {
     return NextResponse.json({ error: 'This private room needs a password before joining.' }, { status: 403 });
   }
@@ -126,6 +132,7 @@ export async function PATCH(request: NextRequest, { params }: Context) {
       icon: room.icon || 'hash', memberCount, joined: true, requiresPassword: Boolean(room.passwordHash),
       isDefault: Boolean(room.isDefault), isStaff: Boolean(room.isStaff), isAdult: Boolean(room.isAdult),
       roomType: room.roomType === 'scribble' ? 'scribble' : 'chat',
+      ...(room.roomType === 'scribble' ? { scribbleStatus: room.scribble?.status || 'waiting' } : {}),
       notificationsEnabled: !room.isDefault && Boolean(room.notificationsEnabled),
       profanityFilterEnabled: Boolean(room.isDefault || room.profanityFilterEnabled),
       ...(room.isStaff ? { staffMemberIds: nextMemberIds } : {}),

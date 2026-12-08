@@ -16,7 +16,14 @@ import type { ChatroomUser } from '@/app/components/AuthPanel';
 import InitialLoader from '@/app/components/InitialLoader';
 import { useThemePreference } from '@/app/components/ThemeProvider';
 import { hasAdminAccess, sortUsersByRank } from '@/lib/badges';
-import type { ChatGameKind } from '@/lib/games';
+import { isGameFinished, type ChatGameKind } from '@/lib/games';
+import {
+  DEFAULT_NOTIFICATION_PREFS,
+  loadNotificationPrefs,
+  saveNotificationPrefs,
+  type NotificationCategory,
+  type NotificationPreferences,
+} from '@/lib/notificationPrefs';
 import { compressMediaForUpload } from '@/lib/clientMediaCompression';
 import type { UserGender, UserStatus } from '@/lib/profile';
 import type { ReplyQuote } from '@/lib/reply';
@@ -152,6 +159,10 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
     typeof window === 'undefined' || !('Notification' in window) ? 'unsupported' : Notification.permission
   );
   const [notifPromptNote, setNotifPromptNote] = useState('');
+  const [notifPrefs, setNotifPrefs] = useState<NotificationPreferences>(() =>
+    typeof window !== 'undefined' ? loadNotificationPrefs() : DEFAULT_NOTIFICATION_PREFS
+  );
+  const notifPrefsRef = useRef<NotificationPreferences>(notifPrefs);
   const [badgeDraft, setBadgeDraft] = useState('');
   const [viewedImage, setViewedImage] = useState<LiveMedia | null>(null);
   const [pendingImage, setPendingImage] = useState<{
@@ -161,6 +172,8 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
     targetContact: Contact | null;
     targetRoom: ChatRoomInfo | null;
   } | null>(null);
+  const [uploadingMedia, setUploadingMedia] = useState(false);
+  const [pendingImageError, setPendingImageError] = useState('');
   const [activeAudioId, setActiveAudioId] = useState<string | null>(null);
   const [profileTarget, setProfileTarget] = useState<string | null>(null);
   const [profileDetails, setProfileDetails] = useState<ProfileDetails | null>(null);
@@ -233,15 +246,17 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
   const selectedRoom = rooms.find(room => room.id === activeRoomId) || null;
   const unreadContacts = useMemo(
     () =>
-      contacts
-        .filter(contact => contact.unreadCount > 0 && contact.id !== selectedId)
-        .sort(
-          (left, right) =>
-            right.unreadCount - left.unreadCount ||
-            (right.lastMessageAt || '').localeCompare(left.lastMessageAt || '') ||
-            left.username.localeCompare(right.username)
-        ),
-    [contacts, selectedId]
+      !notifPrefs.dm.enabled
+        ? []
+        : contacts
+            .filter(contact => contact.unreadCount > 0 && contact.id !== selectedId)
+            .sort(
+              (left, right) =>
+                right.unreadCount - left.unreadCount ||
+                (right.lastMessageAt || '').localeCompare(left.lastMessageAt || '') ||
+                left.username.localeCompare(right.username)
+            ),
+    [contacts, selectedId, notifPrefs.dm.enabled]
   );
   const unreadTotal = unreadContacts.reduce((total, contact) => total + contact.unreadCount, 0);
   const unreadRooms = useMemo(
@@ -878,8 +893,8 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
             : message.media?.kind === 'image'
               ? 'Shared an image'
               : 'New message');
-      if (!alreadySeen && message.senderId !== user.id && !isCurrentThread) {
-        playNotificationSound(message.senderUsername, previewText, peerId);
+      if (!alreadySeen && message.senderId !== user.id && !isCurrentThread && notifPrefsRef.current.dm.enabled) {
+        playNotificationSound(message.senderUsername, previewText, peerId, notifPrefsRef.current.dm.sound);
       }
       if (!contactsRef.current.some(contact => contact.id === peerId)) {
         void syncUsersList();
@@ -932,17 +947,16 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
         message.senderId !== user.id &&
         Boolean(message.text) &&
         new RegExp(`(?:^|\\s)@${escapedUsername}(?=$|[^a-zA-Z0-9_])`, 'i').test(message.text);
-      if (
-        !alreadySeen &&
-        message.senderId !== user.id &&
-        targetRoom &&
-        !viewingRoom &&
-        (isMentioned || (!targetRoom.isDefault && targetRoom.notificationsEnabled))
-      ) {
+      const mentionAllowed = isMentioned && notifPrefsRef.current.mentions.enabled;
+      const roomAllowed = Boolean(
+        targetRoom && !targetRoom.isDefault && targetRoom.notificationsEnabled && notifPrefsRef.current.rooms.enabled
+      );
+      if (!alreadySeen && message.senderId !== user.id && targetRoom && !viewingRoom && (mentionAllowed || roomAllowed)) {
         const msgPreview =
           message.text?.trim() ||
           (message.media?.kind === 'audio' ? 'Voice message' : message.media?.kind === 'image' ? 'Shared an image' : 'New message');
-        playNotificationSound(`#${targetRoom.name} · ${message.senderUsername}`, msgPreview, `room:${roomId}`);
+        const soundAllowed = mentionAllowed ? notifPrefsRef.current.mentions.sound : notifPrefsRef.current.rooms.sound;
+        playNotificationSound(`#${targetRoom.name} · ${message.senderUsername}`, msgPreview, `room:${roomId}`, soundAllowed);
         setRoomNotifications(current => {
           const prev = current[roomId];
           const nextSenders = [
@@ -1035,9 +1049,9 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
               };
             })
           );
-          if (latestUnreadNotice) {
+          if (latestUnreadNotice && notifPrefsRef.current.dm.enabled) {
             const notice = latestUnreadNotice as { username: string; text: string; userId: string };
-            playNotificationSound(notice.username, notice.text, notice.userId);
+            playNotificationSound(notice.username, notice.text, notice.userId, notifPrefsRef.current.dm.sound);
           }
         }
       } catch {
@@ -1171,13 +1185,24 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
               [message.roomId]: (current[message.roomId] || []).map(item => (item.id === updated.id ? updated : item)),
             }));
           } else if (message.type === 'scribble:event' && typeof message.roomId === 'string') {
+            const nextScribble = message.scribble as ScribblePublicState | undefined;
+            if (message.event === 'state' && nextScribble?.status) {
+              setRooms(current =>
+                current.map(r => (r.id === message.roomId ? { ...r, scribbleStatus: nextScribble.status } : r))
+              );
+            }
             setScribbleEvent({
               roomId: message.roomId,
               event: String(message.event || ''),
-              scribble: message.scribble as ScribblePublicState | undefined,
+              scribble: nextScribble,
               strokes: message.strokes as ScribbleStroke[] | undefined,
               guess: message.guess as ScribbleGuess | undefined,
             });
+          } else if (message.type === 'room:scribble:status' && typeof message.roomId === 'string') {
+            const nextStatus = message.status as 'waiting' | 'playing' | 'ended';
+            setRooms(current =>
+              current.map(r => (r.id === message.roomId ? { ...r, scribbleStatus: nextStatus } : r))
+            );
           } else if (message.type === 'admin:broadcast' && message.broadcast) {
             const b = message.broadcast as { id: string; title: string; body: string; sentByUsername: string };
             let alreadySeen = seenBroadcastIdsRef.current.has(b.id);
@@ -1411,8 +1436,8 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
               .slice(-2);
             if (validMinimized.length) setMinimizedChatIds(validMinimized);
           }
-          if (nextContacts.some(contact => contact.unreadCount > 0 && contact.id !== linkedContact?.id)) {
-            playNotificationSound();
+          if (nextContacts.some(contact => contact.unreadCount > 0 && contact.id !== linkedContact?.id) && notifPrefsRef.current.dm.enabled) {
+            playNotificationSound(undefined, undefined, undefined, notifPrefsRef.current.dm.sound);
           }
           if (linkedRoom) {
             await openRoom(linkedRoom);
@@ -1557,6 +1582,10 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
   async function openRoom(room: ChatRoomInfo) {
     let activeRoom = room;
     if (!activeRoom.joined) {
+      if (activeRoom.roomType === 'scribble' && activeRoom.scribbleStatus === 'playing') {
+        setMessageError('This Scribble game has already started. Wait for it to finish before joining.');
+        return;
+      }
       if (activeRoom.isStaff) {
         if (!hasAdminAccess(user)) {
           setStaffAccessModalOpen(true);
@@ -1816,6 +1845,21 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
     } finally {
       setProfileLoading(false);
     }
+  };
+
+  const updateNotifPref = (category: NotificationCategory, field: 'enabled' | 'sound', value: boolean) => {
+    setNotifPrefs(current => {
+      const next: NotificationPreferences = {
+        ...current,
+        [category]: {
+          ...current[category],
+          [field]: value,
+        },
+      };
+      notifPrefsRef.current = next;
+      saveNotificationPrefs(next);
+      return next;
+    });
   };
 
   const handlePushNotificationsClick = async () => {
@@ -2255,13 +2299,26 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
   const profanityFilterActive = Boolean(
     !selectedContact && selectedRoom && (selectedRoom.isDefault || selectedRoom.profanityFilterEnabled)
   );
+  const profanityCheckerRef = useRef<((text: string) => { flagged: boolean; message: string }) | null>(null);
+
+  useEffect(() => {
+    if (!profanityFilterActive) return;
+    let active = true;
+    void import('@/lib/profanityFilter').then(mod => {
+      if (active) profanityCheckerRef.current = mod.checkProfanity;
+    });
+    return () => {
+      active = false;
+    };
+  }, [profanityFilterActive]);
 
   const sendMessageText = async (rawText: string) => {
     const text = rawText.trim();
     if (!text || (!selectedContact && !selectedRoom)) return;
     if (profanityFilterActive) {
-      const { checkProfanity } = await import('@/lib/profanityFilter');
-      const result = checkProfanity(text);
+      const checkFn = profanityCheckerRef.current || (await import('@/lib/profanityFilter')).checkProfanity;
+      profanityCheckerRef.current = checkFn;
+      const result = checkFn(text);
       if (result.flagged) {
         setProfanityWarning(result.message);
         return;
@@ -2390,12 +2447,42 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
     [selectedContact, selectedRoom, token]
   );
 
+  const autoDeleteGameMessage = useCallback(
+    (messageId: string) => {
+      if (!token) return;
+      const peerId = selectedIdRef.current;
+      const roomId = activeRoomIdRef.current;
+      const endpoint = peerId
+        ? `/api/chat/conversations/${peerId}?messageId=${encodeURIComponent(messageId)}`
+        : roomId
+          ? `/api/chat/rooms/${roomId}/messages?messageId=${encodeURIComponent(messageId)}`
+          : '';
+      if (!endpoint) return;
+      void fetch(endpoint, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } })
+        .then(res => {
+          if (!res.ok) return;
+          if (peerId) {
+            setMessages(current => ({ ...current, [peerId]: (current[peerId] || []).filter(item => item.id !== messageId) }));
+          } else if (roomId) {
+            setRoomMessages(current => ({ ...current, [roomId]: (current[roomId] || []).filter(item => item.id !== messageId) }));
+          }
+        })
+        .catch(() => undefined);
+    },
+    [token]
+  );
+
   const startChatGame = async (kind: ChatGameKind, custom?: { question?: string; options?: string[] }) => {
     setGamesModalOpen(false);
-    if (!token) return;
+    if (!token || !user) return;
     const targetContact = selectedContact;
     const targetRoom = targetContact ? null : selectedRoom;
     if (!targetContact && !targetRoom) return;
+    const threadMessages = targetContact ? messages[targetContact.id] || [] : roomMessages[targetRoom!.id] || [];
+    if (threadMessages.some(item => item.senderId === user.id && item.game && !isGameFinished(item.game))) {
+      setMessageError('Finish or delete your active game before starting a new one.');
+      return;
+    }
     stickToBottomRef.current = true;
     try {
       const endpoint = targetContact
@@ -2529,6 +2616,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
     }
     const targetContact = selectedContact;
     const targetRoom = targetContact ? null : selectedRoom;
+    setPendingImageError('');
     const previewUrl = URL.createObjectURL(file);
     setPendingImage(prev => {
       if (prev) URL.revokeObjectURL(prev.previewUrl);
@@ -2536,19 +2624,26 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
     });
   };
 
-  const confirmSendPendingImage = () => {
-    if (!pendingImage) return;
+  const confirmSendPendingImage = async () => {
+    if (!pendingImage || uploadingMedia) return;
     const { file, previewUrl, viewOnce, targetContact, targetRoom } = pendingImage;
-    setPendingImage(null);
-    URL.revokeObjectURL(previewUrl);
-    void uploadAndSendMediaFile(file, targetContact, targetRoom, viewOnce).catch(error => {
-      setMessageError(error instanceof Error ? error.message : 'Image upload failed.');
-    });
+    setUploadingMedia(true);
+    setPendingImageError('');
+    try {
+      await uploadAndSendMediaFile(file, targetContact, targetRoom, viewOnce);
+      setPendingImage(null);
+      URL.revokeObjectURL(previewUrl);
+    } catch (error) {
+      setPendingImageError(error instanceof Error ? error.message : 'Image upload failed.');
+    } finally {
+      setUploadingMedia(false);
+    }
   };
 
   const cancelPendingImage = () => {
-    if (!pendingImage) return;
+    if (!pendingImage || uploadingMedia) return;
     URL.revokeObjectURL(pendingImage.previewUrl);
+    setPendingImageError('');
     setPendingImage(null);
   };
 
@@ -2886,6 +2981,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
               onExpandMedia={setViewedImage}
               onActivateAudio={setActiveAudioId}
               onGameMove={handleGameMove}
+              onAutoDeleteGame={autoDeleteGameMessage}
               notificationBell={!selectedContact ? renderNotificationBell(true) : null}
               hasNotifications={!selectedContact && totalNotificationCount > 0}
               composer={composerElement}
@@ -2944,6 +3040,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
             onActivateAudio={setActiveAudioId}
             onPlayEffect={showScreenEffect}
             onGameMove={handleGameMove}
+            onAutoDeleteGame={autoDeleteGameMessage}
             notificationBell={renderNotificationBell(true)}
             hasNotifications={totalNotificationCount > 0}
             dndBlocked={dndDmBlocked}
@@ -3069,9 +3166,11 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
           previewUrl={pendingImage.previewUrl}
           fileName={pendingImage.file.name}
           viewOnce={pendingImage.viewOnce}
+          uploading={uploadingMedia}
+          error={pendingImageError}
           onToggleViewOnce={next => setPendingImage(current => (current ? { ...current, viewOnce: next } : current))}
           onCancel={cancelPendingImage}
-          onConfirmSend={confirmSendPendingImage}
+          onConfirmSend={() => void confirmSendPendingImage()}
         />
       )}
 
@@ -3163,6 +3262,8 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
           notifPermission={notifPermission}
           notifPromptNote={notifPromptNote}
           onPushNotificationsClick={() => void handlePushNotificationsClick()}
+          notifPrefs={notifPrefs}
+          onUpdateNotifPref={updateNotifPref}
           profileSaving={profileSaving}
           profileSaved={profileSaved}
           badgeDraft={badgeDraft}

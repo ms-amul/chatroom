@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Coins, Dices, Gamepad2, Grid3x3, Hand, HelpCircle, Sparkles, Vote, X } from 'lucide-react';
+import { Coins, Dices, Gamepad2, Grid3x3, Hand, Sparkles, Vote, X } from 'lucide-react';
 import type { ChatGameKind } from '@/lib/games';
 
 interface GamePickerModalProps {
@@ -24,7 +24,6 @@ export default function GamePickerModal({ mode, onStartGame, onClose }: GamePick
 
   const roomGames: Array<{ kind: ChatGameKind; label: string; desc: string; Icon: typeof Grid3x3 }> = [
     { kind: 'scramble', label: 'Word Scramble', desc: 'First member to unscramble wins', Icon: Sparkles },
-    { kind: 'trivia', label: 'Quick Trivia', desc: '4-choice group brain teaser', Icon: HelpCircle },
     { kind: 'dice', label: 'Roll a Die', desc: 'Group 1–6 dice roll-off', Icon: Dices },
     { kind: 'poll', label: 'Quick Group Poll', desc: 'Create a 2–4 option live vote', Icon: Vote },
   ];
@@ -82,7 +81,7 @@ export default function GamePickerModal({ mode, onStartGame, onClose }: GamePick
                   }
                   onStartGame(kind);
                 }}
-                className="flex items-center gap-3 rounded-2xl border border-white/[0.08] bg-[#161a20] px-3.5 py-3 text-left transition-colors hover:border-amber-300/35 hover:bg-amber-300/[0.06]"
+                className="game-picker-tile flex items-center gap-3 rounded-2xl border border-white/[0.08] bg-[#161a20] px-3.5 py-3 text-left transition-colors hover:border-amber-300/35 hover:bg-amber-300/[0.06]"
               >
                 <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-white/[0.08] bg-white/[0.03] text-[#efa64b]">
                   <Icon className="h-4 w-4" />

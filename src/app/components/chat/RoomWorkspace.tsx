@@ -37,6 +37,7 @@ interface RoomWorkspaceProps {
   onExpandMedia: (media: LiveMedia) => void;
   onActivateAudio: (messageId: string) => void;
   onGameMove?: (messageId: string, move: Record<string, unknown>) => Promise<void> | void;
+  onAutoDeleteGame?: (messageId: string) => void;
   notificationBell?: ReactNode;
   hasNotifications?: boolean;
   composer: ReactNode;
@@ -71,6 +72,7 @@ export default function RoomWorkspace({
   onExpandMedia,
   onActivateAudio,
   onGameMove,
+  onAutoDeleteGame,
   notificationBell,
   hasNotifications = false,
   composer,
@@ -245,6 +247,7 @@ export default function RoomWorkspace({
                   onExpandMedia={onExpandMedia}
                   onActivateAudio={onActivateAudio}
                   onGameMove={onGameMove}
+                  onAutoDeleteGame={onAutoDeleteGame}
                 />
                 {!hasOverlayChat && <div ref={bottomRef} />}
               </>

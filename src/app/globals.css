@@ -37,12 +37,15 @@ html:has(.chat-shell), body:has(.chat-shell) { height: 100%; overflow: hidden; o
 
 html[data-theme="light"] [class*="bg-[#090b0e]"],
 html[data-theme="light"] [class*="bg-[#0f1216]"],
-html[data-theme="light"] [class*="bg-[#101317]"] {
+html[data-theme="light"] [class*="bg-[#101317]"],
+html[data-theme="light"] [class*="bg-[#12161c]"] {
   background-color: #ffffff !important;
   background-image: none;
 }
 html[data-theme="light"] [class*="bg-[#171b20]"],
 html[data-theme="light"] [class*="bg-[#15181d]"],
+html[data-theme="light"] [class*="bg-[#14181e]"],
+html[data-theme="light"] [class*="bg-[#11151b]"],
 html[data-theme="light"] [class*="bg-[#2a2119]"],
 html[data-theme="light"] [class*="bg-[#111519]"],
 html[data-theme="light"] [class*="bg-[#20252b]"],
@@ -286,6 +289,104 @@ html[data-theme="light"] .push-notif-default:hover {
 }
 html[data-theme="light"] .push-notif-meta {
   color: #64707d !important;
+}
+html[data-theme="light"] .notif-prefs-card {
+  background: #f5f7fa !important;
+  border-color: #d6dde5 !important;
+}
+html[data-theme="light"] .notif-prefs-row {
+  background: #ffffff !important;
+  border-color: #e2e7ee !important;
+}
+html[data-theme="light"] .game-picker-tile {
+  background: #f4f6f9 !important;
+  border-color: #d6dde5 !important;
+  color: #1f2937 !important;
+}
+html[data-theme="light"] .game-picker-tile:hover {
+  background: #fef6ea !important;
+  border-color: rgba(217, 119, 6, 0.45) !important;
+}
+html[data-theme="light"] .game-card-surface {
+  background: #f7f9fc !important;
+  border-color: #d6dde5 !important;
+  color: #1f2937 !important;
+}
+html[data-theme="light"] .game-card-row {
+  background: #ffffff !important;
+  border-color: #e2e7ee !important;
+  color: #1f2937 !important;
+}
+html[data-theme="light"] .game-ttt-cell[data-empty="true"] {
+  background: #ffffff !important;
+  border-color: #cfd7e2 !important;
+  color: #1f2937 !important;
+}
+html[data-theme="light"] .game-ttt-cell[data-empty="true"]:hover:not(:disabled) {
+  background: #fef6ea !important;
+  border-color: rgba(217, 119, 6, 0.5) !important;
+}
+html[data-theme="light"] .game-card-title {
+  color: #9a5210 !important;
+}
+html[data-theme="light"] .profanity-banner {
+  background: #fffbeb !important;
+  border-color: rgba(217, 119, 6, 0.45) !important;
+  color: #78350f !important;
+}
+html[data-theme="light"] .scribble-guess-chip {
+  background: #ffffff !important;
+  border-color: #d6dde5 !important;
+  color: #29313a !important;
+}
+html[data-theme="light"] .scribble-input {
+  background: #ffffff !important;
+  border-color: #cfd7e2 !important;
+  color: #1f2937 !important;
+}
+html[data-theme="light"] .scribble-timer {
+  background: #fef3c7 !important;
+  color: #b45309 !important;
+}
+html[data-theme="light"] .scribble-next-btn {
+  background: #eef2f6 !important;
+  border-color: #cfd7e2 !important;
+  color: #1f2937 !important;
+}
+html[data-theme="light"] .scribble-next-btn:hover {
+  background: #e2e8f0 !important;
+}
+html[data-theme="light"] .scribble-stop-btn {
+  background: #ffe4e6 !important;
+  border-color: #fda4af !important;
+  color: #be123c !important;
+}
+html[data-theme="light"] .scribble-stop-btn:hover {
+  background: #fecdd3 !important;
+}
+html[data-theme="light"] .scribble-room-badge {
+  background: #fef3c7 !important;
+  border-color: #f59e0b !important;
+  color: #92400e !important;
+}
+html[data-theme="light"] .scribble-playing-badge {
+  background: #d1fae5 !important;
+  border-color: #10b981 !important;
+  color: #065f46 !important;
+}
+html[data-theme="light"] .room-icon-btn {
+  background: #f3f5f8 !important;
+  border-color: #d6dde5 !important;
+  color: #4b5563 !important;
+}
+html[data-theme="light"] .room-icon-btn:hover {
+  background: #e8edf2 !important;
+  color: #1f2937 !important;
+}
+html[data-theme="light"] .room-icon-btn[data-selected="true"] {
+  background: #fef3c7 !important;
+  border-color: #d97706 !important;
+  color: #92400e !important;
 }
 html[data-theme="light"] .profile-gender-btn {
   background: #f3f5f8 !important;
@@ -657,17 +758,13 @@ html[data-theme="light"] .profile-confetti-hero {
 }
 .profile-confetti-net {
   position: absolute;
-  inset: -24%;
+  inset: 0;
   opacity: 0.42;
   background-image:
     radial-gradient(circle at 1px 1px, rgba(244, 186, 114, 0.36) 1px, transparent 0),
     radial-gradient(circle at 1px 1px, rgba(167, 139, 250, 0.28) 1px, transparent 0);
   background-size: 26px 26px, 38px 38px;
   background-position: 0 0, 13px 19px;
-  mask-image: radial-gradient(ellipse 78% 72% at 50% 48%, #000 32%, transparent 94%);
-  -webkit-mask-image: radial-gradient(ellipse 78% 72% at 50% 48%, #000 32%, transparent 94%);
-  animation: profile-net-drift 14s ease-in-out infinite alternate;
-  will-change: transform;
 }
 html[data-theme="light"] .profile-confetti-net {
   opacity: 0.48;
@@ -677,17 +774,15 @@ html[data-theme="light"] .profile-confetti-net {
 }
 .profile-confetti-glow {
   position: absolute;
-  inset: -20% -12%;
-  opacity: 0.65;
+  inset: 0;
+  opacity: 0.72;
   background:
     radial-gradient(46% 52% at 24% 34%, rgba(239, 166, 75, 0.17), transparent 72%),
     radial-gradient(42% 48% at 76% 62%, rgba(56, 189, 248, 0.12), transparent 72%),
     radial-gradient(38% 42% at 52% 24%, rgba(244, 114, 182, 0.11), transparent 72%);
-  animation: profile-glow-vibe 11s ease-in-out infinite alternate;
-  will-change: transform, opacity;
 }
 html[data-theme="light"] .profile-confetti-glow {
-  opacity: 0.8;
+  opacity: 0.85;
   background:
     radial-gradient(46% 52% at 24% 34%, rgba(239, 166, 75, 0.22), transparent 72%),
     radial-gradient(42% 48% at 76% 62%, rgba(56, 189, 248, 0.14), transparent 72%),
@@ -695,8 +790,10 @@ html[data-theme="light"] .profile-confetti-glow {
 }
 .profile-confetti-piece {
   position: absolute;
+  opacity: var(--pc-op, 0.42);
+  backface-visibility: hidden;
   animation: profile-confetti-vibe var(--pc-dur, 9s) ease-in-out var(--pc-delay, 0s) infinite alternate;
-  will-change: transform, opacity;
+  will-change: transform;
 }
 @keyframes profile-net-drift {
   0% { transform: translate3d(-10px, -6px, 0) rotate(-1.5deg) scale(1); }
@@ -710,16 +807,10 @@ html[data-theme="light"] .profile-confetti-glow {
 }
 @keyframes profile-confetti-vibe {
   0% {
-    opacity: calc(var(--pc-op, 0.42) * 0.65);
-    transform: translate3d(0, 0, 0) rotate(0deg) scale(0.92);
-  }
-  50% {
-    opacity: var(--pc-op, 0.42);
-    transform: translate3d(calc(var(--pc-dx, 10px) * 0.65), calc(var(--pc-dy, -12px) * 0.55), 0) rotate(calc(var(--pc-rot, 110deg) * 0.5)) scale(1.08);
+    transform: translate3d(0, 0, 0) rotate(0deg);
   }
   100% {
-    opacity: calc(var(--pc-op, 0.42) * 0.78);
-    transform: translate3d(var(--pc-dx, 10px), var(--pc-dy, -12px), 0) rotate(var(--pc-rot, 110deg)) scale(0.96);
+    transform: translate3d(var(--pc-dx, 10px), var(--pc-dy, -12px), 0) rotate(var(--pc-rot, 110deg));
   }
 }
 .reply-banner-in { animation: reply-banner-in 240ms cubic-bezier(0.2, 0.85, 0.25, 1) both; }

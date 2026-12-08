@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 import { NextRequest, NextResponse } from 'next/server';
 import { getRequestUser } from '@/lib/auth';
 import { hasAdminAccess } from '@/lib/badges';
-import { createInitialGameState, sanitizeGameForClient, type ChatGameKind, type ChatGameState } from '@/lib/games';
+import { createInitialGameState, isGameFinished, sanitizeGameForClient, type ChatGameKind, type ChatGameState } from '@/lib/games';
 import {
   ALLOWED_EFFECT_EMOJIS,
   EFFECT_MESSAGE_TTL_MS,
@@ -153,6 +153,20 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
     let gameState: ChatGameState | null = null;
     if (body.game && typeof body.game.kind === 'string' && ['tictactoe', 'rps', 'dice', 'coin'].includes(body.game.kind)) {
+      const existingGames = await ChatMessage.find({
+        senderId: access.currentUser!._id,
+        recipientId: access.peer!._id,
+        game: { $ne: null },
+        expiresAt: { $gt: new Date() },
+      })
+        .select('game')
+        .lean();
+      if (existingGames.some(item => !isGameFinished((item as { game?: ChatGameState }).game))) {
+        return NextResponse.json(
+          { error: 'Finish or delete your active game before starting a new one.' },
+          { status: 400 }
+        );
+      }
       gameState = createInitialGameState(
         body.game.kind as ChatGameKind,
         { id: access.currentUser!._id.toString(), username: access.currentUser!.username },
@@ -165,7 +179,11 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     }
 
     const replyTo = sanitizeReplyTo(body.replyTo);
-    const expiresAt = validEffect ? new Date(Date.now() + EFFECT_MESSAGE_TTL_MS) : undefined;
+    const expiresAt = validEffect
+      ? new Date(Date.now() + EFFECT_MESSAGE_TTL_MS)
+      : gameState && isGameFinished(gameState)
+        ? new Date(Date.now() + 90_000)
+        : undefined;
 
     const stored = await ChatMessage.create({
       senderId: access.currentUser!._id,
@@ -254,7 +272,8 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
       if (!target) {
         return NextResponse.json({ error: 'Message not found.' }, { status: 404 });
       }
-      if (target.senderId.toString() !== currentId.toString() && !hasAdminAccess(access.currentUser)) {
+      const isFinishedGame = Boolean(target.game && isGameFinished(target.game as ChatGameState));
+      if (target.senderId.toString() !== currentId.toString() && !hasAdminAccess(access.currentUser) && !isFinishedGame) {
         return NextResponse.json({ error: 'You can only delete your own messages.' }, { status: 403 });
       }
       if (target.media?.id && mongoose.isValidObjectId(target.media.id)) {

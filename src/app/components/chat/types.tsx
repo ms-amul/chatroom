@@ -108,6 +108,7 @@ export interface ChatRoomInfo {
   isStaff?: boolean;
   isAdult?: boolean;
   roomType?: 'chat' | 'scribble';
+  scribbleStatus?: 'waiting' | 'playing' | 'ended';
   notificationsEnabled?: boolean;
   profanityFilterEnabled?: boolean;
   staffMemberIds?: string[];

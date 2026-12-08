@@ -30,6 +30,7 @@ interface MessageThreadProps {
   onActivateAudio: (messageId: string) => void;
   onPlayEffect?: (emoji: string) => void;
   onGameMove?: (messageId: string, move: Record<string, unknown>) => Promise<void> | void;
+  onAutoDeleteGame?: (messageId: string) => void;
 }
 
 export function TypingIndicator({ typers }: { typers: string[] }) {
@@ -74,6 +75,7 @@ export default function MessageThread({
   onActivateAudio,
   onPlayEffect,
   onGameMove,
+  onAutoDeleteGame,
 }: MessageThreadProps) {
   const threadRef = useRef<HTMLDivElement>(null);
   const highlightTimerRef = useRef<number | null>(null);
@@ -317,9 +319,12 @@ export default function MessageThread({
                   {message.game && onGameMove && (
                     <GameCard
                       messageId={message.id}
+                      senderId={message.senderId}
+                      inRoom={inRoom}
                       game={message.game}
                       currentUserId={user.id}
                       onMove={onGameMove}
+                      onAutoDelete={onAutoDeleteGame}
                     />
                   )}
                   {(() => {

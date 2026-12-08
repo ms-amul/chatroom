@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { getRequestUser } from '@/lib/auth';
 import { hasAdminAccess } from '@/lib/badges';
 import { hasValidRoomPass } from '@/lib/chatRooms';
-import { createInitialGameState, sanitizeGameForClient, type ChatGameKind, type ChatGameState } from '@/lib/games';
+import { createInitialGameState, isGameFinished, sanitizeGameForClient, type ChatGameKind, type ChatGameState } from '@/lib/games';
 import { deleteStoredMediaAssets, hydrateMessageMedia, type StoredMediaMeta } from '@/lib/mediaStorage';
 import { connectDB } from '@/lib/mongodb';
 import { broadcastRoomMessage, broadcastRoomMessageDeleted } from '@/lib/realtimeHub';
@@ -23,7 +23,7 @@ const messageSchema = z.object({
   replyTo: z.unknown().optional(),
   game: z
     .object({
-      kind: z.enum(['dice', 'scramble', 'trivia', 'poll']),
+      kind: z.enum(['dice', 'scramble', 'poll']),
       question: z.string().trim().max(140).optional(),
       options: z.array(z.string().trim().max(60)).max(4).optional(),
     })
@@ -119,6 +119,20 @@ export async function POST(request: NextRequest, { params }: Context) {
 
   let gameState: ChatGameState | null = null;
   if (parsed.data.game) {
+    const existingGames = await ChatRoomMessage.find({
+      roomId: access.room!._id,
+      senderId: access.current!._id,
+      game: { $ne: null },
+      expiresAt: { $gt: new Date() },
+    })
+      .select('game')
+      .lean();
+    if (existingGames.some(item => !isGameFinished((item as { game?: ChatGameState }).game))) {
+      return NextResponse.json(
+        { error: 'Finish or delete your active game before starting a new one.' },
+        { status: 400 }
+      );
+    }
     gameState = createInitialGameState(
       parsed.data.game.kind as ChatGameKind,
       { id: access.current!._id.toString(), username: access.current!.username },
@@ -139,6 +153,7 @@ export async function POST(request: NextRequest, { params }: Context) {
     text,
     ...(mediaMeta ? { media: mediaMeta } : {}),
     ...(gameState ? { game: gameState } : {}),
+    ...(gameState && isGameFinished(gameState) ? { expiresAt: new Date(Date.now() + 90_000) } : {}),
     replyTo,
   });
 
@@ -167,7 +182,8 @@ export async function DELETE(request: NextRequest, { params }: Context) {
   }
   const target = await ChatRoomMessage.findOne({ _id: messageId, roomId: access.room!._id });
   if (!target) return NextResponse.json({ error: 'Message not found.' }, { status: 404 });
-  if (target.senderId.toString() !== access.current!._id.toString() && !hasAdminAccess(access.current)) {
+  const isFinishedGame = Boolean(target.game && isGameFinished(target.game as ChatGameState));
+  if (target.senderId.toString() !== access.current!._id.toString() && !hasAdminAccess(access.current) && !isFinishedGame) {
     return NextResponse.json({ error: 'You can only delete your own messages.' }, { status: 403 });
   }
   if (target.media?.id && mongoose.isValidObjectId(target.media.id)) {

@@ -38,6 +38,7 @@ interface SerializableRoom extends RoomPassLike {
   isStaff?: boolean;
   isAdult?: boolean;
   roomType?: 'chat' | 'scribble';
+  scribble?: { status?: 'waiting' | 'playing' | 'ended' };
   notificationsEnabled?: boolean;
   profanityFilterEnabled?: boolean;
   bannerText?: string;
@@ -55,6 +56,7 @@ function serializeRoom(room: SerializableRoom, userId: string, canManage: boolea
     isStaff: Boolean(room.isStaff),
     isAdult: Boolean(room.isAdult),
     roomType: room.roomType === 'scribble' ? 'scribble' : 'chat',
+    ...(room.roomType === 'scribble' ? { scribbleStatus: room.scribble?.status || 'waiting' } : {}),
     notificationsEnabled: !room.isDefault && Boolean(room.notificationsEnabled),
     profanityFilterEnabled: Boolean(room.isDefault || room.profanityFilterEnabled),
     ...(canManage && room.isStaff ? { staffMemberIds: memberIds } : {}),

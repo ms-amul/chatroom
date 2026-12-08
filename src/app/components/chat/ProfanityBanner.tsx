@@ -12,7 +12,7 @@ export default function ProfanityBanner({ message, onDismiss }: ProfanityBannerP
     <div
       role="status"
       aria-live="polite"
-      className="reply-banner reply-banner-in mb-2 flex items-center justify-between gap-2.5 rounded-2xl border border-amber-300/35 bg-[#1b1610] px-3.5 py-2 text-xs text-amber-100"
+      className="profanity-banner reply-banner-in mb-2 flex items-center justify-between gap-2.5 rounded-2xl border border-amber-300/35 bg-[#1b1610] px-3.5 py-2 text-xs text-amber-100"
     >
       <div className="flex min-w-0 items-center gap-2">
         <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#fbbf24]" />

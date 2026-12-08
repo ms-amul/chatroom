@@ -30,7 +30,7 @@ const ChatRoomSchema = new mongoose.Schema({
     roundEndsAt: { type: Date, default: null },
     currentDrawerId: { type: String, default: '' },
     currentDrawerName: { type: String, default: '' },
-    currentWord: { type: String, default: '', select: false },
+    currentWord: { type: String, default: '' },
     wordLength: { type: Number, default: 0 },
     wordHint: { type: String, default: '' },
     guessedUserIds: { type: [String], default: [] },

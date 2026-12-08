@@ -32,6 +32,7 @@ export default function ScribbleWorkspace({
   hasNotifications = false,
 }: ScribbleWorkspaceProps) {
   const [scribble, setScribble] = useState<ScribblePublicState | null>(null);
+  const [lobbyPlayers, setLobbyPlayers] = useState<Array<{ id: string; username: string; online: boolean }>>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -59,6 +60,7 @@ export default function ScribbleWorkspace({
       const data = await response.json();
       if (response.ok && data.success) {
         setScribble(data.scribble);
+        if (Array.isArray(data.players)) setLobbyPlayers(data.players);
         setError('');
       } else {
         setError(data.error || 'Unable to load Scribble room.');
@@ -80,6 +82,7 @@ export default function ScribbleWorkspace({
         if (!active) return;
         if (data.success) {
           setScribble(data.scribble);
+          if (Array.isArray(data.players)) setLobbyPlayers(data.players);
           setError('');
         } else {
           setError(data.error || 'Unable to load Scribble room.');
@@ -118,14 +121,17 @@ export default function ScribbleWorkspace({
     return () => window.clearTimeout(timer);
   }, [fetchScribbleState, incomingEvent, selectedRoom.id, user.id]);
 
-  // Light cross-instance sync ONLY while actively playing
+  // Sync lobby players while waiting, or strokes/guesses while playing for non-drawers
   useEffect(() => {
-    if (scribble?.status !== 'playing') return;
+    if (scribble?.status === 'playing' && isDrawer) return;
+    const intervalMs = scribble?.status === 'playing' ? 5000 : 4500;
     const timer = window.setInterval(() => {
-      void fetchScribbleState();
-    }, 3500);
+      if (document.visibilityState === 'visible') {
+        void fetchScribbleState();
+      }
+    }, intervalMs);
     return () => window.clearInterval(timer);
-  }, [fetchScribbleState, scribble?.status]);
+  }, [fetchScribbleState, isDrawer, scribble?.status]);
 
   // Auto-open scorecard when game ends
   useEffect(() => {
@@ -342,7 +348,7 @@ export default function ScribbleWorkspace({
         </div>
       </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-[74px] sm:px-8 sm:pt-[78px]">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-3 pt-[68px] sm:px-8 sm:pb-4 sm:pt-[78px]">
         <div className="mx-auto flex h-full max-w-3xl flex-col gap-3">
           {loading ? (
             <div className="my-auto flex justify-center">
@@ -354,8 +360,8 @@ export default function ScribbleWorkspace({
                 <div className="flex items-center gap-2">
                   <Brush className="h-4 w-4 text-[#efa64b]" />
                   {isDrawer ? (
-                    <span className="text-xs font-semibold text-emerald-300">
-                      Draw: <span className="tracking-wider uppercase text-amber-200">{scribble.currentWord}</span>
+                    <span className="text-xs font-semibold text-emerald-500">
+                      Draw: <span className="tracking-wider uppercase text-[#efa64b]">{scribble.currentWord}</span>
                     </span>
                   ) : (
                     <span className="font-mono text-sm font-bold tracking-[0.22em] text-[#f0e9df]">
@@ -364,7 +370,7 @@ export default function ScribbleWorkspace({
                   )}
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="rounded-lg bg-white/[0.06] px-2 py-1 text-xs font-semibold tabular-nums text-amber-300">
+                  <span className="scribble-timer rounded-lg bg-white/[0.06] px-2 py-1 text-xs font-semibold tabular-nums text-amber-300">
                     {secondsLeft}s
                   </span>
                   {(isAdmin || isDrawer) && (
@@ -375,7 +381,7 @@ export default function ScribbleWorkspace({
                         setBusy(true);
                         void postAction({ action: 'next_round' }).finally(() => setBusy(false));
                       }}
-                      className="inline-flex items-center gap-1 rounded-lg border border-white/[0.1] bg-white/[0.04] px-2.5 py-1 text-[11px] text-[#e7e1d9] hover:bg-white/[0.08]"
+                      className="scribble-next-btn inline-flex items-center gap-1 rounded-lg border border-white/[0.1] bg-white/[0.04] px-2.5 py-1 text-[11px] text-[#e7e1d9] hover:bg-white/[0.08]"
                     >
                       <SkipForward className="h-3 w-3" />
                       Next
@@ -389,7 +395,7 @@ export default function ScribbleWorkspace({
                         setBusy(true);
                         void postAction({ action: 'stop' }).finally(() => setBusy(false));
                       }}
-                      className="inline-flex items-center gap-1 rounded-lg border border-rose-400/30 bg-rose-500/15 px-2.5 py-1 text-[11px] font-medium text-rose-200 hover:bg-rose-500/25"
+                      className="scribble-stop-btn inline-flex items-center gap-1 rounded-lg border border-rose-400/30 bg-rose-500/15 px-2.5 py-1 text-[11px] font-medium text-rose-200 hover:bg-rose-500/25"
                     >
                       <Square className="h-3 w-3" />
                       Stop
@@ -398,16 +404,17 @@ export default function ScribbleWorkspace({
                 </div>
               </div>
 
-              <div className="relative overflow-hidden rounded-2xl border border-white/[0.1] bg-[#0d1015]">
+              <div className="relative overscroll-none touch-none select-none overflow-hidden rounded-2xl border border-white/[0.1] bg-[#0d1015]">
                 <canvas
                   ref={canvasRef}
                   width={1000}
                   height={620}
+                  style={{ touchAction: 'none' }}
                   onPointerDown={handlePointerDown}
                   onPointerMove={handlePointerMove}
                   onPointerUp={handlePointerUp}
                   onPointerCancel={handlePointerUp}
-                  className={`aspect-[1000/620] w-full touch-none ${isDrawer ? 'cursor-crosshair' : 'cursor-default'}`}
+                  className={`aspect-[1000/620] max-h-[46dvh] w-full touch-none sm:max-h-none ${isDrawer ? 'cursor-crosshair' : 'cursor-default'}`}
                 />
               </div>
 
@@ -474,7 +481,9 @@ export default function ScribbleWorkspace({
                         <span
                           key={g.id}
                           className={`rounded-lg px-2 py-1 text-[11px] ${
-                            g.correct ? 'bg-emerald-500/20 font-semibold text-emerald-300' : 'bg-white/[0.05] text-[#cfc7bd]'
+                            g.correct
+                              ? 'bg-emerald-500/20 font-semibold text-emerald-500'
+                              : 'scribble-guess-chip border border-transparent bg-white/[0.05] text-[#cfc7bd]'
                           }`}
                         >
                           <strong className="text-[#f0e9df]">{g.username}:</strong> {g.text}
@@ -498,7 +507,7 @@ export default function ScribbleWorkspace({
                       onChange={event => setGuessDraft(event.target.value)}
                       placeholder={alreadyGuessed ? 'You guessed the word!' : 'Type your guess…'}
                       maxLength={60}
-                      className="h-11 min-w-0 flex-1 rounded-2xl border border-white/[0.09] bg-[#14181e] px-4 text-base text-[#eee9e2] outline-none focus:border-amber-300/50 disabled:opacity-55 sm:text-sm"
+                      className="scribble-input h-11 min-w-0 flex-1 rounded-2xl border border-white/[0.09] bg-[#14181e] px-4 text-base text-[#eee9e2] outline-none focus:border-amber-300/50 disabled:opacity-55 sm:text-sm"
                     />
                     <button
                       type="submit"
@@ -545,7 +554,29 @@ export default function ScribbleWorkspace({
                   </button>
                 </div>
               ) : (
-                <p className="mt-4 text-[11px] text-amber-200/80">Waiting for an admin to start the game…</p>
+                <p className="mt-4 text-[11px] text-amber-500">Waiting for an admin to start the game…</p>
+              )}
+
+              {lobbyPlayers.length > 0 && (
+                <div className="mt-5 border-t border-white/[0.08] pt-4 text-left">
+                  <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8b867f]">
+                    Joined players ({lobbyPlayers.length})
+                  </p>
+                  <div className="flex max-h-36 flex-wrap gap-1.5 overflow-y-auto">
+                    {lobbyPlayers.map(player => (
+                      <span
+                        key={player.id}
+                        className="scribble-guess-chip inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.04] px-2.5 py-1 text-[11px] text-[#e7e1d9]"
+                      >
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${player.online ? 'bg-emerald-400' : 'bg-[#77736d]'}`}
+                          aria-hidden="true"
+                        />
+                        <span>{player.username}</span>
+                      </span>
+                    ))}
+                  </div>
+                </div>
               )}
             </div>
           )}

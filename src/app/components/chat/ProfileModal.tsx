@@ -2,11 +2,12 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import dynamic from 'next/dynamic';
-import { Bell, Check, Copy, LoaderCircle, MapPin, MessageCircle, Pencil, X } from 'lucide-react';
+import { Bell, BellOff, Check, Copy, LoaderCircle, MapPin, MessageCircle, Pencil, Volume2, VolumeX, X } from 'lucide-react';
 import type { ChatroomUser } from '@/app/components/AuthPanel';
 import MemberBadges from '@/app/components/MemberBadges';
 import UserAvatar from '@/app/components/UserAvatar';
 import { BADGE_LABELS, MEMBER_BADGES, hasAdminAccess } from '@/lib/badges';
+import type { NotificationCategory, NotificationPreferences } from '@/lib/notificationPrefs';
 import { formatGenderLabel, type UserGender, type UserStatus } from '@/lib/profile';
 import { GENDER_OPTIONS, type ProfileDetails } from './types';
 
@@ -45,18 +46,12 @@ const PROFILE_CONFETTI_NET_PIECES = [
   { left: '19%', top: '28%', w: 5, h: 5, color: '#fb7185', dx: '-10px', dy: '12px', rot: '-110deg', dur: '10.2s', delay: '-4.8s', op: 0.38, radius: '2px' },
   { left: '14%', top: '68%', w: 8, h: 3, color: '#38bdf8', dx: '14px', dy: '-10px', rot: '150deg', dur: '9.4s', delay: '-1.3s', op: 0.42, radius: '999px' },
   { left: '28%', top: '12%', w: 4, h: 4, color: '#a78bfa', dx: '-12px', dy: '14px', rot: '95deg', dur: '11.4s', delay: '-6.2s', op: 0.44, radius: '999px' },
-  { left: '34%', top: '78%', w: 6, h: 3, color: '#34d399', dx: '10px', dy: '-12px', rot: '-140deg', dur: '8.8s', delay: '-3.5s', op: 0.36, radius: '2px' },
   { left: '72%', top: '16%', w: 7, h: 3, color: '#fbbf24', dx: '-14px', dy: '12px', rot: '160deg', dur: '9.6s', delay: '-5.1s', op: 0.46, radius: '999px' },
   { left: '84%', top: '24%', w: 5, h: 5, color: '#38bdf8', dx: '11px', dy: '-15px', rot: '-125deg', dur: '10.8s', delay: '-2.7s', op: 0.4, radius: '2px' },
   { left: '89%', top: '58%', w: 8, h: 3, color: '#f472b6', dx: '-13px', dy: '-11px', rot: '145deg', dur: '8.9s', delay: '-7.4s', op: 0.42, radius: '999px' },
   { left: '78%', top: '76%', w: 4, h: 4, color: '#34d399', dx: '9px', dy: '13px', rot: '-95deg', dur: '11.1s', delay: '-4.1s', op: 0.38, radius: '999px' },
-  { left: '63%', top: '82%', w: 7, h: 3, color: '#a78bfa', dx: '-11px', dy: '-13px', rot: '135deg', dur: '9.2s', delay: '-1.8s', op: 0.4, radius: '2px' },
   { left: '42%', top: '8%', w: 5, h: 3, color: '#fb7185', dx: '10px', dy: '10px', rot: '115deg', dur: '10.4s', delay: '-5.6s', op: 0.34, radius: '999px' },
-  { left: '58%', top: '10%', w: 5, h: 5, color: '#f5b55e', dx: '-9px', dy: '12px', rot: '-120deg', dur: '9.8s', delay: '-3.2s', op: 0.36, radius: '2px' },
-  { left: '6%', top: '44%', w: 5, h: 5, color: '#f5b55e', dx: '13px', dy: '8px', rot: '120deg', dur: '10.6s', delay: '-6.8s', op: 0.38, radius: '2px' },
-  { left: '93%', top: '40%', w: 4, h: 4, color: '#fbbf24', dx: '-12px', dy: '-10px', rot: '-150deg', dur: '9.1s', delay: '-0.9s', op: 0.42, radius: '999px' },
-  { left: '24%', top: '52%', w: 6, h: 2.5, color: '#fbbf24', dx: '8px', dy: '-10px', rot: '105deg', dur: '11.8s', delay: '-8.2s', op: 0.32, radius: '999px' },
-  { left: '76%', top: '48%', w: 6, h: 2.5, color: '#a78bfa', dx: '-9px', dy: '10px', rot: '-105deg', dur: '11.3s', delay: '-3.9s', op: 0.32, radius: '999px' },
+  { left: '63%', top: '82%', w: 7, h: 3, color: '#a78bfa', dx: '-11px', dy: '-13px', rot: '135deg', dur: '9.2s', delay: '-1.8s', op: 0.4, radius: '2px' },
 ] as const;
 
 const ProfileImagePicker = dynamic(() => import('@/app/components/ProfileImagePicker'), {
@@ -82,6 +77,8 @@ interface ProfileModalProps {
   notifPermission: 'default' | 'granted' | 'denied' | 'unsupported';
   notifPromptNote: string;
   onPushNotificationsClick: () => void;
+  notifPrefs: NotificationPreferences;
+  onUpdateNotifPref: (category: NotificationCategory, field: 'enabled' | 'sound', value: boolean) => void;
   profileSaving: boolean;
   profileSaved: boolean;
   badgeDraft: string;
@@ -111,6 +108,8 @@ export default function ProfileModal({
   notifPermission,
   notifPromptNote,
   onPushNotificationsClick,
+  notifPrefs,
+  onUpdateNotifPref,
   profileSaving,
   profileSaved,
   badgeDraft,
@@ -155,7 +154,7 @@ export default function ProfileModal({
         aria-modal="true"
         aria-labelledby="profile-title"
         className={`profile-panel max-h-[92dvh] w-full overflow-y-auto rounded-t-3xl sm:max-w-lg sm:rounded-3xl ${
-          isOwn ? 'border border-white/[0.09] bg-[#101317] shadow-[0_28px_100px_rgba(0,0,0,0.55)]' : 'ios-glass-panel'
+          isOwn ? 'border border-white/[0.09] bg-[#101317] shadow-2xl' : 'ios-glass-panel'
         }`}
       >
         <header
@@ -378,6 +377,65 @@ export default function ProfileModal({
                         {notifPromptNote}
                       </p>
                     )}
+                    <div className="notif-prefs-card mt-3 rounded-xl border border-white/[0.08] bg-[#14181e] p-3">
+                      <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8b867f]">
+                        Notification categories
+                      </p>
+                      <div className="space-y-2">
+                        {([
+                          { key: 'dm', label: 'Direct messages' },
+                          { key: 'rooms', label: 'Room chats' },
+                          { key: 'mentions', label: '@Mentions' },
+                        ] as const).map(item => {
+                          const pref = notifPrefs[item.key];
+                          return (
+                            <div
+                              key={item.key}
+                              className="notif-prefs-row flex items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-white/[0.02] px-2.5 py-2"
+                            >
+                              <span className="min-w-0 truncate text-xs font-medium text-[#d3cdc4]">{item.label}</span>
+                              <div className="flex shrink-0 items-center gap-2">
+                                <button
+                                  type="button"
+                                  role="switch"
+                                  aria-checked={pref.enabled && pref.sound}
+                                  disabled={!pref.enabled}
+                                  onClick={() => onUpdateNotifPref(item.key, 'sound', !pref.sound)}
+                                  title={pref.sound ? `Mute ${item.label} sound` : `Unmute ${item.label} sound`}
+                                  className={`inline-flex h-7 items-center gap-1 rounded-lg border px-2 text-[10px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+                                    pref.enabled && pref.sound
+                                      ? 'border-amber-300/35 bg-amber-400/15 text-[#f1b46a]'
+                                      : 'border-white/[0.08] bg-white/[0.03] text-[#8b867f]'
+                                  }`}
+                                >
+                                  {pref.enabled && pref.sound ? (
+                                    <Volume2 className="h-3 w-3" />
+                                  ) : (
+                                    <VolumeX className="h-3 w-3" />
+                                  )}
+                                  <span>Sound</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  role="switch"
+                                  aria-checked={pref.enabled}
+                                  onClick={() => onUpdateNotifPref(item.key, 'enabled', !pref.enabled)}
+                                  title={pref.enabled ? `Disable all ${item.label} notifications` : `Enable ${item.label} notifications`}
+                                  className={`inline-flex h-7 items-center gap-1 rounded-lg border px-2 text-[10px] font-medium transition-colors ${
+                                    pref.enabled
+                                      ? 'border-emerald-400/35 bg-emerald-500/15 text-emerald-300'
+                                      : 'border-rose-400/30 bg-rose-500/10 text-rose-300'
+                                  }`}
+                                >
+                                  {pref.enabled ? <Bell className="h-3 w-3" /> : <BellOff className="h-3 w-3" />}
+                                  <span>{pref.enabled ? 'On' : 'Off'}</span>
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
                   </div>
                   {profileError && (
                     <p role="alert" className="text-xs text-rose-300">

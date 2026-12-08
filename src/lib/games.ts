@@ -1,5 +1,5 @@
 export type DmGameKind = 'tictactoe' | 'rps' | 'dice' | 'coin';
-export type RoomGameKind = 'dice' | 'scramble' | 'trivia' | 'poll';
+export type RoomGameKind = 'dice' | 'scramble' | 'poll';
 export type ChatGameKind = DmGameKind | RoomGameKind;
 
 export interface ChatGameState {
@@ -46,17 +46,50 @@ const SCRAMBLE_WORDS: ReadonlyArray<{ word: string; hint: string }> = [
   { word: 'DIAMOND', hint: 'Hardest gemstone' },
   { word: 'THUNDER', hint: 'Follows lightning' },
   { word: 'PHOENIX', hint: 'Rises from ashes' },
-];
-
-const TRIVIA_BANK: ReadonlyArray<{ question: string; options: string[]; correctIndex: number }> = [
-  { question: 'Which planet has the most moons in our solar system?', options: ['Jupiter', 'Saturn', 'Uranus', 'Neptune'], correctIndex: 1 },
-  { question: 'What is the chemical symbol for Gold?', options: ['Gd', 'Ag', 'Au', 'Go'], correctIndex: 2 },
-  { question: 'Which ocean is the deepest on Earth?', options: ['Atlantic', 'Indian', 'Pacific', 'Arctic'], correctIndex: 2 },
-  { question: 'How many keys are on a standard full-size piano?', options: ['76', '84', '88', '92'], correctIndex: 2 },
-  { question: 'Which country invented paper?', options: ['Egypt', 'China', 'Greece', 'India'], correctIndex: 1 },
-  { question: 'What is the hardest natural substance on Earth?', options: ['Quartz', 'Titanium', 'Diamond', 'Obsidian'], correctIndex: 2 },
-  { question: 'Which animal is known as the Ship of the Desert?', options: ['Camel', 'Horse', 'Llama', 'Donkey'], correctIndex: 0 },
-  { question: 'Which gas do plants absorb for photosynthesis?', options: ['Oxygen', 'Nitrogen', 'Carbon Dioxide', 'Helium'], correctIndex: 2 },
+  { word: 'OCEAN', hint: 'Vast salty water' },
+  { word: 'CASTLE', hint: 'Medieval stone fortress' },
+  { word: 'PYRAMID', hint: 'Ancient Egyptian tomb' },
+  { word: 'RAINBOW', hint: 'Seven-color sky arc' },
+  { word: 'TSUNAMI', hint: 'Giant ocean wave' },
+  { word: 'ECLIPSE', hint: 'Sun or moon shadow' },
+  { word: 'TORNADO', hint: 'Spinning wind funnel' },
+  { word: 'GLACIER', hint: 'Slow-moving ice river' },
+  { word: 'ANCHOR', hint: 'Holds a ship steady' },
+  { word: 'BALLOON', hint: 'Floats with helium' },
+  { word: 'CAMERA', hint: 'Captures photographs' },
+  { word: 'DESERT', hint: 'Dry sandy region' },
+  { word: 'ENERGY', hint: 'Power to do work' },
+  { word: 'FOREST', hint: 'Dense area of trees' },
+  { word: 'GRAVITY', hint: 'Keeps us on the ground' },
+  { word: 'HARBOR', hint: 'Safe port for boats' },
+  { word: 'ISLAND', hint: 'Land surrounded by water' },
+  { word: 'JUNGLE', hint: 'Tropical wild woods' },
+  { word: 'KEYPAD', hint: 'Buttons for dialing' },
+  { word: 'MAGNET', hint: 'Attracts iron' },
+  { word: 'NEBULA', hint: 'Glowing cosmic cloud' },
+  { word: 'OXYGEN', hint: 'Air we breathe' },
+  { word: 'PLANET', hint: 'Orbits a star' },
+  { word: 'QUARTZ', hint: 'Common crystal mineral' },
+  { word: 'SAFARI', hint: 'Wildlife expedition' },
+  { word: 'TEMPLE', hint: 'Sacred building' },
+  { word: 'VOYAGE', hint: 'Long sea journey' },
+  { word: 'WHISPER', hint: 'Very quiet speech' },
+  { word: 'ZEPPELIN', hint: 'Classic rigid airship' },
+  { word: 'AVOCADO', hint: 'Green toast fruit' },
+  { word: 'PANCAKE', hint: 'Flat breakfast cake' },
+  { word: 'POPCORN', hint: 'Movie theater snack' },
+  { word: 'PRETZEL', hint: 'Twisted baked snack' },
+  { word: 'ESPRESSO', hint: 'Strong shot of coffee' },
+  { word: 'DOLPHIN', hint: 'Smart ocean mammal' },
+  { word: 'CHEETAH', hint: 'Fastest land runner' },
+  { word: 'OCTOPUS', hint: 'Eight-armed sea creature' },
+  { word: 'FLAMINGO', hint: 'Pink one-legged bird' },
+  { word: 'TRUMPET', hint: 'Brass horn instrument' },
+  { word: 'VIOLIN', hint: 'Bowed string instrument' },
+  { word: 'PRISM', hint: 'Splits white light' },
+  { word: 'MIRAGE', hint: 'Desert optical illusion' },
+  { word: 'HORIZON', hint: 'Where sky meets earth' },
+  { word: 'SOLSTICE', hint: 'Longest or shortest day' },
 ];
 
 function scrambleWord(word: string): string {
@@ -123,18 +156,6 @@ export function createInitialGameState(
       scrambledWord: scrambleWord(item.word),
       answerWord: item.word,
       hint: item.hint,
-      winnerId: null,
-      winnerName: null,
-    };
-  }
-  if (kind === 'trivia') {
-    const item = TRIVIA_BANK[Math.floor(Math.random() * TRIVIA_BANK.length)];
-    return {
-      kind: 'trivia',
-      question: item.question,
-      options: [...item.options],
-      correctIndex: item.correctIndex,
-      votes: {},
       winnerId: null,
       winnerName: null,
     };
@@ -256,25 +277,6 @@ export function applyGameMove(
     return { next: state, error: 'Not quite — try again!' };
   }
 
-  if (state.kind === 'trivia') {
-    const idx = move.optionIndex;
-    if (typeof idx !== 'number' || !state.options || idx < 0 || idx >= state.options.length) {
-      return { next: state, error: 'Invalid option.' };
-    }
-    const votes = { ...(state.votes || {}) };
-    if (votes[actor.id] !== undefined) {
-      return { next: state, error: 'You already answered.' };
-    }
-    votes[actor.id] = idx;
-    let winnerId = state.winnerId || null;
-    let winnerName = state.winnerName || null;
-    if (!winnerId && idx === state.correctIndex) {
-      winnerId = actor.id;
-      winnerName = actor.username;
-    }
-    return { next: { ...state, votes, winnerId, winnerName } };
-  }
-
   if (state.kind === 'poll') {
     const idx = move.optionIndex;
     if (typeof idx !== 'number' || !state.options || idx < 0 || idx >= state.options.length) {
@@ -286,6 +288,15 @@ export function applyGameMove(
   }
 
   return { next: state, error: 'Unsupported game action.' };
+}
+
+export function isGameFinished(game?: ChatGameState | null): boolean {
+  if (!game || !game.kind) return true;
+  if (game.kind === 'dice' || game.kind === 'coin') return true;
+  if (game.kind === 'tictactoe') return Boolean(game.winnerId || game.draw);
+  if (game.kind === 'rps') return Boolean(game.revealed);
+  if (game.kind === 'scramble') return Boolean(game.winnerId);
+  return false;
 }
 
 export function sanitizeGameForClient(state?: ChatGameState | null): ChatGameState | undefined {

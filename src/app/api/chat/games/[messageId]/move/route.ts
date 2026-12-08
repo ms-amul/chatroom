@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 import { NextRequest, NextResponse } from 'next/server';
 import { getRequestUser } from '@/lib/auth';
 import { hasValidRoomPass } from '@/lib/chatRooms';
-import { applyGameMove, sanitizeGameForClient, type ChatGameState } from '@/lib/games';
+import { applyGameMove, isGameFinished, sanitizeGameForClient, type ChatGameState } from '@/lib/games';
 import { hydrateMessageMedia, type StoredMediaMeta } from '@/lib/mediaStorage';
 import { connectDB } from '@/lib/mongodb';
 import { broadcastDirectMessageUpdated, broadcastRoomMessageUpdated } from '@/lib/realtimeHub';
@@ -47,6 +47,9 @@ export async function POST(request: NextRequest, { params }: Context) {
 
       msg.game = next;
       msg.markModified('game');
+      if (isGameFinished(next)) {
+        msg.expiresAt = new Date(Date.now() + 90_000);
+      }
       await msg.save();
 
       const hydratedMedia = hydrateMessageMedia(msg.media as StoredMediaMeta | null);
@@ -80,6 +83,9 @@ export async function POST(request: NextRequest, { params }: Context) {
 
     msg.game = next;
     msg.markModified('game');
+    if (isGameFinished(next)) {
+      msg.expiresAt = new Date(Date.now() + 90_000);
+    }
     await msg.save();
 
     const hydratedMedia = hydrateMessageMedia(msg.media as StoredMediaMeta | null);

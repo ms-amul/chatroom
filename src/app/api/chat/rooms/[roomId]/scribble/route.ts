@@ -5,7 +5,7 @@ import { hasAdminAccess } from '@/lib/badges';
 import { hasValidRoomPass } from '@/lib/chatRooms';
 import { connectDB } from '@/lib/mongodb';
 import { getCachedPresenceSnapshot } from '@/lib/presenceCache';
-import { broadcastScribbleEvent } from '@/lib/realtimeHub';
+import { broadcastRoomScribbleStatus, broadcastScribbleEvent } from '@/lib/realtimeHub';
 import {
   SCRIBBLE_ROUND_MS,
   buildWordHint,
@@ -27,7 +27,7 @@ async function authorizeScribble(request: NextRequest, roomId: string) {
   if (!mongoose.isValidObjectId(roomId)) return { response: NextResponse.json({ error: 'Invalid room.' }, { status: 400 }) };
   await connectDB();
   const room = await ChatRoom.findOne({ _id: roomId, deletedAt: null }).select(
-    '_id members isStaff roomType passwordHash passwordUpdatedAt passwordPasses scribble +scribble.currentWord'
+    '_id members isStaff roomType passwordHash passwordUpdatedAt passwordPasses scribble'
   );
   if (!room || room.roomType !== 'scribble') {
     return { response: NextResponse.json({ error: 'Scribble room not found.' }, { status: 404 }) };
@@ -39,17 +39,38 @@ async function authorizeScribble(request: NextRequest, roomId: string) {
 }
 
 export async function GET(request: NextRequest, { params }: Context) {
-  const { roomId } = await params;
-  const access = await authorizeScribble(request, roomId);
-  if (access.response) return access.response;
-  const state = serializeScribbleState(access.room!.scribble, access.current!._id.toString());
-  return NextResponse.json({ success: true, scribble: state });
+  try {
+    const { roomId } = await params;
+    const access = await authorizeScribble(request, roomId);
+    if (access.response) return access.response;
+    const room = access.room!;
+    const state = serializeScribbleState(room.scribble, access.current!._id.toString());
+    const memberIds = (room.members || []).map((id: mongoose.Types.ObjectId) => id.toString());
+    const [snapshot, members] = await Promise.all([
+      getCachedPresenceSnapshot(),
+      User.find({ _id: { $in: memberIds } }).select('_id username').sort({ username: 1 }).lean() as unknown as Promise<
+        Array<{ _id: mongoose.Types.ObjectId; username: string }>
+      >,
+    ]);
+    const players = members
+      .map(m => ({
+        id: m._id.toString(),
+        username: m.username,
+        online: snapshot.onlineSet.has(m._id.toString()),
+      }))
+      .sort((a, b) => Number(b.online) - Number(a.online) || a.username.localeCompare(b.username));
+    return NextResponse.json({ success: true, scribble: state, players });
+  } catch (error) {
+    console.error('Chatroom scribble GET error:', error);
+    return NextResponse.json({ error: 'Unable to load Scribble room.' }, { status: 500 });
+  }
 }
 
 export async function POST(request: NextRequest, { params }: Context) {
-  const { roomId } = await params;
-  const access = await authorizeScribble(request, roomId);
-  if (access.response) return access.response;
+  try {
+    const { roomId } = await params;
+    const access = await authorizeScribble(request, roomId);
+    if (access.response) return access.response;
 
   const current = access.current!;
   const room = access.room!;
@@ -62,6 +83,9 @@ export async function POST(request: NextRequest, { params }: Context) {
 
   if (action === 'start') {
     if (!isAdmin) return NextResponse.json({ error: 'Only admins can start Scribble.' }, { status: 403 });
+    if (currentScribble.status === 'playing') {
+      return NextResponse.json({ error: 'A Scribble game is already in progress.' }, { status: 400 });
+    }
     const snapshot = await getCachedPresenceSnapshot();
     const memberIds = (room.members || []).map((id: mongoose.Types.ObjectId) => id.toString());
     const onlineMembers = memberIds.filter((id: string) => snapshot.onlineSet.has(id) || id === userId);
@@ -101,6 +125,7 @@ export async function POST(request: NextRequest, { params }: Context) {
 
     const publicState = serializeScribbleState(nextState, '');
     broadcastScribbleEvent(roomId, { event: 'state', scribble: publicState });
+    broadcastRoomScribbleStatus(roomId, 'playing');
     return NextResponse.json({ success: true, scribble: serializeScribbleState(nextState, userId) });
   }
 
@@ -118,6 +143,7 @@ export async function POST(request: NextRequest, { params }: Context) {
     await room.save();
     const publicState = serializeScribbleState(nextState, '');
     broadcastScribbleEvent(roomId, { event: 'state', scribble: publicState });
+    broadcastRoomScribbleStatus(roomId, 'ended');
     return NextResponse.json({ success: true, scribble: publicState });
   }
 
@@ -143,6 +169,7 @@ export async function POST(request: NextRequest, { params }: Context) {
       await room.save();
       const publicState = serializeScribbleState(endedState, '');
       broadcastScribbleEvent(roomId, { event: 'state', scribble: publicState });
+      broadcastRoomScribbleStatus(roomId, 'ended');
       return NextResponse.json({ success: true, scribble: publicState });
     }
 
@@ -262,5 +289,9 @@ export async function POST(request: NextRequest, { params }: Context) {
     return NextResponse.json({ success: true, correct: false, guess: guessEntry });
   }
 
-  return NextResponse.json({ error: 'Unknown scribble action.' }, { status: 400 });
+    return NextResponse.json({ error: 'Unknown scribble action.' }, { status: 400 });
+  } catch (error) {
+    console.error('Chatroom scribble POST error:', error);
+    return NextResponse.json({ error: 'Unable to update Scribble room.' }, { status: 500 });
+  }
 }

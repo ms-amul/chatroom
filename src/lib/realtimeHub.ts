@@ -144,6 +144,12 @@ export function broadcastScribbleEvent(roomId: string, payload: Record<string, u
   }
 }
 
+export function broadcastRoomScribbleStatus(roomId: string, status: 'waiting' | 'playing' | 'ended') {
+  for (const peer of localPeers.values()) {
+    sendSocketEvent(peer.socket, { type: 'room:scribble:status', roomId, status });
+  }
+}
+
 export function broadcastAdminAnnouncement(broadcast: {
   id: string;
   title: string;

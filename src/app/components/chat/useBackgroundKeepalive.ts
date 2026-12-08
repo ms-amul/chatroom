@@ -23,9 +23,9 @@ export function useBackgroundKeepalive({
   const notifRequestedRef = useRef(false);
   const lastSoundAtRef = useRef(0);
 
-  const playNotificationSound = useCallback((senderName?: string, messagePreview?: string, tag?: string) => {
+  const playNotificationSound = useCallback((senderName?: string, messagePreview?: string, tag?: string, soundEnabled = true) => {
     const now = Date.now();
-    if (now - lastSoundAtRef.current >= 450) {
+    if (soundEnabled && now - lastSoundAtRef.current >= 450) {
       lastSoundAtRef.current = now;
       try {
         if (!notificationAudioRef.current) {

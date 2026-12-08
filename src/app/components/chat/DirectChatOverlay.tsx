@@ -37,6 +37,7 @@ interface DirectChatOverlayProps {
   onActivateAudio: (messageId: string) => void;
   onPlayEffect: (emoji: string) => void;
   onGameMove?: (messageId: string, move: Record<string, unknown>) => Promise<void> | void;
+  onAutoDeleteGame?: (messageId: string) => void;
   notificationBell?: ReactNode;
   hasNotifications?: boolean;
   dndBlocked?: boolean;
@@ -71,6 +72,7 @@ export default function DirectChatOverlay({
   onActivateAudio,
   onPlayEffect,
   onGameMove,
+  onAutoDeleteGame,
   notificationBell,
   hasNotifications = false,
   dndBlocked = false,
@@ -185,6 +187,7 @@ export default function DirectChatOverlay({
                   onActivateAudio={onActivateAudio}
                   onPlayEffect={onPlayEffect}
                   onGameMove={onGameMove}
+                  onAutoDeleteGame={onAutoDeleteGame}
                 />
                 <div ref={bottomRef} />
               </>

@@ -1,11 +1,13 @@
 'use client';
 
-import { Flame, Send, X } from 'lucide-react';
+import { Flame, LoaderCircle, Send, X } from 'lucide-react';
 
 interface ImageSendModalProps {
   previewUrl: string;
   fileName: string;
   viewOnce: boolean;
+  uploading?: boolean;
+  error?: string;
   onToggleViewOnce: (next: boolean) => void;
   onCancel: () => void;
   onConfirmSend: () => void;
@@ -15,6 +17,8 @@ export default function ImageSendModal({
   previewUrl,
   fileName,
   viewOnce,
+  uploading = false,
+  error = '',
   onToggleViewOnce,
   onCancel,
   onConfirmSend,
@@ -24,14 +28,14 @@ export default function ImageSendModal({
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
       role="presentation"
       onMouseDown={event => {
-        if (event.target === event.currentTarget) onCancel();
+        if (event.target === event.currentTarget && !uploading) onCancel();
       }}
     >
       <section
         role="dialog"
         aria-modal="true"
         aria-labelledby="image-send-title"
-        className="w-full max-w-md overflow-hidden rounded-3xl border border-white/[0.1] bg-[#101317] shadow-[0_28px_90px_rgba(0,0,0,0.65)]"
+        className="w-full max-w-md overflow-hidden rounded-3xl border border-white/[0.1] bg-[#101317] shadow-2xl"
       >
         <header className="flex items-center justify-between border-b border-white/[0.07] px-5 py-3.5">
           <div className="min-w-0">
@@ -42,9 +46,10 @@ export default function ImageSendModal({
           </div>
           <button
             type="button"
+            disabled={uploading}
             onClick={onCancel}
             aria-label="Cancel image upload"
-            className="rounded-xl border border-white/[0.08] p-2 text-[#aaa39a] transition-colors hover:bg-white/[0.05] hover:text-white"
+            className="rounded-xl border border-white/[0.08] p-2 text-[#aaa39a] transition-colors hover:bg-white/[0.05] hover:text-white disabled:opacity-40"
           >
             <X className="h-4 w-4" />
           </button>
@@ -60,17 +65,24 @@ export default function ImageSendModal({
                 View once · 10s
               </span>
             )}
+            {uploading && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/65 text-xs font-medium text-[#f5ebd9]">
+                <LoaderCircle className="h-6 w-6 animate-spin text-[#efa64b]" />
+                <span>Compressing & uploading…</span>
+              </div>
+            )}
           </div>
 
           <button
             type="button"
             role="switch"
             aria-checked={viewOnce}
+            disabled={uploading}
             onClick={() => onToggleViewOnce(!viewOnce)}
-            className={`mt-3.5 flex w-full items-center justify-between gap-3 rounded-2xl border px-3.5 py-2.5 text-left transition-colors ${
+            className={`mt-3.5 flex w-full items-center justify-between gap-3 rounded-2xl border px-3.5 py-2.5 text-left transition-colors disabled:opacity-60 ${
               viewOnce
                 ? 'border-amber-300/45 bg-amber-400/[0.1] text-[#f4e9da]'
-                : 'border-white/[0.08] bg-[#161a20] text-[#cfc7bd] hover:border-white/[0.15]'
+                : 'game-picker-tile border-white/[0.08] bg-[#161a20] text-[#cfc7bd] hover:border-white/[0.15]'
             }`}
           >
             <span className="flex min-w-0 items-center gap-2.5">
@@ -104,21 +116,29 @@ export default function ImageSendModal({
             </span>
           </button>
 
+          {error && (
+            <p role="alert" className="mt-3 text-xs text-rose-400">
+              {error}
+            </p>
+          )}
+
           <div className="mt-4 flex items-center justify-end gap-2">
             <button
               type="button"
+              disabled={uploading}
               onClick={onCancel}
-              className="h-10 rounded-xl border border-white/[0.08] px-4 text-xs font-medium text-[#b8b1a7] transition-colors hover:bg-white/[0.05] hover:text-white"
+              className="h-10 rounded-xl border border-white/[0.08] px-4 text-xs font-medium text-[#b8b1a7] transition-colors hover:bg-white/[0.05] hover:text-white disabled:opacity-40"
             >
               Cancel
             </button>
             <button
               type="button"
+              disabled={uploading}
               onClick={onConfirmSend}
-              className="inline-flex h-10 items-center gap-2 rounded-xl bg-gradient-to-br from-amber-300 to-orange-500 px-5 text-xs font-semibold text-[#28180d] transition-all hover:brightness-110"
+              className="inline-flex h-10 items-center gap-2 rounded-xl bg-gradient-to-br from-amber-300 to-orange-500 px-5 text-xs font-semibold text-[#28180d] transition-all hover:brightness-110 disabled:opacity-70"
             >
-              <Send className="h-3.5 w-3.5" />
-              {viewOnce ? 'Send view once' : 'Send image'}
+              {uploading ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+              {uploading ? 'Uploading…' : viewOnce ? 'Send view once' : 'Send image'}
             </button>
           </div>
         </div>

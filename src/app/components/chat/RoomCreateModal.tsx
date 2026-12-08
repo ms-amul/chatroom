@@ -100,7 +100,8 @@ export default function RoomCreateModal({
                   aria-label={roomIconLabels[icon]}
                   title={roomIconLabels[icon]}
                   aria-pressed={roomIconDraft === icon}
-                  className={`grid h-10 place-items-center rounded-xl border transition-colors ${
+                  data-selected={roomIconDraft === icon}
+                  className={`room-icon-btn grid h-10 place-items-center rounded-xl border transition-colors ${
                     roomIconDraft === icon
                       ? 'border-amber-300/45 bg-amber-300/[.1] text-amber-200'
                       : 'border-white/[.07] bg-white/[.02] text-[#8f887f] hover:bg-white/[.05]'

@@ -36,14 +36,33 @@ export interface ScribblePublicState {
 export const SCRIBBLE_ROUND_MS = 65_000;
 
 export const SCRIBBLE_WORDS: readonly string[] = [
-  'apple', 'rocket', 'guitar', 'elephant', 'bicycle', 'sunflower', 'pizza', 'castle',
-  'rainbow', 'snowman', 'octopus', 'lighthouse', 'volcano', 'penguin', 'camera', 'umbrella',
-  'backpack', 'butterfly', 'mushroom', 'telescope', 'helicopter', 'dolphin', 'cactus',
-  'hamburger', 'snowflake', 'treasure', 'pirate', 'mermaid', 'astronaut', 'skateboard',
-  'headphones', 'keyboard', 'sandwich', 'pineapple', 'strawberry', 'waterfall', 'mountain',
-  'island', 'compass', 'lantern', 'candle', 'trophy', 'diamond', 'crown', 'dragon',
-  'unicorn', 'ghost', 'robot', 'train', 'sailboat', 'balloon', 'popcorn', 'donut',
-  'cupcake', 'iceberg', 'tornado', 'lightning', 'campfire', 'tent', 'violin',
+  // Easy everyday objects & food
+  'apple', 'banana', 'pizza', 'burger', 'donut', 'cake', 'cookie', 'bread',
+  'cheese', 'egg', 'coffee', 'tea', 'cup', 'spoon', 'fork', 'knife',
+  'plate', 'bottle', 'glass', 'ice cream', 'popcorn', 'candy', 'watermelon', 'grapes',
+  'strawberry', 'pineapple', 'carrot', 'tomato', 'onion', 'mushroom', 'sandwich', 'taco',
+  // Nature & weather
+  'sun', 'moon', 'star', 'cloud', 'rain', 'rainbow', 'snow', 'snowman',
+  'tree', 'flower', 'sunflower', 'leaf', 'grass', 'mountain', 'river', 'ocean',
+  'wave', 'island', 'beach', 'volcano', 'waterfall', 'fire', 'campfire', 'lightning',
+  // Animals (easy to medium)
+  'cat', 'dog', 'fish', 'bird', 'duck', 'frog', 'cow', 'pig',
+  'horse', 'sheep', 'chicken', 'rabbit', 'turtle', 'snake', 'lion', 'tiger',
+  'bear', 'elephant', 'giraffe', 'monkey', 'penguin', 'dolphin', 'whale', 'shark',
+  'octopus', 'butterfly', 'bee', 'spider', 'crab', 'owl', 'panda', 'unicorn',
+  // Transport & places
+  'car', 'bus', 'train', 'bike', 'bicycle', 'boat', 'sailboat', 'ship',
+  'plane', 'airplane', 'rocket', 'helicopter', 'bridge', 'house', 'tent', 'castle',
+  'lighthouse', 'school', 'hospital', 'church', 'tower', 'pyramid', 'windmill', 'road',
+  // Everyday items & tech
+  'book', 'pen', 'pencil', 'bag', 'backpack', 'hat', 'glasses', 'shoe',
+  'shirt', 'watch', 'clock', 'key', 'lock', 'door', 'window', 'bed',
+  'chair', 'table', 'lamp', 'candle', 'camera', 'phone', 'laptop', 'tv',
+  'headphones', 'guitar', 'piano', 'drum', 'umbrella', 'scissors', 'hammer', 'ladder',
+  // Fun / medium concepts
+  'crown', 'diamond', 'trophy', 'medal', 'balloon', 'kite', 'gift', 'heart',
+  'smile', 'ghost', 'robot', 'alien', 'dragon', 'pirate', 'mermaid', 'astronaut',
+  'ninja', 'wizard', 'angel', 'cactus', 'compass', 'lantern', 'telescope', 'skateboard',
 ];
 
 export function pickScribbleWord(exclude?: string): string {
