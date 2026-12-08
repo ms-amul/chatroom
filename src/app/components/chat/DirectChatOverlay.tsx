@@ -160,11 +160,6 @@ export default function DirectChatOverlay({
                 </span>
                 <h3 className="text-sm font-semibold text-[#e7e1d9]">Your chat with {selectedContact.username}</h3>
                 <p className="mt-1 text-xs text-[#8b867f]">Say hello to start a conversation.</p>
-                {activeTypers.length > 0 && (
-                  <div className="mt-3 flex justify-center">
-                    <TypingIndicator typers={activeTypers} />
-                  </div>
-                )}
               </div>
             ) : (
               <>
@@ -188,7 +183,6 @@ export default function DirectChatOverlay({
                   onActivateAudio={onActivateAudio}
                   onPlayEffect={onPlayEffect}
                 />
-                <TypingIndicator typers={activeTypers} />
                 <div ref={bottomRef} />
               </>
             )}
@@ -200,6 +194,14 @@ export default function DirectChatOverlay({
           </div>
         </div>
       </div>
+
+      {activeTypers.length > 0 && (
+        <div className="shrink-0 px-4 pb-1 sm:px-8">
+          <div className="mx-auto max-w-3xl">
+            <TypingIndicator typers={activeTypers} />
+          </div>
+        </div>
+      )}
 
       {dndBlocked && (
         <div

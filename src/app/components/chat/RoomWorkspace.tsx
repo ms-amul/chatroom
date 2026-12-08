@@ -221,11 +221,6 @@ export default function RoomWorkspace({
                 <p className="mt-1 text-xs text-[#8b867f]">
                   {selectedRoom.description || 'Start the conversation with everyone in this room.'}
                 </p>
-                {!hasOverlayChat && activeTypers.length > 0 && (
-                  <div className="mt-3 flex justify-center">
-                    <TypingIndicator typers={activeTypers} />
-                  </div>
-                )}
               </div>
             ) : (
               <>
@@ -248,7 +243,6 @@ export default function RoomWorkspace({
                   onExpandMedia={onExpandMedia}
                   onActivateAudio={onActivateAudio}
                 />
-                {!hasOverlayChat && <TypingIndicator typers={activeTypers} />}
                 {!hasOverlayChat && <div ref={bottomRef} />}
               </>
             )}
@@ -261,6 +255,14 @@ export default function RoomWorkspace({
           </div>
         </div>
       </div>
+
+      {!hasOverlayChat && activeTypers.length > 0 && (
+        <div className="shrink-0 px-4 pb-1 sm:px-8">
+          <div className="mx-auto max-w-3xl">
+            <TypingIndicator typers={activeTypers} />
+          </div>
+        </div>
+      )}
 
       {!hasOverlayChat && composer}
     </div>

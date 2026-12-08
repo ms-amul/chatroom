@@ -707,6 +707,12 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
   }, [pinListToBottom, scheduleKeyboardBottomPin]);
 
   useEffect(() => {
+    if (activeTypers.length > 0 && stickToBottomRef.current) {
+      window.requestAnimationFrame(() => pinListToBottom());
+    }
+  }, [activeTypers.length, pinListToBottom]);
+
+  useEffect(() => {
     const list = messageListRef.current;
     if (!list) return;
     lastListHeightRef.current = list.clientHeight;
@@ -1111,7 +1117,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
               setMessages(current => ({
                 ...current,
                 [peerId]: (current[peerId] || []).map(item =>
-                  item.media?.id === consumedId
+                  item.media && item.media.id === consumedId
                     ? { ...item, media: { ...item.media, url: '', viewOnce: true, viewOnceConsumed: true } }
                     : item
                 ),
@@ -1122,7 +1128,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
             setRoomMessages(current => ({
               ...current,
               [message.roomId]: (current[message.roomId] || []).map(item =>
-                item.media?.id === consumedId
+                item.media && item.media.id === consumedId
                   ? { ...item, media: { ...item.media, url: '', viewOnce: true, viewOnceConsumed: true } }
                   : item
               ),
