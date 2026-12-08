@@ -120,6 +120,44 @@ export function broadcastRoomViewOnceConsumed(roomId: string, mediaId: string) {
   }
 }
 
+export function broadcastDirectMessageUpdated(senderId: string, recipientId: string, message: Record<string, unknown>) {
+  for (const peer of localPeers.values()) {
+    if (peer.userId === senderId || peer.userId === recipientId) {
+      sendSocketEvent(peer.socket, { type: 'chat:message:updated', message });
+    }
+  }
+}
+
+export function broadcastRoomMessageUpdated(roomId: string, message: Record<string, unknown>) {
+  for (const peer of localPeers.values()) {
+    if (peer.joinedRooms.has(roomId)) {
+      sendSocketEvent(peer.socket, { type: 'room:message:updated', roomId, message });
+    }
+  }
+}
+
+export function broadcastScribbleEvent(roomId: string, payload: Record<string, unknown>) {
+  for (const peer of localPeers.values()) {
+    if (peer.joinedRooms.has(roomId)) {
+      sendSocketEvent(peer.socket, { type: 'scribble:event', roomId, ...payload });
+    }
+  }
+}
+
+export function broadcastAdminAnnouncement(broadcast: {
+  id: string;
+  title: string;
+  body: string;
+  sentByUsername: string;
+  sentAt: string;
+}) {
+  for (const peer of localPeers.values()) {
+    if (rememberDeliveredId(peer, `broadcast:${broadcast.id}`)) {
+      sendSocketEvent(peer.socket, { type: 'admin:broadcast', broadcast });
+    }
+  }
+}
+
 export function broadcastWallCleared() {
   for (const peer of localPeers.values()) {
     sendSocketEvent(peer.socket, { type: 'rooms:cleared' });

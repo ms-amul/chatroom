@@ -8,6 +8,7 @@ import { connectDB } from '@/lib/mongodb';
 import ChatMessage from '@/models/ChatMessage';
 import ChatRoom from '@/models/ChatRoom';
 import ChatRoomMessage from '@/models/ChatRoomMessage';
+import AdminBroadcast from '@/models/AdminBroadcast';
 import User from '@/models/User';
 import { sanitizeReplyTo } from '@/lib/reply';
 import { hydrateMessageMedia, type StoredMediaMeta } from '@/lib/mediaStorage';
@@ -71,6 +72,7 @@ export async function GET(request: NextRequest) {
     let polling = false;
     let lastMessageId = realtimeCursorAt(Date.now() - 10_000);
     let lastRoomMessageId = realtimeCursorAt(Date.now() - 10_000);
+    let lastBroadcastId = realtimeCursorAt(Date.now() - 10_000);
     let previousOnlineIds = new Set<string>();
     let lastRosterSignature = '';
     let lastLeaseWriteAt = 0;
@@ -219,6 +221,26 @@ export async function GET(request: NextRequest) {
                     ...(hydratedMedia ? { media: hydratedMedia } : {}),
                     replyTo: sanitizeReplyTo(stored.replyTo), sentAt: stored.sentAt.toISOString()
                   } });
+                }
+              }
+              const newBroadcasts = await AdminBroadcast.find({
+                _id: { $gt: lastBroadcastId },
+                expiresAt: { $gt: now },
+              }).sort({ _id: 1 }).limit(10).lean();
+              for (const b of newBroadcasts) {
+                const bId = b._id.toString();
+                lastBroadcastId = new mongoose.Types.ObjectId(bId);
+                if (!peer || rememberDeliveredId(peer, `broadcast:${bId}`)) {
+                  send(socket, {
+                    type: 'admin:broadcast',
+                    broadcast: {
+                      id: bId,
+                      title: b.title || 'Goszip Announcement',
+                      body: b.body,
+                      sentByUsername: b.sentByUsername,
+                      sentAt: b.sentAt.toISOString(),
+                    },
+                  });
                 }
               }
             } catch (error) {

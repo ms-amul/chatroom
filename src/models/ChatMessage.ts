@@ -20,6 +20,7 @@ const ChatMessageSchema = new mongoose.Schema({
   text: { type: String, default: '', maxlength: 2000 },
   effect: { type: String, default: '', maxlength: 16 },
   media: { type: MediaMetaSchema, default: null },
+  game: { type: mongoose.Schema.Types.Mixed, default: null },
   replyTo: {
     type: {
       id: { type: String, default: '' },

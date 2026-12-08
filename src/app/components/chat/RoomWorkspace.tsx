@@ -36,6 +36,7 @@ interface RoomWorkspaceProps {
   onPreviewYouTube: (video: SharedYouTube) => void;
   onExpandMedia: (media: LiveMedia) => void;
   onActivateAudio: (messageId: string) => void;
+  onGameMove?: (messageId: string, move: Record<string, unknown>) => Promise<void> | void;
   notificationBell?: ReactNode;
   hasNotifications?: boolean;
   composer: ReactNode;
@@ -69,6 +70,7 @@ export default function RoomWorkspace({
   onPreviewYouTube,
   onExpandMedia,
   onActivateAudio,
+  onGameMove,
   notificationBell,
   hasNotifications = false,
   composer,
@@ -155,7 +157,7 @@ export default function RoomWorkspace({
       >
         <div className="mx-auto flex min-h-full max-w-3xl flex-col">
           {(selectedRoom.bannerText || selectedRoom.bannerImageUrl) && (
-            <section className="room-sticky-banner sticky top-[70px] z-10 mb-4 shrink-0 overflow-hidden rounded-2xl border border-amber-200/[.14] bg-[#14171c] text-left">
+            <section className="room-sticky-banner mb-4 shrink-0 overflow-hidden rounded-2xl border border-amber-200/[.14] bg-[#14171c] text-left">
               {selectedRoom.bannerImageUrl && (
                 <img src={selectedRoom.bannerImageUrl} alt="Room banner" className="max-h-24 w-full object-cover sm:max-h-28" />
               )}
@@ -242,6 +244,7 @@ export default function RoomWorkspace({
                   onPreviewYouTube={onPreviewYouTube}
                   onExpandMedia={onExpandMedia}
                   onActivateAudio={onActivateAudio}
+                  onGameMove={onGameMove}
                 />
                 {!hasOverlayChat && <div ref={bottomRef} />}
               </>

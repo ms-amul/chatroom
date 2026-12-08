@@ -20,6 +20,24 @@ const ChatRoomSchema = new mongoose.Schema({
   createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'ChatroomUser', required: true },
   isDefault: { type: Boolean, default: false },
   isStaff: { type: Boolean, default: false },
+  isAdult: { type: Boolean, default: false },
+  profanityFilterEnabled: { type: Boolean, default: false },
+  roomType: { type: String, enum: ['chat', 'scribble'], default: 'chat' },
+  scribble: {
+    status: { type: String, enum: ['waiting', 'playing', 'ended'], default: 'waiting' },
+    round: { type: Number, default: 0 },
+    maxRounds: { type: Number, default: 3 },
+    roundEndsAt: { type: Date, default: null },
+    currentDrawerId: { type: String, default: '' },
+    currentDrawerName: { type: String, default: '' },
+    currentWord: { type: String, default: '', select: false },
+    wordLength: { type: Number, default: 0 },
+    wordHint: { type: String, default: '' },
+    guessedUserIds: { type: [String], default: [] },
+    scores: { type: mongoose.Schema.Types.Mixed, default: {} },
+    strokes: { type: [mongoose.Schema.Types.Mixed], default: [] },
+    guesses: { type: [mongoose.Schema.Types.Mixed], default: [] },
+  },
   notificationsEnabled: { type: Boolean, default: false },
   deletedAt: { type: Date, default: null, index: true }
 }, { timestamps: true });
@@ -27,4 +45,5 @@ ChatRoomSchema.index({ name: 1, visibility: 1 });
 ChatRoomSchema.index({ deletedAt: 1, members: 1 });
 ChatRoomSchema.index({ isDefault: 1 }, { unique: true, partialFilterExpression: { isDefault: true } });
 ChatRoomSchema.index({ isStaff: 1 }, { unique: true, partialFilterExpression: { isStaff: true } });
+ChatRoomSchema.index({ isAdult: 1 }, { unique: true, partialFilterExpression: { isAdult: true } });
 export default mongoose.models.ChatroomRoom || mongoose.model('ChatroomRoom', ChatRoomSchema, 'chatroom_rooms');

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Activity, ArrowLeft, HardDrive, LoaderCircle, MessageSquareText, Search, ShieldCheck, Trash2, UserRound, UsersRound, X } from 'lucide-react';
+import { Activity, ArrowLeft, Bell, HardDrive, LoaderCircle, MessageSquareText, Search, Send, ShieldCheck, Trash2, UserRound, UsersRound, X } from 'lucide-react';
 import MemberBadges from '@/app/components/MemberBadges';
 import UserAvatar from '@/app/components/UserAvatar';
 import { BADGE_LABELS, MEMBER_BADGES, hasAdminAccess, type MemberBadge } from '@/lib/badges';
@@ -93,6 +93,10 @@ export default function AdminPage() {
   const [purgeStorageOpen, setPurgeStorageOpen] = useState(false);
   const [purgingStorage, setPurgingStorage] = useState(false);
   const [storageNotice, setStorageNotice] = useState('');
+  const [broadcastTitle, setBroadcastTitle] = useState('');
+  const [broadcastBody, setBroadcastBody] = useState('');
+  const [broadcastSending, setBroadcastSending] = useState(false);
+  const [broadcastNotice, setBroadcastNotice] = useState('');
   const [chatReturnHref, setChatReturnHref] = useState('/?tab=rooms');
   const [error, setError] = useState('');
   const token = typeof window !== 'undefined' ? localStorage.getItem('chatroom-token') : null;
@@ -277,6 +281,33 @@ export default function AdminPage() {
     }
   };
 
+  const sendBroadcast = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!broadcastBody.trim() || broadcastSending) return;
+    setBroadcastSending(true);
+    setBroadcastNotice('');
+    setError('');
+    try {
+      const response = await fetch('/api/admin/broadcast', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: broadcastTitle.trim() || undefined,
+          body: broadcastBody.trim(),
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.error || 'Unable to send broadcast.');
+      setBroadcastTitle('');
+      setBroadcastBody('');
+      setBroadcastNotice('Broadcast push notification sent to active members.');
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : 'Network error.');
+    } finally {
+      setBroadcastSending(false);
+    }
+  };
+
   if (loading) return <main className="grid min-h-[100dvh] place-items-center bg-[#090b0e]"><LoaderCircle className="h-6 w-6 animate-spin text-[#efa64b]" /></main>;
 
   return (
@@ -378,6 +409,50 @@ export default function AdminPage() {
               </article>
             ))}
           </div>
+        </section>
+
+        <section className="mt-6 rounded-xl border border-amber-300/20 bg-[#101317] p-4 sm:p-5">
+          <div className="flex items-center gap-2">
+            <Bell className="h-4 w-4 text-[#efa64b]" />
+            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#c8874e]">Announcements</p>
+          </div>
+          <h2 className="mt-1 text-sm font-semibold text-[#f0e9df]">Broadcast push notification</h2>
+          <p className="mt-1 text-[11px] leading-5 text-[#8e8982]">
+            Send an instant push notification and in-app banner to all connected members.
+          </p>
+          <form onSubmit={sendBroadcast} className="mt-4 space-y-3">
+            <input
+              value={broadcastTitle}
+              onChange={event => setBroadcastTitle(event.target.value)}
+              maxLength={80}
+              placeholder="Title (optional, defaults to Goszip Announcement)"
+              className="h-10 w-full rounded-lg border border-white/[0.08] bg-[#171b20] px-3 text-sm outline-none placeholder:text-[#77736d] focus:border-orange-400/45"
+            />
+            <textarea
+              required
+              rows={2}
+              maxLength={240}
+              value={broadcastBody}
+              onChange={event => setBroadcastBody(event.target.value)}
+              placeholder="Write your announcement message (up to 240 characters)…"
+              className="w-full resize-none rounded-lg border border-white/[0.08] bg-[#171b20] p-3 text-sm outline-none placeholder:text-[#77736d] focus:border-orange-400/45"
+            />
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              {broadcastNotice ? (
+                <p role="status" className="text-xs font-medium text-emerald-300">{broadcastNotice}</p>
+              ) : (
+                <span className="text-[11px] text-[#77736d]">{broadcastBody.length}/240</span>
+              )}
+              <button
+                type="submit"
+                disabled={broadcastSending || !broadcastBody.trim()}
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-gradient-to-br from-amber-300 to-orange-500 px-4 text-xs font-semibold text-[#28180d] transition-all hover:brightness-110 disabled:opacity-45"
+              >
+                {broadcastSending ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                Send broadcast
+              </button>
+            </div>
+          </form>
         </section>
 
         <section className="mt-6 rounded-xl border border-rose-400/20 bg-[#101317] p-4 sm:p-5">

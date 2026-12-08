@@ -7,6 +7,7 @@ import MemberBadges from '@/app/components/MemberBadges';
 import UserAvatar from '@/app/components/UserAvatar';
 import { hasAdminAccess } from '@/lib/badges';
 import type { ReplyQuote } from '@/lib/reply';
+import GameCard from './GameCard';
 import { youtubeVideoId, type ChatMessage, type Contact, type LiveMedia, type SharedYouTube } from './types';
 
 interface MessageThreadProps {
@@ -28,6 +29,7 @@ interface MessageThreadProps {
   onExpandMedia: (media: LiveMedia) => void;
   onActivateAudio: (messageId: string) => void;
   onPlayEffect?: (emoji: string) => void;
+  onGameMove?: (messageId: string, move: Record<string, unknown>) => Promise<void> | void;
 }
 
 export function TypingIndicator({ typers }: { typers: string[] }) {
@@ -71,6 +73,7 @@ export default function MessageThread({
   onExpandMedia,
   onActivateAudio,
   onPlayEffect,
+  onGameMove,
 }: MessageThreadProps) {
   const threadRef = useRef<HTMLDivElement>(null);
   const highlightTimerRef = useRef<number | null>(null);
@@ -311,6 +314,14 @@ export default function MessageThread({
                     ) : (
                       <p className="whitespace-pre-wrap text-sm leading-5">{renderMessageText(message.text)}</p>
                     ))}
+                  {message.game && onGameMove && (
+                    <GameCard
+                      messageId={message.id}
+                      game={message.game}
+                      currentUserId={user.id}
+                      onMove={onGameMove}
+                    />
+                  )}
                   {(() => {
                     const media = message.media;
                     const mediaSrc = media ? media.url || (media.payload ? `data:${media.mimeType};base64,${media.payload}` : '') : '';
@@ -340,7 +351,7 @@ export default function MessageThread({
                               event.stopPropagation();
                               onExpandMedia(media);
                             }}
-                            className="view-once-bubble mt-1 inline-flex items-center gap-2.5 rounded-2xl border border-amber-300/45 bg-gradient-to-br from-amber-400/20 via-orange-500/15 to-rose-500/20 px-3.5 py-2 text-left shadow-[0_6px_18px_rgba(245,158,11,0.18)] transition-transform hover:scale-[1.02] active:scale-[0.98]"
+                            className="mt-1 inline-flex items-center gap-2.5 rounded-2xl border border-amber-300/45 bg-gradient-to-br from-amber-400/20 via-orange-500/15 to-rose-500/20 px-3.5 py-2 text-left shadow-[0_6px_18px_rgba(245,158,11,0.18)] transition-transform hover:scale-[1.02] active:scale-[0.98]"
                             aria-label="Open view-once photo"
                           >
                             <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-amber-400/25 text-[#fbbf24]">

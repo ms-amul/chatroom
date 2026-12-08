@@ -60,37 +60,45 @@ export function useBackgroundKeepalive({
         // Ignore audio playback errors when blocked before user interaction.
       }
     }
-    if (senderName && typeof document !== 'undefined' && document.hidden && 'Notification' in window && Notification.permission === 'granted') {
-      try {
-        const title = `${senderName} · Goszip`;
-        const options: NotificationOptions = {
-          body: messagePreview || 'New personal message',
-          icon: '/icon.svg',
-          tag: tag || `msg-${senderName}`,
-        };
-        if ('serviceWorker' in navigator) {
-          void navigator.serviceWorker
-            .getRegistration()
-            .then(registration => {
-              if (registration) {
-                return registration.showNotification(title, options);
-              }
-              const notice = new Notification(title, options);
-              notice.onclick = () => {
-                window.focus();
-                notice.close();
-              };
-            })
-            .catch(() => {});
-        } else {
+    const shouldShowDeviceNotif =
+      Boolean(senderName) &&
+      typeof document !== 'undefined' &&
+      (document.hidden || !document.hasFocus()) &&
+      'Notification' in window &&
+      Notification.permission === 'granted';
+    if (shouldShowDeviceNotif && senderName) {
+      const title = `${senderName} · Goszip`;
+      const options: NotificationOptions & { renotify?: boolean } = {
+        body: messagePreview || 'New personal message',
+        icon: '/icon.svg',
+        badge: '/icon.svg',
+        tag: `${tag || `msg-${senderName}`}-${now}`,
+        renotify: true,
+      };
+      const showFallback = () => {
+        try {
           const notice = new Notification(title, options);
           notice.onclick = () => {
             window.focus();
             notice.close();
           };
+        } catch {
+          // Ignore where direct Notification constructor is disallowed (e.g. Android Chrome).
+        }
+      };
+      try {
+        if ('serviceWorker' in navigator) {
+          void navigator.serviceWorker
+            .register('/sw.js')
+            .catch(() => undefined)
+            .then(() => navigator.serviceWorker.ready)
+            .then(registration => registration.showNotification(title, options))
+            .catch(() => showFallback());
+        } else {
+          showFallback();
         }
       } catch {
-        // Ignore OS notification errors where restricted.
+        showFallback();
       }
     }
   }, []);
@@ -186,13 +194,31 @@ export function useBackgroundKeepalive({
         keepaliveAudioRef.current.pause();
       }
     };
+    const onFocusSync = () => {
+      if ('Notification' in window) onSyncPermission(Notification.permission);
+    };
+    let permStatus: PermissionStatus | null = null;
+    if ('permissions' in navigator && typeof navigator.permissions?.query === 'function') {
+      void navigator.permissions
+        .query({ name: 'notifications' as PermissionName })
+        .then(status => {
+          permStatus = status;
+          status.onchange = () => {
+            if ('Notification' in window) onSyncPermission(Notification.permission);
+          };
+        })
+        .catch(() => {});
+    }
     window.addEventListener('pointerup', unlockBackgroundAudio, { passive: true });
     window.addEventListener('keydown', unlockBackgroundAudio, { passive: true });
+    window.addEventListener('focus', onFocusSync);
     document.addEventListener('visibilitychange', onVisibilityKeepalive);
     return () => {
       window.removeEventListener('pointerup', unlockBackgroundAudio);
       window.removeEventListener('keydown', unlockBackgroundAudio);
+      window.removeEventListener('focus', onFocusSync);
       document.removeEventListener('visibilitychange', onVisibilityKeepalive);
+      if (permStatus) permStatus.onchange = null;
       if (keepaliveAudioRef.current) {
         keepaliveAudioRef.current.pause();
         keepaliveAudioRef.current = null;

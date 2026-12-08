@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, type FormEvent, type KeyboardEvent, type RefObject } from 'react';
-import { CirclePlay as Youtube, CornerUpLeft, ImagePlus, LoaderCircle, Menu, Mic, Plus, Send, Sparkles, X } from 'lucide-react';
+import { useEffect, type FormEvent, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { CirclePlay as Youtube, CornerUpLeft, Gamepad2, ImagePlus, LoaderCircle, Menu, Mic, Plus, Send, Sparkles, X } from 'lucide-react';
 import UserAvatar from '@/app/components/UserAvatar';
 import type { ReplyQuote } from '@/lib/reply';
 import { CHAT_EFFECTS, type Contact, type SharedYouTube } from './types';
@@ -34,6 +34,7 @@ interface ChatComposerProps {
   onToggleEffectsMenu: () => void;
   onTriggerEffect: (emoji: string) => void;
   onOpenYouTubeModal: () => void;
+  onOpenGamesModal: () => void;
   onSendLiveMedia: (file: File | undefined) => void;
   recordingState: VoiceRecordingState;
   recordingSeconds: number;
@@ -46,6 +47,7 @@ interface ChatComposerProps {
   onRestoreYouTube: () => void;
   minimizedContacts: Contact[];
   onRestoreChat: (contact: Contact) => void;
+  topBanner?: ReactNode;
   disabled?: boolean;
   disabledPlaceholder?: string;
 }
@@ -68,6 +70,7 @@ export default function ChatComposer({
   onToggleEffectsMenu,
   onTriggerEffect,
   onOpenYouTubeModal,
+  onOpenGamesModal,
   onSendLiveMedia,
   recordingState,
   recordingSeconds,
@@ -80,6 +83,7 @@ export default function ChatComposer({
   onRestoreYouTube,
   minimizedContacts,
   onRestoreChat,
+  topBanner,
   disabled = false,
   disabledPlaceholder = 'Messaging is disabled',
 }: ChatComposerProps) {
@@ -100,6 +104,7 @@ export default function ChatComposer({
   return (
     <div className="chat-footer-dock shrink-0 px-3 pb-[max(0.625rem,env(safe-area-inset-bottom))] pt-2.5 sm:px-6 sm:pb-3.5">
       <form onSubmit={onSend} className="mx-auto max-w-3xl">
+        {topBanner}
         {replyTarget && (
           <div
             key={replyTarget.id}
@@ -205,6 +210,23 @@ export default function ChatComposer({
                       <span>
                         <span className="block font-medium">Find YouTube video</span>
                         <span className="mt-0.5 block text-[9px] text-[#8b867f]">Search and paste a video link</span>
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        onToggleShareMenu();
+                        onOpenGamesModal();
+                      }}
+                      className="ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs text-[#e7e1d9]"
+                    >
+                      <Gamepad2 className="h-4 w-4 text-amber-300" />
+                      <span>
+                        <span className="block font-medium">Play games</span>
+                        <span className="mt-0.5 block text-[9px] text-[#8b867f]">
+                          {showEffects ? 'Tic-Tac-Toe, RPS, Dice, Coin' : 'Word Scramble, Trivia, Dice, Poll'}
+                        </span>
                       </span>
                     </button>
                     {showEffects && (

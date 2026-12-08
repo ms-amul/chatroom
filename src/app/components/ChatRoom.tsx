@@ -11,14 +11,16 @@ import {
   useState,
 } from 'react';
 import dynamic from 'next/dynamic';
-import { Menu, MessageCircle } from 'lucide-react';
+import { Bell, Menu, MessageCircle, X } from 'lucide-react';
 import type { ChatroomUser } from '@/app/components/AuthPanel';
 import InitialLoader from '@/app/components/InitialLoader';
 import { useThemePreference } from '@/app/components/ThemeProvider';
 import { hasAdminAccess, sortUsersByRank } from '@/lib/badges';
+import type { ChatGameKind } from '@/lib/games';
 import { compressMediaForUpload } from '@/lib/clientMediaCompression';
 import type { UserGender, UserStatus } from '@/lib/profile';
 import type { ReplyQuote } from '@/lib/reply';
+import type { ScribbleGuess, ScribblePublicState, ScribbleStroke } from '@/lib/scribble';
 import ChatComposer, { type VoiceRecordingState } from './chat/ChatComposer';
 import ChatSidebar from './chat/ChatSidebar';
 import DirectChatOverlay from './chat/DirectChatOverlay';
@@ -53,6 +55,9 @@ const BirthdaysModal = dynamic(() => import('./chat/BirthdaysModal'), { loading:
 const ImageLightbox = dynamic(() => import('./chat/ImageLightbox'), { loading: () => null });
 const ImageSendModal = dynamic(() => import('./chat/ImageSendModal'), { loading: () => null });
 const ViewOnceLightbox = dynamic(() => import('./chat/ViewOnceLightbox'), { loading: () => null });
+const GamePickerModal = dynamic(() => import('./chat/GamePickerModal'), { loading: () => null });
+const ScribbleWorkspace = dynamic(() => import('./chat/ScribbleWorkspace'), { loading: () => null });
+const ProfanityBanner = dynamic(() => import('./chat/ProfanityBanner'), { loading: () => null });
 const YouTubeSearchModal = dynamic(() => import('./chat/YouTubeSearchModal'), { loading: () => null });
 const YouTubePreviewModal = dynamic(() => import('./chat/YouTubePreviewModal'), { loading: () => null });
 const FloatingYouTubePlayer = dynamic(() => import('./chat/FloatingYouTubePlayer'), { loading: () => null });
@@ -99,11 +104,30 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
   const [roomNameDraft, setRoomNameDraft] = useState('');
   const [roomCreateError, setRoomCreateError] = useState('');
   const [roomIconDraft, setRoomIconDraft] = useState<RoomIconKey>('hash');
+  const [roomTypeDraft, setRoomTypeDraft] = useState<'chat' | 'scribble'>('chat');
+  const [gamesModalOpen, setGamesModalOpen] = useState(false);
+  const [adminBroadcast, setAdminBroadcast] = useState<{
+    id: string;
+    title: string;
+    body: string;
+    sentByUsername: string;
+  } | null>(null);
+  const seenBroadcastIdsRef = useRef(new Set<string>());
+  const [scribbleEvent, setScribbleEvent] = useState<{
+    roomId: string;
+    event: string;
+    scribble?: ScribblePublicState;
+    strokes?: ScribbleStroke[];
+    guess?: ScribbleGuess;
+  } | null>(null);
   const [roomPrivateDraft, setRoomPrivateDraft] = useState(false);
   const [roomPasswordDraft, setRoomPasswordDraft] = useState('');
   const [roomBannerTextDraft, setRoomBannerTextDraft] = useState('');
   const [roomBannerImageDraft, setRoomBannerImageDraft] = useState('');
   const [roomNotificationsDraft, setRoomNotificationsDraft] = useState(false);
+  const [roomFilterDraft, setRoomFilterDraft] = useState(false);
+  const [roomSettingsFilterDraft, setRoomSettingsFilterDraft] = useState(false);
+  const [profanityWarning, setProfanityWarning] = useState<string | null>(null);
   const [roomPassTarget, setRoomPassTarget] = useState<string | null>(null);
   const [roomPassDraft, setRoomPassDraft] = useState('');
   const [roomJoinError, setRoomJoinError] = useState('');
@@ -1133,6 +1157,49 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
                   : item
               ),
             }));
+          } else if (message.type === 'chat:message:updated' && message.message) {
+            const updated = message.message as ChatMessage;
+            const peerId = updated.senderId === user.id ? updated.recipientId : updated.senderId;
+            setMessages(current => ({
+              ...current,
+              [peerId]: (current[peerId] || []).map(item => (item.id === updated.id ? updated : item)),
+            }));
+          } else if (message.type === 'room:message:updated' && typeof message.roomId === 'string' && message.message) {
+            const updated = { ...(message.message as ChatMessage), roomId: message.roomId };
+            setRoomMessages(current => ({
+              ...current,
+              [message.roomId]: (current[message.roomId] || []).map(item => (item.id === updated.id ? updated : item)),
+            }));
+          } else if (message.type === 'scribble:event' && typeof message.roomId === 'string') {
+            setScribbleEvent({
+              roomId: message.roomId,
+              event: String(message.event || ''),
+              scribble: message.scribble as ScribblePublicState | undefined,
+              strokes: message.strokes as ScribbleStroke[] | undefined,
+              guess: message.guess as ScribbleGuess | undefined,
+            });
+          } else if (message.type === 'admin:broadcast' && message.broadcast) {
+            const b = message.broadcast as { id: string; title: string; body: string; sentByUsername: string };
+            let alreadySeen = seenBroadcastIdsRef.current.has(b.id);
+            if (!alreadySeen) {
+              seenBroadcastIdsRef.current.add(b.id);
+              try {
+                const raw = localStorage.getItem('goszip-seen-broadcasts');
+                const parsed = raw ? (JSON.parse(raw) as string[]) : [];
+                if (Array.isArray(parsed) && parsed.includes(b.id)) {
+                  alreadySeen = true;
+                } else {
+                  const nextIds = [...(Array.isArray(parsed) ? parsed : []), b.id].slice(-40);
+                  localStorage.setItem('goszip-seen-broadcasts', JSON.stringify(nextIds));
+                }
+              } catch {
+                // Ignore storage restrictions.
+              }
+            }
+            if (!alreadySeen) {
+              setAdminBroadcast(b);
+              playNotificationSound(b.title || 'Goszip Announcement', b.body, `broadcast:${b.id}`);
+            }
           } else if (message.type === 'chat:cleared') {
             const peerId = Array.isArray(message.userIds) ? (message.userIds as string[]).find(id => id !== user.id) : null;
             if (peerId) {
@@ -1607,11 +1674,13 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
         body: JSON.stringify({
           name: roomNameDraft,
           icon: roomIconDraft,
+          roomType: roomTypeDraft,
           visibility: roomPrivateDraft ? 'private' : 'public',
           password: roomPasswordDraft,
           bannerText: roomBannerTextDraft,
           bannerImageUrl: roomBannerImageDraft,
           notificationsEnabled: roomNotificationsDraft,
+          profanityFilterEnabled: roomFilterDraft,
         }),
       });
       const data = await response.json();
@@ -1620,11 +1689,13 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       setRoomCreateOpen(false);
       setRoomNameDraft('');
       setRoomIconDraft('hash');
+      setRoomTypeDraft('chat');
       setRoomPrivateDraft(false);
       setRoomPasswordDraft('');
       setRoomBannerTextDraft('');
       setRoomBannerImageDraft('');
       setRoomNotificationsDraft(false);
+      setRoomFilterDraft(false);
       void openRoom(data.room);
     } catch (error) {
       setRoomCreateError(error instanceof Error ? error.message : 'Unable to create room.');
@@ -1636,6 +1707,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
     setRoomSettingsBannerTextDraft(room.bannerText);
     setRoomSettingsBannerImageDraft(room.bannerImageUrl);
     setRoomSettingsNotificationsDraft(!room.isDefault && Boolean(room.notificationsEnabled));
+    setRoomSettingsFilterDraft(!room.isDefault && Boolean(room.profanityFilterEnabled));
     setRoomSettingsPasswordDraft('');
     setRoomSettingsMembersDraft(room.staffMemberIds || []);
     setRoomSettingsMemberSearch('');
@@ -1656,6 +1728,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       };
       if (!selectedRoom.isDefault) {
         payload.notificationsEnabled = roomSettingsNotificationsDraft;
+        payload.profanityFilterEnabled = roomSettingsFilterDraft;
       }
       if (selectedRoom.isStaff) {
         payload.memberIds = roomSettingsMembersDraft;
@@ -1752,15 +1825,41 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       setNotifPromptNote('Push notifications are not supported in this browser.');
       return;
     }
-    if (Notification.permission === 'granted') {
-      setNotifPermission('granted');
+    const showBlockedGuide = () => {
+      const ua = navigator.userAgent || '';
+      if (/iPhone|iPad|iPod/i.test(ua)) {
+        setNotifPromptNote(
+          'Notifications were blocked earlier. Open iOS Settings → Notifications (or Safari site settings in the address bar), set Goszip to Allow, then tap here to re-check.'
+        );
+      } else if (/Android/i.test(ua)) {
+        setNotifPromptNote(
+          'Notifications were blocked earlier. Tap the tune/lock icon in the address bar → Permissions → Notifications → Allow, then tap here to re-check.'
+        );
+      } else {
+        setNotifPromptNote(
+          'Notifications were blocked earlier (browsers block re-prompting). Click the tune/lock icon beside the URL → Site settings → Notifications → Allow, then tap here to re-check.'
+        );
+      }
+    };
+    const sendTestNotification = async () => {
       try {
-        const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : undefined;
-        if (reg) await reg.showNotification('Goszip', { body: 'Push notifications are enabled.', icon: '/icon.svg', tag: 'goszip-test' });
-        else new Notification('Goszip', { body: 'Push notifications are enabled.', icon: '/icon.svg', tag: 'goszip-test' });
+        const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.ready.catch(() => undefined) : undefined;
+        if (reg) {
+          await reg.showNotification('Goszip', {
+            body: 'Push notifications are enabled.',
+            icon: '/icon.svg',
+            tag: `goszip-test-${Date.now()}`,
+          });
+        } else {
+          new Notification('Goszip', { body: 'Push notifications are enabled.', icon: '/icon.svg', tag: `goszip-test-${Date.now()}` });
+        }
       } catch {
         // Ignore display failure.
       }
+    };
+    if (Notification.permission === 'granted') {
+      setNotifPermission('granted');
+      await sendTestNotification();
       return;
     }
     try {
@@ -1771,11 +1870,13 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       setNotifPermission(next);
       if (next === 'granted') {
         setNotifPromptNote('');
+        await sendTestNotification();
       } else if (next === 'denied') {
-        setNotifPromptNote('Notifications are blocked in browser settings. Open site settings from the address bar icon to allow them.');
+        showBlockedGuide();
       }
     } catch {
-      setNotifPromptNote('Unable to request notification permission.');
+      if (Notification.permission === 'denied') showBlockedGuide();
+      else setNotifPromptNote('Unable to request notification permission.');
     }
   };
 
@@ -2151,9 +2252,22 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
     }
   };
 
+  const profanityFilterActive = Boolean(
+    !selectedContact && selectedRoom && (selectedRoom.isDefault || selectedRoom.profanityFilterEnabled)
+  );
+
   const sendMessageText = async (rawText: string) => {
     const text = rawText.trim();
     if (!text || (!selectedContact && !selectedRoom)) return;
+    if (profanityFilterActive) {
+      const { checkProfanity } = await import('@/lib/profanityFilter');
+      const result = checkProfanity(text);
+      if (result.flagged) {
+        setProfanityWarning(result.message);
+        return;
+      }
+    }
+    setProfanityWarning(null);
     stopTyping();
     const targetContact = selectedContact;
     const targetRoom = targetContact ? null : selectedRoom;
@@ -2240,6 +2354,83 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
   const shareYoutubeLink = async () => {
     const videoId = youtubeVideoId(youtubeUrlDraft);
     if (videoId) await shareYoutubeVideo(videoId);
+  };
+
+  const handleGameMove = useCallback(
+    async (messageId: string, move: Record<string, unknown>) => {
+      if (!token) return;
+      const scope = selectedContact ? 'dm' : 'room';
+      try {
+        const response = await fetch(`/api/chat/games/${messageId}/move`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ scope, ...move }),
+        });
+        const data = await response.json();
+        if (!response.ok) {
+          setMessageError(data.error || 'Unable to make game move.');
+          return;
+        }
+        const updated = data.message as ChatMessage;
+        if (scope === 'dm' && selectedContact) {
+          setMessages(current => ({
+            ...current,
+            [selectedContact.id]: (current[selectedContact.id] || []).map(item => (item.id === updated.id ? updated : item)),
+          }));
+        } else if (scope === 'room' && selectedRoom) {
+          setRoomMessages(current => ({
+            ...current,
+            [selectedRoom.id]: (current[selectedRoom.id] || []).map(item => (item.id === updated.id ? updated : item)),
+          }));
+        }
+      } catch {
+        setMessageError('Unable to update game.');
+      }
+    },
+    [selectedContact, selectedRoom, token]
+  );
+
+  const startChatGame = async (kind: ChatGameKind, custom?: { question?: string; options?: string[] }) => {
+    setGamesModalOpen(false);
+    if (!token) return;
+    const targetContact = selectedContact;
+    const targetRoom = targetContact ? null : selectedRoom;
+    if (!targetContact && !targetRoom) return;
+    stickToBottomRef.current = true;
+    try {
+      const endpoint = targetContact
+        ? `/api/chat/conversations/${targetContact.id}`
+        : `/api/chat/rooms/${targetRoom!.id}/messages`;
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ game: { kind, ...(custom || {}) } }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) {
+        throw new Error(data.error || 'Unable to start game.');
+      }
+      const savedMessage = data.message as ChatMessage;
+      seenMessageIdsRef.current.add(savedMessage.id);
+      if (targetContact) {
+        setMessages(current => {
+          const existing = current[targetContact.id] || [];
+          return existing.some(item => item.id === savedMessage.id)
+            ? current
+            : { ...current, [targetContact.id]: [...existing, savedMessage] };
+        });
+      } else if (targetRoom) {
+        setRoomMessages(current => ({
+          ...current,
+          [targetRoom.id]: [
+            ...(current[targetRoom.id] || []).filter(item => item.id !== savedMessage.id),
+            { ...savedMessage, roomId: targetRoom.id },
+          ],
+        }));
+      }
+    } catch (error) {
+      setMessageError(error instanceof Error ? error.message : 'Unable to start game.');
+    }
   };
 
   const handleComposerKey = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -2568,8 +2759,14 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       draft={draft}
       onDraftChange={next => {
         setDraft(next);
+        if (profanityWarning) setProfanityWarning(null);
         emitTyping(Boolean(next.trim()));
       }}
+      topBanner={
+        profanityFilterActive && profanityWarning ? (
+          <ProfanityBanner message={profanityWarning} onDismiss={() => setProfanityWarning(null)} />
+        ) : null
+      }
       onSend={sendMessage}
       onComposerKeyDown={handleComposerKey}
       onFocusComposer={scheduleKeyboardBottomPin}
@@ -2591,6 +2788,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       }}
       onTriggerEffect={emoji => void triggerScreenEffect(emoji)}
       onOpenYouTubeModal={() => setYoutubeModalOpen(true)}
+      onOpenGamesModal={() => setGamesModalOpen(true)}
       onSendLiveMedia={sendLiveMedia}
       recordingState={recordingState}
       recordingSeconds={recordingSeconds}
@@ -2647,38 +2845,52 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
         {!selectedRoom && !selectedContact && renderNotificationBell(false)}
 
         {selectedRoom ? (
-          <RoomWorkspace
-            selectedRoom={selectedRoom}
-            hasOverlayChat={Boolean(selectedContact)}
-            user={user}
-            contacts={contacts}
-            messages={roomMessages[selectedRoom.id] || []}
-            upcomingBirthdays={upcomingBirthdays}
-            historyLoading={historyLoading}
-            activeTypers={activeTypers}
-            messageError={messageError}
-            selectedMessageId={selectedMessageId}
-            replyTarget={replyTarget}
-            deletingMessageId={deletingMessageId}
-            activeAudioId={activeAudioId}
-            messageListRef={messageListRef}
-            bottomRef={bottomRef}
-            onScroll={handleMessageListScroll}
-            onOpenBirthdays={() => setBirthdayOpen(true)}
-            onOpenRoomSettings={openRoomSettings}
-            onOpenConversation={contact => void openConversation(contact)}
-            onSelectMessage={setSelectedMessageId}
-            onReplyToMessage={handleReplyPick}
-            onDeleteMessage={message => void deleteMessageItem(message)}
-            onOpenProfile={userId => void openProfile(userId)}
-            onTagUser={tagUserInComposer}
-            onPreviewYouTube={setYoutubePreview}
-            onExpandMedia={setViewedImage}
-            onActivateAudio={setActiveAudioId}
-            notificationBell={!selectedContact ? renderNotificationBell(true) : null}
-            hasNotifications={!selectedContact && totalNotificationCount > 0}
-            composer={composerElement}
-          />
+          selectedRoom.roomType === 'scribble' ? (
+            <ScribbleWorkspace
+              selectedRoom={selectedRoom}
+              hasOverlayChat={Boolean(selectedContact)}
+              user={user}
+              token={token || ''}
+              incomingEvent={scribbleEvent}
+              onOpenRoomSettings={openRoomSettings}
+              notificationBell={!selectedContact ? renderNotificationBell(true) : null}
+              hasNotifications={!selectedContact && totalNotificationCount > 0}
+            />
+          ) : (
+            <RoomWorkspace
+              selectedRoom={selectedRoom}
+              hasOverlayChat={Boolean(selectedContact)}
+              user={user}
+              contacts={contacts}
+              messages={roomMessages[selectedRoom.id] || []}
+              upcomingBirthdays={upcomingBirthdays}
+              historyLoading={historyLoading}
+              activeTypers={activeTypers}
+              messageError={messageError}
+              selectedMessageId={selectedMessageId}
+              replyTarget={replyTarget}
+              deletingMessageId={deletingMessageId}
+              activeAudioId={activeAudioId}
+              messageListRef={messageListRef}
+              bottomRef={bottomRef}
+              onScroll={handleMessageListScroll}
+              onOpenBirthdays={() => setBirthdayOpen(true)}
+              onOpenRoomSettings={openRoomSettings}
+              onOpenConversation={contact => void openConversation(contact)}
+              onSelectMessage={setSelectedMessageId}
+              onReplyToMessage={handleReplyPick}
+              onDeleteMessage={message => void deleteMessageItem(message)}
+              onOpenProfile={userId => void openProfile(userId)}
+              onTagUser={tagUserInComposer}
+              onPreviewYouTube={setYoutubePreview}
+              onExpandMedia={setViewedImage}
+              onActivateAudio={setActiveAudioId}
+              onGameMove={handleGameMove}
+              notificationBell={!selectedContact ? renderNotificationBell(true) : null}
+              hasNotifications={!selectedContact && totalNotificationCount > 0}
+              composer={composerElement}
+            />
+          )
         ) : !selectedContact ? (
           <div className="flex h-full flex-col items-center justify-center overflow-y-auto px-5 py-8 text-center">
             <span className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-white/[0.08] bg-white/[0.025] text-[#efa64b]">
@@ -2731,6 +2943,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
             onExpandMedia={setViewedImage}
             onActivateAudio={setActiveAudioId}
             onPlayEffect={showScreenEffect}
+            onGameMove={handleGameMove}
             notificationBell={renderNotificationBell(true)}
             hasNotifications={totalNotificationCount > 0}
             dndBlocked={dndDmBlocked}
@@ -2739,12 +2952,42 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
         )}
 
         {activeEffect && <ScreenEffectOverlay effect={activeEffect} />}
+
+        {adminBroadcast && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="pointer-events-auto fixed bottom-20 right-4 z-50 w-[min(92vw,340px)] rounded-2xl border border-amber-300/40 bg-[#14181f] p-3.5 shadow-[0_18px_45px_rgba(0,0,0,0.55)]"
+          >
+            <div className="flex items-start justify-between gap-2.5">
+              <div className="flex min-w-0 items-start gap-2.5">
+                <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-xl border border-amber-300/35 bg-amber-400/15 text-[#efa64b]">
+                  <Bell className="h-3.5 w-3.5" />
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-semibold text-[#f5ebd9]">{adminBroadcast.title}</p>
+                  <p className="mt-0.5 text-[11px] leading-4 text-[#cfc7bd]">{adminBroadcast.body}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAdminBroadcast(null)}
+                aria-label="Dismiss announcement"
+                className="shrink-0 rounded-lg p-1 text-[#8b867f] hover:bg-white/[0.06] hover:text-white"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
       </section>
 
       {roomCreateOpen && (
         <RoomCreateModal
           roomNameDraft={roomNameDraft}
           onRoomNameChange={setRoomNameDraft}
+          roomTypeDraft={roomTypeDraft}
+          onRoomTypeChange={setRoomTypeDraft}
           roomIconDraft={roomIconDraft}
           onRoomIconChange={setRoomIconDraft}
           roomPrivateDraft={roomPrivateDraft}
@@ -2757,6 +3000,8 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
           onRoomBannerImageChange={setRoomBannerImageDraft}
           roomNotificationsDraft={roomNotificationsDraft}
           onRoomNotificationsChange={setRoomNotificationsDraft}
+          roomFilterDraft={roomFilterDraft}
+          onRoomFilterChange={setRoomFilterDraft}
           roomCreateError={roomCreateError}
           onSubmit={createRoom}
           onClose={() => setRoomCreateOpen(false)}
@@ -2786,6 +3031,8 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
           onBannerImageChange={setRoomSettingsBannerImageDraft}
           roomSettingsNotificationsDraft={roomSettingsNotificationsDraft}
           onNotificationsChange={setRoomSettingsNotificationsDraft}
+          roomSettingsFilterDraft={roomSettingsFilterDraft}
+          onFilterChange={setRoomSettingsFilterDraft}
           roomSettingsPasswordDraft={roomSettingsPasswordDraft}
           onPasswordChange={setRoomSettingsPasswordDraft}
           roomSettingsMembersDraft={roomSettingsMembersDraft}
@@ -2809,6 +3056,14 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
         />
       )}
 
+      {gamesModalOpen && (
+        <GamePickerModal
+          mode={selectedContact ? 'dm' : 'room'}
+          onStartGame={(kind, custom) => void startChatGame(kind, custom)}
+          onClose={() => setGamesModalOpen(false)}
+        />
+      )}
+
       {pendingImage && (
         <ImageSendModal
           previewUrl={pendingImage.previewUrl}
@@ -2824,7 +3079,6 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
         (viewedImage.viewOnce ? (
           <ViewOnceLightbox
             media={viewedImage}
-            viewerUsername={user.username}
             onConsume={consumeViewOnceMedia}
             onClose={() => setViewedImage(null)}
           />

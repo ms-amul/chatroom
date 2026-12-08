@@ -241,6 +241,11 @@ export default function ChatSidebar({
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-1.5 truncate text-sm font-medium">
                       {room.name}
+                      {room.roomType === 'scribble' && (
+                        <span className="rounded-md border border-amber-300/30 bg-amber-400/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-amber-200">
+                          Scribble
+                        </span>
+                      )}
                       {(room.visibility === 'private' || room.requiresPassword) && <LockKeyhole className="h-3 w-3 shrink-0 text-[#a88b69]" />}
                     </span>
                     <span className="mt-0.5 block truncate text-[10px] text-[#817c75]">
@@ -248,7 +253,7 @@ export default function ChatSidebar({
                     </span>
                   </span>
                 </button>
-                {hasAdminAccess(user) && !room.isDefault && !room.isStaff && (
+                {hasAdminAccess(user) && !room.isDefault && !room.isStaff && !room.isAdult && (
                   <button
                     type="button"
                     onClick={() => onDeleteRoom(room)}

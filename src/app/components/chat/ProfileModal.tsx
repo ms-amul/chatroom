@@ -272,8 +272,9 @@ export default function ProfileModal({
                             key={value}
                             type="button"
                             aria-pressed={selected}
+                            data-selected={selected}
                             onClick={() => onGenderDraftChange(current => (current === value ? '' : value))}
-                            className={`h-9 rounded-xl border text-xs font-medium transition-colors ${
+                            className={`profile-gender-btn h-9 rounded-xl border text-xs font-medium transition-colors ${
                               selected
                                 ? 'border-amber-300/45 bg-amber-300/[.1] text-amber-200'
                                 : 'border-white/[.08] bg-[#171b20] text-[#9c958c] hover:bg-white/[.04]'
@@ -287,7 +288,7 @@ export default function ProfileModal({
                   </div>
                   <div>
                     <span className="mb-1.5 block text-[11px] font-medium text-[#c5bfb7]">Availability status</span>
-                    <div className="relative grid grid-cols-3 rounded-xl border border-white/[0.08] bg-[#171b20] p-1">
+                    <div className="profile-status-track relative grid grid-cols-3 rounded-xl border border-white/[0.08] bg-[#171b20] p-1">
                       {(() => {
                         const activeIndex = Math.max(
                           0,
@@ -297,8 +298,9 @@ export default function ProfileModal({
                         return (
                           <span
                             aria-hidden="true"
+                            data-status={activeOption.value}
                             style={{ transform: `translateX(${activeIndex * 100}%)` }}
-                            className={`pointer-events-none absolute inset-y-1 left-1 w-[calc((100%-0.5rem)/3)] rounded-lg border transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${activeOption.bubbleClass}`}
+                            className={`profile-status-bubble pointer-events-none absolute inset-y-1 left-1 w-[calc((100%-0.5rem)/3)] rounded-lg border transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${activeOption.bubbleClass}`}
                           />
                         );
                       })()}
@@ -309,8 +311,10 @@ export default function ProfileModal({
                             key={option.value}
                             type="button"
                             aria-pressed={selected}
+                            data-selected={selected}
+                            data-status={option.value}
                             onClick={() => onStatusDraftChange(option.value)}
-                            className={`relative z-10 flex h-8 items-center justify-center gap-1.5 rounded-lg text-xs font-medium transition-colors ${
+                            className={`profile-status-btn relative z-10 flex h-8 items-center justify-center gap-1.5 rounded-lg text-xs font-medium transition-colors ${
                               selected ? option.activeTextClass : 'text-[#9c958c] hover:text-[#d8d1c7]'
                             }`}
                           >
@@ -348,12 +352,12 @@ export default function ProfileModal({
                       className={`flex h-10 w-full items-center justify-between gap-2 rounded-xl border px-3 text-xs font-medium transition-colors ${
                         notifPermission === 'granted'
                           ? 'push-notif-allowed border-emerald-400/35 bg-emerald-500/15 text-emerald-300'
-                          : 'border-white/[0.09] bg-white/[0.03] text-[#d8cfc4] hover:border-amber-300/35 hover:bg-amber-300/[0.06]'
+                          : 'push-notif-default border-white/[0.09] bg-white/[0.03] text-[#d8cfc4] hover:border-amber-300/35 hover:bg-amber-300/[0.06]'
                       }`}
                     >
                       <span className="flex items-center gap-2">
                         {notifPermission === 'granted' ? (
-                          <Check className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                          <Check className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
                         ) : (
                           <Bell className="h-3.5 w-3.5 shrink-0 text-[#efa64b]" />
                         )}
@@ -365,11 +369,15 @@ export default function ProfileModal({
                               : 'Enable push notifications'}
                         </span>
                       </span>
-                      <span className={`text-[10px] ${notifPermission === 'granted' ? 'text-emerald-300/80' : 'text-[#9b948b]'}`}>
+                      <span className={`push-notif-meta text-[10px] ${notifPermission === 'granted' ? 'text-emerald-300/80' : 'text-[#9b948b]'}`}>
                         {notifPermission === 'granted' ? 'Active' : 'Prompt'}
                       </span>
                     </button>
-                    {notifPromptNote && <p className="mt-1.5 text-[10px] leading-4 text-[#b39d82]">{notifPromptNote}</p>}
+                    {notifPromptNote && (
+                      <p role="status" className="mt-2 rounded-xl border border-amber-300/25 bg-amber-400/[0.08] px-3 py-2 text-[10px] leading-4 text-[#8b867f]">
+                        {notifPromptNote}
+                      </p>
+                    )}
                   </div>
                   {profileError && (
                     <p role="alert" className="text-xs text-rose-300">

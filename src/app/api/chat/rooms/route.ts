@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { getRequestUser } from '@/lib/auth';
 import { hasAdminAccess } from '@/lib/badges';
 import { connectDB } from '@/lib/mongodb';
-import { ensureLoungeMembership, ensureStaffRoomMembership, hasValidRoomPass, type RoomPassLike } from '@/lib/chatRooms';
+import { ensureAdultRoomMembership, ensureLoungeMembership, ensureStaffRoomMembership, hasValidRoomPass, type RoomPassLike } from '@/lib/chatRooms';
 import { getCachedPresenceSnapshot } from '@/lib/presenceCache';
 import ChatRoom from '@/models/ChatRoom';
 
@@ -16,11 +16,13 @@ const createSchema = z.object({
   name: z.string().trim().min(2).max(48),
   description: z.string().trim().max(180).optional().default(''),
   visibility: z.enum(['public', 'private']).default('public'),
+  roomType: z.enum(['chat', 'scribble']).optional().default('chat'),
   icon: iconSchema.default('hash'),
   password: z.string().max(72).optional().default(''),
   bannerText: z.string().trim().max(180).optional().default(''),
   bannerImageUrl: imageUrlSchema.optional().default(''),
-  notificationsEnabled: z.boolean().optional().default(false)
+  notificationsEnabled: z.boolean().optional().default(false),
+  profanityFilterEnabled: z.boolean().optional().default(false)
 }).superRefine((room, context) => {
   if (room.visibility === 'private' && room.password.length < 4) context.addIssue({ code: 'custom', path: ['password'], message: 'Private rooms need a password of at least 4 characters.' });
 });
@@ -34,7 +36,10 @@ interface SerializableRoom extends RoomPassLike {
   members: mongoose.Types.ObjectId[];
   isDefault?: boolean;
   isStaff?: boolean;
+  isAdult?: boolean;
+  roomType?: 'chat' | 'scribble';
   notificationsEnabled?: boolean;
+  profanityFilterEnabled?: boolean;
   bannerText?: string;
   bannerImageUrl?: string;
 }
@@ -48,7 +53,10 @@ function serializeRoom(room: SerializableRoom, userId: string, canManage: boolea
     onlineCount: room.members.filter(id => onlineIds.has(id.toString())).length,
     joined, requiresPassword: Boolean(room.passwordHash), isDefault: Boolean(room.isDefault),
     isStaff: Boolean(room.isStaff),
+    isAdult: Boolean(room.isAdult),
+    roomType: room.roomType === 'scribble' ? 'scribble' : 'chat',
     notificationsEnabled: !room.isDefault && Boolean(room.notificationsEnabled),
+    profanityFilterEnabled: Boolean(room.isDefault || room.profanityFilterEnabled),
     ...(canManage && room.isStaff ? { staffMemberIds: memberIds } : {}),
     canManage,
     bannerText: room.bannerText || '', bannerImageUrl: room.bannerImageUrl || ''
@@ -64,6 +72,7 @@ export async function GET(request: NextRequest) {
     const isAdmin = hasAdminAccess(current);
     await Promise.all([
       ensureLoungeMembership(userId.toString()),
+      ensureAdultRoomMembership(userId.toString()),
       ensureStaffRoomMembership(userId.toString(), isAdmin)
     ]);
     const rooms = await ChatRoom.find({ deletedAt: null }).select('+passwordHash').sort({ isDefault: -1, isStaff: -1, name: 1 }).lean();
@@ -88,8 +97,10 @@ export async function POST(request: NextRequest) {
     const now = new Date();
     const room = await ChatRoom.create({
       name: parsed.data.name, description: parsed.data.description, visibility: parsed.data.visibility,
+      roomType: parsed.data.roomType,
       icon: parsed.data.icon, bannerText: parsed.data.bannerText, bannerImageUrl: parsed.data.bannerImageUrl,
       notificationsEnabled: parsed.data.notificationsEnabled,
+      profanityFilterEnabled: parsed.data.profanityFilterEnabled,
       passwordHash,
       ...(passwordHash ? { passwordUpdatedAt: now, passwordPasses: [{ userId: adminId, grantedAt: now }] } : {}),
       invitedMembers: [], members: [adminId], createdBy: adminId

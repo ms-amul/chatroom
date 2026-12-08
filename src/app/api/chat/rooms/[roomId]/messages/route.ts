@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { getRequestUser } from '@/lib/auth';
 import { hasAdminAccess } from '@/lib/badges';
 import { hasValidRoomPass } from '@/lib/chatRooms';
+import { createInitialGameState, sanitizeGameForClient, type ChatGameKind, type ChatGameState } from '@/lib/games';
 import { deleteStoredMediaAssets, hydrateMessageMedia, type StoredMediaMeta } from '@/lib/mediaStorage';
 import { connectDB } from '@/lib/mongodb';
 import { broadcastRoomMessage, broadcastRoomMessageDeleted } from '@/lib/realtimeHub';
@@ -20,6 +21,13 @@ const messageSchema = z.object({
   text: z.string().trim().max(2000).optional(),
   mediaId: z.string().trim().optional(),
   replyTo: z.unknown().optional(),
+  game: z
+    .object({
+      kind: z.enum(['dice', 'scramble', 'trivia', 'poll']),
+      question: z.string().trim().max(140).optional(),
+      options: z.array(z.string().trim().max(60)).max(4).optional(),
+    })
+    .optional(),
 });
 
 async function authorize(request: NextRequest, roomId: string) {
@@ -64,6 +72,7 @@ export async function GET(request: NextRequest, { params }: Context) {
         senderUsername: item.senderUsername,
         text: item.text || '',
         ...(hydratedMedia ? { media: hydratedMedia } : {}),
+        ...(item.game ? { game: sanitizeGameForClient(item.game as ChatGameState) } : {}),
         replyTo: sanitizeReplyTo(item.replyTo),
         sentAt: item.sentAt.toISOString(),
       };
@@ -108,8 +117,18 @@ export async function POST(request: NextRequest, { params }: Context) {
     };
   }
 
-  if (!text && !mediaMeta) {
-    return NextResponse.json({ error: 'Messages must contain text or media.' }, { status: 400 });
+  let gameState: ChatGameState | null = null;
+  if (parsed.data.game) {
+    gameState = createInitialGameState(
+      parsed.data.game.kind as ChatGameKind,
+      { id: access.current!._id.toString(), username: access.current!.username },
+      null,
+      { question: parsed.data.game.question, options: parsed.data.game.options }
+    );
+  }
+
+  if (!text && !mediaMeta && !gameState) {
+    return NextResponse.json({ error: 'Messages must contain text, media, or a game.' }, { status: 400 });
   }
 
   const replyTo = sanitizeReplyTo(parsed.data.replyTo);
@@ -119,6 +138,7 @@ export async function POST(request: NextRequest, { params }: Context) {
     senderUsername: access.current!.username,
     text,
     ...(mediaMeta ? { media: mediaMeta } : {}),
+    ...(gameState ? { game: gameState } : {}),
     replyTo,
   });
 
@@ -129,6 +149,7 @@ export async function POST(request: NextRequest, { params }: Context) {
     senderUsername: item.senderUsername,
     text: item.text || '',
     ...(hydratedMedia ? { media: hydratedMedia } : {}),
+    ...(item.game ? { game: sanitizeGameForClient(item.game as ChatGameState) } : {}),
     replyTo: sanitizeReplyTo(item.replyTo),
     sentAt: item.sentAt.toISOString(),
   };

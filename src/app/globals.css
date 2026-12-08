@@ -272,6 +272,69 @@ html[data-theme="light"] .push-notif-allowed {
   border-color: #7fd4a8 !important;
   color: #14693d !important;
 }
+html[data-theme="light"] .push-notif-allowed .push-notif-meta {
+  color: #15803d !important;
+}
+html[data-theme="light"] .push-notif-default {
+  background: #f3f5f8 !important;
+  border-color: #d6dde5 !important;
+  color: #29313a !important;
+}
+html[data-theme="light"] .push-notif-default:hover {
+  background: #fdf6ec !important;
+  border-color: rgba(183, 120, 69, 0.45) !important;
+}
+html[data-theme="light"] .push-notif-meta {
+  color: #64707d !important;
+}
+html[data-theme="light"] .profile-gender-btn {
+  background: #f3f5f8 !important;
+  border-color: #d6dde5 !important;
+  color: #4b5563 !important;
+}
+html[data-theme="light"] .profile-gender-btn:hover {
+  background: #e8edf2 !important;
+  color: #1f2937 !important;
+}
+html[data-theme="light"] .profile-gender-btn[data-selected="true"] {
+  background: #fef3c7 !important;
+  border-color: #d97706 !important;
+  color: #92400e !important;
+}
+html[data-theme="light"] .profile-status-track {
+  background: #f3f5f8 !important;
+  border-color: #d6dde5 !important;
+}
+html[data-theme="light"] .profile-status-btn {
+  color: #525d68 !important;
+}
+html[data-theme="light"] .profile-status-btn:hover {
+  color: #1f2937 !important;
+}
+html[data-theme="light"] .profile-status-btn[data-status="free"][data-selected="true"] {
+  color: #065f46 !important;
+}
+html[data-theme="light"] .profile-status-btn[data-status="offline"][data-selected="true"] {
+  color: #334155 !important;
+}
+html[data-theme="light"] .profile-status-btn[data-status="dnd"][data-selected="true"] {
+  color: #9f1239 !important;
+}
+html[data-theme="light"] .profile-status-bubble[data-status="free"] {
+  background: #d1fae5 !important;
+  border-color: #10b981 !important;
+  box-shadow: 0 2px 8px rgba(16, 185, 129, 0.16) !important;
+}
+html[data-theme="light"] .profile-status-bubble[data-status="offline"] {
+  background: #e2e8f0 !important;
+  border-color: #94a3b8 !important;
+  box-shadow: 0 2px 8px rgba(100, 116, 139, 0.14) !important;
+}
+html[data-theme="light"] .profile-status-bubble[data-status="dnd"] {
+  background: #ffe4e6 !important;
+  border-color: #f43f5e !important;
+  box-shadow: 0 2px 8px rgba(244, 63, 94, 0.16) !important;
+}
 html[data-theme="light"] .reply-banner {
   background: #fdf6ec !important;
   border-color: rgba(183, 120, 69, 0.28) !important;

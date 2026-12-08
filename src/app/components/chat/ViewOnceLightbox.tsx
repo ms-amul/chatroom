@@ -6,16 +6,17 @@ import type { LiveMedia } from './types';
 
 interface ViewOnceLightboxProps {
   media: LiveMedia;
-  viewerUsername: string;
   onConsume: (mediaId: string) => void;
   onClose: () => void;
 }
 
 const VIEW_ONCE_SECONDS = 10;
 
-export default function ViewOnceLightbox({ media, viewerUsername, onConsume, onClose }: ViewOnceLightboxProps) {
+export default function ViewOnceLightbox({ media, onConsume, onClose }: ViewOnceLightboxProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const bitmapRef = useRef<ImageBitmap | null>(null);
   const consumedRef = useRef(false);
+  const hasLoadedRef = useRef(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [obscured, setObscured] = useState(false);
@@ -25,6 +26,10 @@ export default function ViewOnceLightbox({ media, viewerUsername, onConsume, onC
     if (!consumedRef.current) {
       consumedRef.current = true;
       onConsume(media.id);
+    }
+    if (bitmapRef.current) {
+      bitmapRef.current.close();
+      bitmapRef.current = null;
     }
     const canvas = canvasRef.current;
     if (canvas) {
@@ -49,37 +54,8 @@ export default function ViewOnceLightbox({ media, viewerUsername, onConsume, onC
           bitmap.close();
           return;
         }
-        const canvas = canvasRef.current;
-        if (canvas) {
-          const maxW = Math.min(window.innerWidth * 0.92, bitmap.width);
-          const maxH = Math.min(window.innerHeight * 0.78, bitmap.height);
-          const scale = Math.min(maxW / bitmap.width, maxH / bitmap.height, 1);
-          const drawW = Math.max(1, Math.round(bitmap.width * scale));
-          const drawH = Math.max(1, Math.round(bitmap.height * scale));
-          const dpr = Math.min(window.devicePixelRatio || 1, 2);
-          canvas.width = drawW * dpr;
-          canvas.height = drawH * dpr;
-          canvas.style.width = `${drawW}px`;
-          canvas.style.height = `${drawH}px`;
-          const ctx = canvas.getContext('2d');
-          if (ctx) {
-            ctx.scale(dpr, dpr);
-            ctx.drawImage(bitmap, 0, 0, drawW, drawH);
-            ctx.save();
-            ctx.globalAlpha = 0.14;
-            ctx.fillStyle = '#ffffff';
-            ctx.font = '600 12px system-ui, -apple-system, sans-serif';
-            ctx.rotate(-0.35);
-            const stamp = `@${viewerUsername} · VIEW ONCE`;
-            for (let y = -drawH; y < drawH * 2; y += 90) {
-              for (let x = -drawW; x < drawW * 2; x += 210) {
-                ctx.fillText(stamp, x, y);
-              }
-            }
-            ctx.restore();
-          }
-        }
-        bitmap.close();
+        bitmapRef.current = bitmap;
+        hasLoadedRef.current = true;
         setLoading(false);
       } catch (err) {
         if (!active || (err instanceof Error && err.name === 'AbortError')) return;
@@ -93,12 +69,40 @@ export default function ViewOnceLightbox({ media, viewerUsername, onConsume, onC
     return () => {
       active = false;
       controller.abort();
-      if (!consumedRef.current) {
+      if (bitmapRef.current) {
+        bitmapRef.current.close();
+        bitmapRef.current = null;
+      }
+      if (hasLoadedRef.current && !consumedRef.current) {
         consumedRef.current = true;
         onConsume(media.id);
       }
     };
-  }, [media.id, media.url, onConsume, viewerUsername]);
+  }, [media.id, media.url, onConsume]);
+
+  useEffect(() => {
+    if (loading || error || obscured) return;
+    const canvas = canvasRef.current;
+    const bitmap = bitmapRef.current;
+    if (!canvas || !bitmap) return;
+
+    const maxW = Math.min(window.innerWidth * 0.94, bitmap.width);
+    const maxH = Math.min(window.innerHeight * 0.84, bitmap.height);
+    const scale = Math.min(maxW / bitmap.width, maxH / bitmap.height, 1);
+    const drawW = Math.max(1, Math.round(bitmap.width * scale));
+    const drawH = Math.max(1, Math.round(bitmap.height * scale));
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = drawW * dpr;
+    canvas.height = drawH * dpr;
+    canvas.style.width = `${drawW}px`;
+    canvas.style.height = `${drawH}px`;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, drawW, drawH);
+      ctx.drawImage(bitmap, 0, 0, drawW, drawH);
+    }
+  }, [loading, error, obscured]);
 
   useEffect(() => {
     if (loading || error) return;
@@ -164,7 +168,7 @@ export default function ViewOnceLightbox({ media, viewerUsername, onConsume, onC
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Protected view-once image"
+      aria-label="View-once image"
       onContextMenu={event => event.preventDefault()}
       onDragStart={event => event.preventDefault()}
       className="protected-viewer fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/95 p-4"
@@ -195,7 +199,6 @@ export default function ViewOnceLightbox({ media, viewerUsername, onConsume, onC
       {loading ? (
         <div className="flex flex-col items-center gap-3 text-xs text-[#b8b1a7]">
           <LoaderCircle className="h-6 w-6 animate-spin text-[#efa64b]" />
-          <span>Opening protected image…</span>
         </div>
       ) : error ? (
         <div className="max-w-xs rounded-2xl border border-rose-400/25 bg-rose-500/10 p-5 text-center text-xs text-rose-200">
@@ -203,22 +206,15 @@ export default function ViewOnceLightbox({ media, viewerUsername, onConsume, onC
           <p>{error}</p>
         </div>
       ) : obscured ? (
-        <div className="max-w-xs rounded-2xl border border-amber-400/25 bg-[#161a20] p-5 text-center text-xs text-[#e7e1d9]">
-          <ShieldAlert className="mx-auto mb-2 h-6 w-6 text-amber-400" />
-          <p>Protected content hidden while window is inactive.</p>
-        </div>
+        <div className="h-40 w-40 rounded-2xl bg-black" />
       ) : (
         <canvas
           ref={canvasRef}
           onContextMenu={event => event.preventDefault()}
           onDragStart={event => event.preventDefault()}
-          className="pointer-events-none max-h-[80dvh] max-w-[92vw] rounded-2xl border border-white/10 shadow-2xl"
+          className="pointer-events-none max-h-[84dvh] max-w-[94vw] rounded-2xl border border-white/10 shadow-2xl"
         />
       )}
-
-      <p className="mt-4 text-[10px] text-[#8b867f]">
-        Screenshots & downloads disabled · Permanently erased when closed
-      </p>
     </div>
   );
 }

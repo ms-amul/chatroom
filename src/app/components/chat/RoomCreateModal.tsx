@@ -1,12 +1,14 @@
 'use client';
 
 import type { FormEvent } from 'react';
-import { X } from 'lucide-react';
+import { Brush, X } from 'lucide-react';
 import { RoomGlyph, roomIconLabels, roomIcons, type RoomIconKey } from './types';
 
 interface RoomCreateModalProps {
   roomNameDraft: string;
   onRoomNameChange: (value: string) => void;
+  roomTypeDraft: 'chat' | 'scribble';
+  onRoomTypeChange: (value: 'chat' | 'scribble') => void;
   roomIconDraft: RoomIconKey;
   onRoomIconChange: (icon: RoomIconKey) => void;
   roomPrivateDraft: boolean;
@@ -19,6 +21,8 @@ interface RoomCreateModalProps {
   onRoomBannerImageChange: (value: string) => void;
   roomNotificationsDraft: boolean;
   onRoomNotificationsChange: (checked: boolean) => void;
+  roomFilterDraft: boolean;
+  onRoomFilterChange: (checked: boolean) => void;
   roomCreateError: string;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   onClose: () => void;
@@ -27,6 +31,8 @@ interface RoomCreateModalProps {
 export default function RoomCreateModal({
   roomNameDraft,
   onRoomNameChange,
+  roomTypeDraft,
+  onRoomTypeChange,
   roomIconDraft,
   onRoomIconChange,
   roomPrivateDraft,
@@ -39,6 +45,8 @@ export default function RoomCreateModal({
   onRoomBannerImageChange,
   roomNotificationsDraft,
   onRoomNotificationsChange,
+  roomFilterDraft,
+  onRoomFilterChange,
   roomCreateError,
   onSubmit,
   onClose,
@@ -103,6 +111,27 @@ export default function RoomCreateModal({
               ))}
             </div>
           </fieldset>
+          <label className="flex cursor-pointer items-center justify-between gap-2.5 rounded-xl border border-white/[.07] bg-white/[.02] p-3 text-xs text-[#d4cdc4]">
+            <span className="flex items-center gap-2.5">
+              <input
+                type="checkbox"
+                checked={roomTypeDraft === 'scribble'}
+                onChange={event => onRoomTypeChange(event.target.checked ? 'scribble' : 'chat')}
+                className="accent-orange-400"
+              />
+              <Brush className="h-3.5 w-3.5 text-[#efa64b]" />
+              <span>Scribble game room (draw & guess, no chat)</span>
+            </span>
+          </label>
+          <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-white/[.07] bg-white/[.02] p-3 text-xs text-[#d4cdc4]">
+            <input
+              type="checkbox"
+              checked={roomFilterDraft}
+              onChange={event => onRoomFilterChange(event.target.checked)}
+              className="accent-orange-400"
+            />
+            Enable respectful language filter (blocks adult/abusive words)
+          </label>
           <label className="flex items-center gap-2.5 rounded-xl border border-white/[.07] bg-white/[.02] p-3 text-xs text-[#d4cdc4]">
             <input
               type="checkbox"

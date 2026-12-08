@@ -18,6 +18,8 @@ interface RoomSettingsModalProps {
   onBannerImageChange: (value: string) => void;
   roomSettingsNotificationsDraft: boolean;
   onNotificationsChange: (checked: boolean) => void;
+  roomSettingsFilterDraft: boolean;
+  onFilterChange: (checked: boolean) => void;
   roomSettingsPasswordDraft: string;
   onPasswordChange: (value: string) => void;
   roomSettingsMembersDraft: string[];
@@ -41,6 +43,8 @@ export default function RoomSettingsModal({
   onBannerImageChange,
   roomSettingsNotificationsDraft,
   onNotificationsChange,
+  roomSettingsFilterDraft,
+  onFilterChange,
   roomSettingsPasswordDraft,
   onPasswordChange,
   roomSettingsMembersDraft,
@@ -180,20 +184,36 @@ export default function RoomSettingsModal({
           )}
 
           {!selectedRoom.isDefault && (
-            <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-white/[.07] bg-white/[.02] p-3 text-xs text-[#d4cdc4]">
-              <span>
-                <span className="block font-medium">Room chat notifications</span>
-                <span className="mt-0.5 block text-[10px] text-[#8b867f]">
-                  Ring bell and alert members when new messages arrive here
+            <>
+              <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-white/[.07] bg-white/[.02] p-3 text-xs text-[#d4cdc4]">
+                <span>
+                  <span className="block font-medium">Room chat notifications</span>
+                  <span className="mt-0.5 block text-[10px] text-[#8b867f]">
+                    Ring bell and alert members when new messages arrive here
+                  </span>
                 </span>
-              </span>
-              <input
-                type="checkbox"
-                checked={roomSettingsNotificationsDraft}
-                onChange={event => onNotificationsChange(event.target.checked)}
-                className="h-4 w-4 shrink-0 accent-orange-400"
-              />
-            </label>
+                <input
+                  type="checkbox"
+                  checked={roomSettingsNotificationsDraft}
+                  onChange={event => onNotificationsChange(event.target.checked)}
+                  className="h-4 w-4 shrink-0 accent-orange-400"
+                />
+              </label>
+              <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-white/[.07] bg-white/[.02] p-3 text-xs text-[#d4cdc4]">
+                <span>
+                  <span className="block font-medium">Respectful language filter</span>
+                  <span className="mt-0.5 block text-[10px] text-[#8b867f]">
+                    Block adult words and abuses (EN / HI / TE) client-side before sending
+                  </span>
+                </span>
+                <input
+                  type="checkbox"
+                  checked={roomSettingsFilterDraft}
+                  onChange={event => onFilterChange(event.target.checked)}
+                  className="h-4 w-4 shrink-0 accent-orange-400"
+                />
+              </label>
+            </>
           )}
 
           {!selectedRoom.isStaff && selectedRoom.visibility === 'private' && (

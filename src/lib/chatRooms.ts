@@ -44,7 +44,15 @@ export async function ensureLoungeMembership(userId: string) {
   let lounge = await ChatRoom.findOne({ isDefault: true }).select('_id members');
   if (!lounge) {
     try {
-      lounge = await ChatRoom.create({ name: 'Lounge', description: 'A room for everyone.', visibility: 'public', members: [memberId], createdBy: memberId, isDefault: true });
+      lounge = await ChatRoom.create({
+        name: 'Lounge',
+        description: 'A room for everyone.',
+        visibility: 'public',
+        profanityFilterEnabled: true,
+        members: [memberId],
+        createdBy: memberId,
+        isDefault: true,
+      });
     } catch (error) {
       if ((error as { code?: number }).code !== 11000) throw error;
       lounge = await ChatRoom.findOne({ isDefault: true }).select('_id members');
@@ -55,6 +63,33 @@ export async function ensureLoungeMembership(userId: string) {
     await ChatRoom.updateOne({ _id: lounge._id }, { $addToSet: { members: memberId } });
   }
   return lounge;
+}
+
+export async function ensureAdultRoomMembership(userId: string) {
+  await connectDB();
+  const memberId = new mongoose.Types.ObjectId(userId);
+  let adultRoom = await ChatRoom.findOne({ isAdult: true }).select('_id members');
+  if (!adultRoom) {
+    try {
+      adultRoom = await ChatRoom.create({
+        name: 'Adult Room',
+        description: 'Unfiltered space for 18+ banter.',
+        visibility: 'public',
+        icon: 'heart',
+        profanityFilterEnabled: false,
+        members: [memberId],
+        createdBy: memberId,
+        isAdult: true,
+      });
+    } catch (error) {
+      if ((error as { code?: number }).code !== 11000) throw error;
+      adultRoom = await ChatRoom.findOne({ isAdult: true }).select('_id members');
+    }
+  }
+  if (adultRoom && !adultRoom.members.some((id: mongoose.Types.ObjectId) => id.toString() === userId)) {
+    await ChatRoom.updateOne({ _id: adultRoom._id }, { $addToSet: { members: memberId } });
+  }
+  return adultRoom;
 }
 
 export async function ensureStaffRoomMembership(userId: string, isAdmin: boolean) {

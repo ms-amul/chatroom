@@ -18,7 +18,8 @@ const updateSchema = z.object({
   bannerImageUrl: z.string().trim().max(500).refine(value => !value || /^https:\/\//i.test(value), 'Use an HTTPS image link.').optional(),
   password: z.string().min(4, 'Room password must be at least 4 characters.').max(72).optional(),
   memberIds: z.array(z.string()).max(500).optional(),
-  notificationsEnabled: z.boolean().optional()
+  notificationsEnabled: z.boolean().optional(),
+  profanityFilterEnabled: z.boolean().optional()
 });
 
 export async function POST(request: NextRequest, { params }: Context) {
@@ -87,10 +88,13 @@ export async function PATCH(request: NextRequest, { params }: Context) {
   await connectDB();
   const existingRoom = await ChatRoom.findOne({ _id: roomId, deletedAt: null }).select('isDefault');
   if (!existingRoom) return NextResponse.json({ error: 'Room not found.' }, { status: 404 });
-  const { password, memberIds, notificationsEnabled, ...restUpdates } = parsed.data;
+  const { password, memberIds, notificationsEnabled, profanityFilterEnabled, ...restUpdates } = parsed.data;
   const updates: Record<string, unknown> = { ...restUpdates };
   if (notificationsEnabled !== undefined && !existingRoom.isDefault) {
     updates.notificationsEnabled = notificationsEnabled;
+  }
+  if (profanityFilterEnabled !== undefined && !existingRoom.isDefault) {
+    updates.profanityFilterEnabled = profanityFilterEnabled;
   }
   if (password) {
     const now = new Date();
@@ -120,8 +124,10 @@ export async function PATCH(request: NextRequest, { params }: Context) {
     room: {
       id: String(room._id), name: room.name, description: room.description || '', visibility: room.visibility,
       icon: room.icon || 'hash', memberCount, joined: true, requiresPassword: Boolean(room.passwordHash),
-      isDefault: Boolean(room.isDefault), isStaff: Boolean(room.isStaff),
+      isDefault: Boolean(room.isDefault), isStaff: Boolean(room.isStaff), isAdult: Boolean(room.isAdult),
+      roomType: room.roomType === 'scribble' ? 'scribble' : 'chat',
       notificationsEnabled: !room.isDefault && Boolean(room.notificationsEnabled),
+      profanityFilterEnabled: Boolean(room.isDefault || room.profanityFilterEnabled),
       ...(room.isStaff ? { staffMemberIds: nextMemberIds } : {}),
       canManage: true, bannerText: room.bannerText || '', bannerImageUrl: room.bannerImageUrl || ''
     }
@@ -135,7 +141,7 @@ export async function DELETE(request: NextRequest, { params }: Context) {
   const { roomId } = await params;
   if (!mongoose.isValidObjectId(roomId)) return NextResponse.json({ error: 'Invalid room.' }, { status: 400 });
   await connectDB();
-  const result = await ChatRoom.updateOne({ _id: roomId, isDefault: false, isStaff: { $ne: true }, deletedAt: null }, { $set: { deletedAt: new Date() } });
+  const result = await ChatRoom.updateOne({ _id: roomId, isDefault: false, isStaff: { $ne: true }, isAdult: { $ne: true }, deletedAt: null }, { $set: { deletedAt: new Date() } });
   if (!result.modifiedCount) return NextResponse.json({ error: 'Room not found or default rooms cannot be deleted.' }, { status: 404 });
   return NextResponse.json({ success: true });
 }

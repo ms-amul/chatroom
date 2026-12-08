@@ -1,5 +1,6 @@
 import { BookOpen, Code2, Coffee, Gamepad2, Hash, Heart, Music2, Sparkles } from 'lucide-react';
 import type { ChatroomUser } from '@/app/components/AuthPanel';
+import type { ChatGameState } from '@/lib/games';
 import type { UserGender, UserStatus } from '@/lib/profile';
 import type { ReplyQuote } from '@/lib/reply';
 
@@ -65,6 +66,7 @@ export interface ChatMessage {
   effect?: string;
   expiresAt?: string;
   media?: LiveMedia;
+  game?: ChatGameState;
   youtube?: SharedYouTube;
 }
 
@@ -104,7 +106,10 @@ export interface ChatRoomInfo {
   requiresPassword: boolean;
   isDefault: boolean;
   isStaff?: boolean;
+  isAdult?: boolean;
+  roomType?: 'chat' | 'scribble';
   notificationsEnabled?: boolean;
+  profanityFilterEnabled?: boolean;
   staffMemberIds?: string[];
   canManage: boolean;
   bannerText: string;

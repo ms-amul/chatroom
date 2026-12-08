@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import { NextRequest, NextResponse } from 'next/server';
 import { getRequestUser } from '@/lib/auth';
 import { hasAdminAccess } from '@/lib/badges';
+import { createInitialGameState, sanitizeGameForClient, type ChatGameKind, type ChatGameState } from '@/lib/games';
 import {
   ALLOWED_EFFECT_EMOJIS,
   EFFECT_MESSAGE_TTL_MS,
@@ -26,6 +27,7 @@ interface ChatMessageRecord {
   text: string;
   effect?: string;
   media?: StoredMediaMeta | null;
+  game?: ChatGameState | null;
   replyTo?: ReplyQuote | null;
   sentAt: Date;
   expiresAt?: Date;
@@ -39,7 +41,7 @@ async function getConversationAccess(request: NextRequest, peerId: string) {
   }
 
   await connectDB();
-  const peer = await User.findById(peerId).select('_id status');
+  const peer = await User.findById(peerId).select('_id status username');
   if (!peer) return { response: NextResponse.json({ error: 'User not found.' }, { status: 404 }) };
   return { currentUser, peer };
 }
@@ -73,6 +75,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         text: message.text || '',
         ...(message.effect ? { effect: message.effect } : {}),
         ...(message.media ? { media: hydrateMessageMedia(message.media) } : {}),
+        ...(message.game ? { game: sanitizeGameForClient(message.game) } : {}),
         replyTo: sanitizeReplyTo(message.replyTo),
         sentAt: message.sentAt,
         ...(message.expiresAt ? { expiresAt: message.expiresAt.toISOString() } : {}),
@@ -148,8 +151,17 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       };
     }
 
-    if (!text && !validEffect && !mediaMeta) {
-      return NextResponse.json({ error: 'Messages must contain text, media, or an effect.' }, { status: 400 });
+    let gameState: ChatGameState | null = null;
+    if (body.game && typeof body.game.kind === 'string' && ['tictactoe', 'rps', 'dice', 'coin'].includes(body.game.kind)) {
+      gameState = createInitialGameState(
+        body.game.kind as ChatGameKind,
+        { id: access.currentUser!._id.toString(), username: access.currentUser!.username },
+        { id: access.peer!._id.toString(), username: access.peer!.username || 'Member' }
+      );
+    }
+
+    if (!text && !validEffect && !mediaMeta && !gameState) {
+      return NextResponse.json({ error: 'Messages must contain text, media, a game, or an effect.' }, { status: 400 });
     }
 
     const replyTo = sanitizeReplyTo(body.replyTo);
@@ -162,6 +174,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       text: validEffect ? validEffect : text,
       ...(validEffect ? { effect: validEffect } : {}),
       ...(mediaMeta ? { media: mediaMeta } : {}),
+      ...(gameState ? { game: gameState } : {}),
       replyTo,
       ...(expiresAt ? { expiresAt } : {}),
     });
@@ -175,6 +188,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       text: stored.text || '',
       ...(stored.effect ? { effect: stored.effect } : {}),
       ...(hydratedMedia ? { media: hydratedMedia } : {}),
+      ...(stored.game ? { game: sanitizeGameForClient(stored.game) } : {}),
       replyTo: sanitizeReplyTo(stored.replyTo),
       sentAt: stored.sentAt.toISOString(),
       ...(stored.expiresAt ? { expiresAt: stored.expiresAt.toISOString() } : {}),
