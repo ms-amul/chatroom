@@ -93,7 +93,7 @@ export async function POST(request: NextRequest, { params }: Context) {
       ownerId: access.current!._id,
       roomId: access.room!._id,
       expiresAt: { $gt: new Date() },
-    }).select('_id kind mimeType name expiresAt');
+    }).select('_id kind mimeType name expiresAt viewOnce');
     if (!asset) {
       return NextResponse.json({ error: 'Media attachment was not found or expired.' }, { status: 404 });
     }
@@ -103,6 +103,8 @@ export async function POST(request: NextRequest, { params }: Context) {
       mimeType: asset.mimeType,
       name: asset.name,
       expiresAt: asset.expiresAt,
+      viewOnce: Boolean(asset.viewOnce),
+      viewOnceConsumed: false,
     };
   }
 

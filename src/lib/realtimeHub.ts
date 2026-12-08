@@ -98,6 +98,28 @@ export function broadcastDirectConversationCleared(userA: string, userB: string)
   }
 }
 
+export function broadcastUserStatus(userId: string, status: 'free' | 'offline' | 'dnd') {
+  for (const peer of localPeers.values()) {
+    sendSocketEvent(peer.socket, { type: 'user:status', userId, status });
+  }
+}
+
+export function broadcastDirectViewOnceConsumed(senderId: string, recipientId: string, mediaId: string) {
+  for (const peer of localPeers.values()) {
+    if (peer.userId === senderId || peer.userId === recipientId) {
+      sendSocketEvent(peer.socket, { type: 'chat:view-once:consumed', peerIds: [senderId, recipientId], mediaId });
+    }
+  }
+}
+
+export function broadcastRoomViewOnceConsumed(roomId: string, mediaId: string) {
+  for (const peer of localPeers.values()) {
+    if (peer.joinedRooms.has(roomId)) {
+      sendSocketEvent(peer.socket, { type: 'room:view-once:consumed', roomId, mediaId });
+    }
+  }
+}
+
 export function broadcastWallCleared() {
   for (const peer of localPeers.values()) {
     sendSocketEvent(peer.socket, { type: 'rooms:cleared' });

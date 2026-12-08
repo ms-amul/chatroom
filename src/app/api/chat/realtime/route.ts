@@ -312,6 +312,27 @@ export async function GET(request: NextRequest) {
 
         try {
           await connectDB();
+          const recipient = await User.findById(recipientId).select('_id status').lean() as { _id: mongoose.Types.ObjectId; status?: string } | null;
+          if (!recipient) {
+            send(socket, { type: 'chat:sent', clientId, success: false, error: 'User not found.' });
+            return;
+          }
+          if (recipient.status === 'dnd') {
+            const peerSentFirst = await ChatMessage.exists({
+              senderId: recipient._id,
+              recipientId: user.id,
+              expiresAt: { $gt: new Date() },
+            });
+            if (!peerSentFirst) {
+              send(socket, {
+                type: 'chat:sent',
+                clientId,
+                success: false,
+                error: 'This user is on DND. Ask them in the Lounge first — that is the only way to contact them until they message you here.',
+              });
+              return;
+            }
+          }
           await ChatMessage.create({ senderId: user.id, senderUsername: user.username, recipientId, text });
           send(socket, { type: 'chat:sent', clientId, success: true });
         } catch (error) {

@@ -7,6 +7,8 @@ const MediaMetaSchema = new mongoose.Schema(
     mimeType: { type: String, required: true },
     name: { type: String, default: '' },
     expiresAt: { type: Date, required: true },
+    viewOnce: { type: Boolean, default: false },
+    viewOnceConsumed: { type: Boolean, default: false },
   },
   { _id: false }
 );

@@ -9,11 +9,11 @@ export async function GET(request: NextRequest) {
     const user = await getRequestUser(request);
     if (!user) return NextResponse.json({ user: null }, { status: 401 });
     await connectDB();
-    const profile = await User.findById(user._id).select('profileImage gender badges dateOfBirth');
+    const profile = await User.findById(user._id).select('profileImage gender status badges dateOfBirth');
     return NextResponse.json({
       user: {
         id: user._id.toString(), username: user.username, role: user.role,
-        profileImage: profile?.profileImage || '', gender: profile?.gender || '', badges: profile?.badges || [],
+        profileImage: profile?.profileImage || '', gender: profile?.gender || '', status: profile?.status || 'free', badges: profile?.badges || [],
         dateOfBirth: dateOnly(profile?.dateOfBirth)
       }
     });

@@ -9,6 +9,9 @@ export function isAllowedProfileImage(value: string): boolean {
 export const profileImageSchema = z.string().trim().max(500).refine(isAllowedProfileImage, 'Use an http, https, or built-in avatar image.');
 export const genderSchema = z.enum(['male', 'female', 'trans', 'other', '']);
 export type UserGender = z.infer<typeof genderSchema>;
+export const USER_STATUSES = ['free', 'offline', 'dnd'] as const;
+export const statusSchema = z.enum(USER_STATUSES);
+export type UserStatus = z.infer<typeof statusSchema>;
 export const dateOfBirthSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value => {
   const date = new Date(value + 'T00:00:00.000Z');
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;

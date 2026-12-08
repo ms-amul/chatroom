@@ -83,12 +83,14 @@ export default function ChatSidebar({
   onDeleteChat,
   onOpenLogoutConfirm,
 }: ChatSidebarProps) {
-  const onlineVisibleContacts = peopleTab === 'all' ? visibleContacts.filter(contact => onlineIds.has(contact.id)) : [];
-  const offlineVisibleContacts = peopleTab === 'all' ? visibleContacts.filter(contact => !onlineIds.has(contact.id)) : [];
+  const isEffectiveOnline = (contact: Contact) => onlineIds.has(contact.id) && contact.status !== 'offline';
+  const onlineVisibleContacts = peopleTab === 'all' ? visibleContacts.filter(isEffectiveOnline) : [];
+  const offlineVisibleContacts = peopleTab === 'all' ? visibleContacts.filter(contact => !isEffectiveOnline(contact)) : [];
 
   const renderContactRow = (contact: Contact, isOnline: boolean, showOfflineLastSeen = false) => {
     const active = selectedId === contact.id;
     const isTyping = Boolean(typingUserIds?.has(contact.id));
+    const isDnd = isOnline && contact.status === 'dnd';
     return (
       <div
         key={contact.id}
@@ -105,9 +107,10 @@ export default function ChatSidebar({
         >
           <UserAvatar username={contact.username} src={contact.profileImage} gender={contact.gender} size="sm" />
           <span
+            title={isDnd ? 'Do not disturb' : isOnline ? 'Free' : 'Offline'}
             className={
               'absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-[#0f1216] ' +
-              (isOnline ? 'bg-emerald-400' : 'bg-[#77736d]')
+              (isDnd ? 'bg-rose-500' : isOnline ? 'bg-emerald-400' : 'bg-[#77736d]')
             }
           />
         </button>
@@ -119,6 +122,8 @@ export default function ChatSidebar({
             </span>
             {isTyping ? (
               <span className="mt-0.5 block truncate text-[10px] font-medium text-emerald-400">typing…</span>
+            ) : isDnd ? (
+              <span className="mt-0.5 block truncate text-[10px] font-medium text-rose-400/90">DND</span>
             ) : (
               showOfflineLastSeen &&
               !isOnline &&
@@ -325,7 +330,7 @@ export default function ChatSidebar({
                 )}
               </div>
             ) : (
-              visibleContacts.map(contact => renderContactRow(contact, onlineIds.has(contact.id)))
+              visibleContacts.map(contact => renderContactRow(contact, isEffectiveOnline(contact)))
             )}
           </div>
         )}

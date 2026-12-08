@@ -1,6 +1,6 @@
 'use client';
 
-import type { RefObject } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Bell, X } from 'lucide-react';
 import MemberBadges from '@/app/components/MemberBadges';
 import UserAvatar from '@/app/components/UserAvatar';
@@ -11,7 +11,8 @@ interface NotificationBellProps {
   unreadContacts: Contact[];
   unreadRooms: Array<{ room: ChatRoomInfo; summary: RoomNotificationSummary }>;
   contacts: Contact[];
-  hasHeader: boolean;
+  embedded?: boolean;
+  hasHeader?: boolean;
   notifOpen: boolean;
   notifContainerRef: RefObject<HTMLDivElement | null>;
   onlineIds: Set<string>;
@@ -27,7 +28,8 @@ export default function NotificationBell({
   unreadContacts,
   unreadRooms,
   contacts,
-  hasHeader,
+  embedded = false,
+  hasHeader = false,
   notifOpen,
   notifContainerRef,
   onlineIds,
@@ -39,25 +41,45 @@ export default function NotificationBell({
 }: NotificationBellProps) {
   const roomUnreadTotal = unreadRooms.reduce((sum, item) => sum + item.summary.unreadCount, 0);
   const totalCount = unreadTotal + roomUnreadTotal;
+  const [wobbling, setWobbling] = useState(false);
+  const prevCountRef = useRef(0);
+
+  useEffect(() => {
+    if (totalCount > prevCountRef.current) {
+      setWobbling(true);
+      const timer = window.setTimeout(() => setWobbling(false), 720);
+      prevCountRef.current = totalCount;
+      return () => window.clearTimeout(timer);
+    }
+    prevCountRef.current = totalCount;
+  }, [totalCount]);
+
   if (totalCount <= 0) return null;
 
   const contactById = new Map(contacts.map(contact => [contact.id, contact]));
 
   return (
-    <div ref={notifContainerRef} className={`absolute right-3 z-30 sm:right-5 ${hasHeader ? 'top-[68px]' : 'top-4'}`}>
+    <div
+      ref={notifContainerRef}
+      className={embedded ? 'relative' : `absolute right-3 z-30 sm:right-5 ${hasHeader ? 'top-[68px]' : 'top-4'}`}
+    >
       <button
         type="button"
         onClick={onToggleNotif}
         aria-expanded={notifOpen}
         aria-label={`${totalCount} unread notification${totalCount === 1 ? '' : 's'}`}
         title="Unread notifications"
-        className="notification-pill flex items-center gap-2 rounded-full border border-amber-300/35 py-1.5 pl-2.5 pr-1.5 text-xs shadow-[0_8px_20px_rgba(0,0,0,0.32)] transition-transform hover:scale-[1.03]"
+        className={
+          embedded
+            ? 'flex h-8 items-center gap-1.5 rounded-full px-2 text-xs text-[#cfc7bd] transition-colors hover:bg-amber-300/[.14] hover:text-amber-200'
+            : 'notification-pill flex items-center gap-2 rounded-full border border-amber-300/35 py-1.5 pl-2.5 pr-1.5 text-xs shadow-[0_8px_20px_rgba(0,0,0,0.32)] transition-transform hover:scale-[1.03]'
+        }
       >
-        <span className="relative flex items-center justify-center text-[#f1b46a]">
+        <span className={`relative flex items-center justify-center text-[#f1b46a] ${wobbling ? 'notif-jelly-wobble' : ''}`}>
           <Bell className="h-3.5 w-3.5" />
           <span className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-amber-400" />
         </span>
-        <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-400 px-1.5 text-[10px] font-bold tabular-nums text-[#25170c]">
+        <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-400 px-1 text-[9px] font-bold tabular-nums text-[#25170c]">
           {totalCount}
         </span>
       </button>
@@ -66,7 +88,9 @@ export default function NotificationBell({
         <div
           role="dialog"
           aria-label="Unread notifications"
-          className="notification-popover absolute right-0 mt-2 w-[min(88vw,320px)] overflow-hidden rounded-2xl border border-amber-300/30 p-1.5 shadow-[0_16px_36px_rgba(0,0,0,0.4)]"
+          className={`notification-popover absolute right-0 z-40 w-[min(88vw,320px)] overflow-hidden rounded-2xl border border-amber-300/30 p-1.5 shadow-[0_16px_36px_rgba(0,0,0,0.4)] ${
+            embedded ? 'top-11' : 'mt-2'
+          }`}
         >
           <div className="flex items-center justify-between px-2.5 py-2">
             <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#c8874e]">

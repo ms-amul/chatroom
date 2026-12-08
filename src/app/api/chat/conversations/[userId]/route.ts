@@ -39,7 +39,7 @@ async function getConversationAccess(request: NextRequest, peerId: string) {
   }
 
   await connectDB();
-  const peer = await User.findById(peerId).select('_id');
+  const peer = await User.findById(peerId).select('_id status');
   if (!peer) return { response: NextResponse.json({ error: 'User not found.' }, { status: 404 }) };
   return { currentUser, peer };
 }
@@ -91,6 +91,22 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     if (access.response) return access.response;
 
     const body = await request.json().catch(() => ({}));
+    if (access.peer!.status === 'dnd') {
+      const peerSentFirst = await ChatMessage.exists({
+        senderId: access.peer!._id,
+        recipientId: access.currentUser!._id,
+        expiresAt: { $gt: new Date() },
+      });
+      if (!peerSentFirst) {
+        return NextResponse.json(
+          {
+            error:
+              'This user is on DND. Ask them in the Lounge first — that is the only way to contact them until they message you here.',
+          },
+          { status: 403 }
+        );
+      }
+    }
     const text = typeof body.text === 'string' ? body.text.trim() : '';
     const rawEffect = typeof body.effect === 'string' ? body.effect.trim() : '';
     const mediaId = typeof body.mediaId === 'string' ? body.mediaId.trim() : '';
@@ -117,7 +133,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         ownerId: access.currentUser!._id,
         recipientId: access.peer!._id,
         expiresAt: { $gt: new Date() },
-      }).select('_id kind mimeType name expiresAt');
+      }).select('_id kind mimeType name expiresAt viewOnce');
       if (!asset) {
         return NextResponse.json({ error: 'Media attachment was not found or expired.' }, { status: 404 });
       }
@@ -127,6 +143,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         mimeType: asset.mimeType,
         name: asset.name,
         expiresAt: asset.expiresAt,
+        viewOnce: Boolean(asset.viewOnce),
+        viewOnceConsumed: false,
       };
     }
 

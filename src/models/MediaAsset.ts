@@ -8,6 +8,7 @@ const MediaAssetSchema = new mongoose.Schema({
   mimeType: { type: String, required: true },
   name: { type: String, default: 'Media', maxlength: 80 },
   size: { type: Number, required: true },
+  viewOnce: { type: Boolean, default: false },
   storage: { type: String, enum: ['uploadthing', 'r2', 'mongo'], default: 'mongo' },
   r2Key: { type: String, default: null },
   remoteKey: { type: String, default: null },

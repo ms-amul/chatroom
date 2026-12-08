@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { ArrowRight, KeyRound, LockKeyhole, MessageCircle, UserRound } from 'lucide-react';
+import type { UserStatus } from '@/lib/profile';
 
 const loadProfileImagePicker = () => import('@/app/components/ProfileImagePicker');
 const ProfileImagePicker = dynamic(loadProfileImagePicker, {
@@ -15,6 +16,7 @@ export interface ChatroomUser {
   role: 'user' | 'admin';
   profileImage?: string;
   gender?: string;
+  status?: UserStatus;
   badges?: string[];
   dateOfBirth?: string | null;
 }

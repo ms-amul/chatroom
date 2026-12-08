@@ -1,6 +1,6 @@
 import { BookOpen, Code2, Coffee, Gamepad2, Hash, Heart, Music2, Sparkles } from 'lucide-react';
 import type { ChatroomUser } from '@/app/components/AuthPanel';
-import type { UserGender } from '@/lib/profile';
+import type { UserGender, UserStatus } from '@/lib/profile';
 import type { ReplyQuote } from '@/lib/reply';
 
 export interface Contact {
@@ -12,6 +12,7 @@ export interface Contact {
   lastActive?: string | null;
   profileImage?: string;
   gender?: string;
+  status?: UserStatus;
   badges?: string[];
   role?: 'user' | 'admin';
   birthday?: string | null;
@@ -43,6 +44,8 @@ export interface LiveMedia {
   url?: string;
   payload?: string;
   expiresAt?: string;
+  viewOnce?: boolean;
+  viewOnceConsumed?: boolean;
 }
 
 export interface SharedYouTube {

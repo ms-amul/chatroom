@@ -7,8 +7,38 @@ import type { ChatroomUser } from '@/app/components/AuthPanel';
 import MemberBadges from '@/app/components/MemberBadges';
 import UserAvatar from '@/app/components/UserAvatar';
 import { BADGE_LABELS, MEMBER_BADGES, hasAdminAccess } from '@/lib/badges';
-import { formatGenderLabel, type UserGender } from '@/lib/profile';
+import { formatGenderLabel, type UserGender, type UserStatus } from '@/lib/profile';
 import { GENDER_OPTIONS, type ProfileDetails } from './types';
+
+const STATUS_OPTIONS: ReadonlyArray<{
+  value: UserStatus;
+  label: string;
+  dotClass: string;
+  bubbleClass: string;
+  activeTextClass: string;
+}> = [
+  {
+    value: 'free',
+    label: 'Free',
+    dotClass: 'bg-emerald-400',
+    bubbleClass: 'border-emerald-400/50 bg-emerald-500/20 shadow-[0_0_14px_rgba(52,211,153,0.18)]',
+    activeTextClass: 'text-emerald-200',
+  },
+  {
+    value: 'offline',
+    label: 'Offline',
+    dotClass: 'bg-[#8b867f]',
+    bubbleClass: 'border-zinc-400/40 bg-zinc-500/20 shadow-[0_0_12px_rgba(161,161,170,0.14)]',
+    activeTextClass: 'text-zinc-200',
+  },
+  {
+    value: 'dnd',
+    label: 'DND',
+    dotClass: 'bg-rose-500',
+    bubbleClass: 'border-rose-400/50 bg-rose-500/20 shadow-[0_0_14px_rgba(244,63,94,0.2)]',
+    activeTextClass: 'text-rose-200',
+  },
+];
 
 const PROFILE_CONFETTI_NET_PIECES = [
   { left: '8%', top: '14%', w: 7, h: 3, color: '#f5b55e', dx: '12px', dy: '-14px', rot: '130deg', dur: '8.5s', delay: '-2.1s', op: 0.46, radius: '999px' },
@@ -45,6 +75,8 @@ interface ProfileModalProps {
   onProfileImageDraftChange: (value: string) => void;
   genderDraft: UserGender | '';
   onGenderDraftChange: (updater: (current: UserGender | '') => UserGender | '') => void;
+  statusDraft: UserStatus;
+  onStatusDraftChange: (value: UserStatus) => void;
   birthDateDraft: string;
   onBirthDateDraftChange: (value: string) => void;
   notifPermission: 'default' | 'granted' | 'denied' | 'unsupported';
@@ -72,6 +104,8 @@ export default function ProfileModal({
   onProfileImageDraftChange,
   genderDraft,
   onGenderDraftChange,
+  statusDraft,
+  onStatusDraftChange,
   birthDateDraft,
   onBirthDateDraftChange,
   notifPermission,
@@ -250,6 +284,49 @@ export default function ProfileModal({
                         );
                       })}
                     </div>
+                  </div>
+                  <div>
+                    <span className="mb-1.5 block text-[11px] font-medium text-[#c5bfb7]">Availability status</span>
+                    <div className="relative grid grid-cols-3 rounded-xl border border-white/[0.08] bg-[#171b20] p-1">
+                      {(() => {
+                        const activeIndex = Math.max(
+                          0,
+                          STATUS_OPTIONS.findIndex(opt => opt.value === statusDraft)
+                        );
+                        const activeOption = STATUS_OPTIONS[activeIndex] || STATUS_OPTIONS[0];
+                        return (
+                          <span
+                            aria-hidden="true"
+                            style={{ transform: `translateX(${activeIndex * 100}%)` }}
+                            className={`pointer-events-none absolute inset-y-1 left-1 w-[calc((100%-0.5rem)/3)] rounded-lg border transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${activeOption.bubbleClass}`}
+                          />
+                        );
+                      })()}
+                      {STATUS_OPTIONS.map(option => {
+                        const selected = statusDraft === option.value;
+                        return (
+                          <button
+                            key={option.value}
+                            type="button"
+                            aria-pressed={selected}
+                            onClick={() => onStatusDraftChange(option.value)}
+                            className={`relative z-10 flex h-8 items-center justify-center gap-1.5 rounded-lg text-xs font-medium transition-colors ${
+                              selected ? option.activeTextClass : 'text-[#9c958c] hover:text-[#d8d1c7]'
+                            }`}
+                          >
+                            <span aria-hidden="true" className={`h-2 w-2 rounded-full ${option.dotClass}`} />
+                            <span>{option.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <p className="mt-1.5 text-[10px] leading-4 text-[#77736d]">
+                      {statusDraft === 'dnd'
+                        ? 'DND blocks new direct messages until you message someone first.'
+                        : statusDraft === 'offline'
+                          ? 'Appear offline to other members in the sidebar.'
+                          : 'Visible as online and open to direct messages.'}
+                    </p>
                   </div>
                   <label className="block">
                     <span className="mb-1.5 block text-[11px] font-medium text-[#c5bfb7]">Date of birth</span>

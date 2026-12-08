@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { AudioLines, CornerUpLeft, LoaderCircle, Play, Sparkles, Trash2 } from 'lucide-react';
+import { AudioLines, CornerUpLeft, EyeOff, Flame, LoaderCircle, Play, Sparkles, Trash2 } from 'lucide-react';
 import type { ChatroomUser } from '@/app/components/AuthPanel';
 import MemberBadges from '@/app/components/MemberBadges';
 import UserAvatar from '@/app/components/UserAvatar';
@@ -314,8 +314,45 @@ export default function MessageThread({
                   {(() => {
                     const media = message.media;
                     const mediaSrc = media ? media.url || (media.payload ? `data:${media.mimeType};base64,${media.payload}` : '') : '';
-                    if (!media || !mediaSrc) return null;
+                    if (!media || (!mediaSrc && !(media.viewOnce && media.viewOnceConsumed))) return null;
                     if (media.kind === 'image') {
+                      if (media.viewOnce) {
+                        if (media.viewOnceConsumed) {
+                          return (
+                            <div className="mt-1 inline-flex items-center gap-2 rounded-xl border border-current/15 bg-black/[.16] px-3 py-2 text-xs opacity-70">
+                              <EyeOff className="h-3.5 w-3.5 shrink-0" />
+                              <span>View once photo · Opened</span>
+                            </div>
+                          );
+                        }
+                        if (mine) {
+                          return (
+                            <div className="mt-1 inline-flex items-center gap-2 rounded-xl border border-amber-300/25 bg-black/[.16] px-3 py-2 text-xs">
+                              <Flame className="h-3.5 w-3.5 shrink-0 text-[#f59e0b]" />
+                              <span>View once photo · 10s</span>
+                            </div>
+                          );
+                        }
+                        return (
+                          <button
+                            type="button"
+                            onClick={event => {
+                              event.stopPropagation();
+                              onExpandMedia(media);
+                            }}
+                            className="view-once-bubble mt-1 inline-flex items-center gap-2.5 rounded-2xl border border-amber-300/45 bg-gradient-to-br from-amber-400/20 via-orange-500/15 to-rose-500/20 px-3.5 py-2 text-left shadow-[0_6px_18px_rgba(245,158,11,0.18)] transition-transform hover:scale-[1.02] active:scale-[0.98]"
+                            aria-label="Open view-once photo"
+                          >
+                            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-amber-400/25 text-[#fbbf24]">
+                              <Flame className="h-4 w-4" />
+                            </span>
+                            <span className="min-w-0">
+                              <span className="block text-xs font-semibold">View once photo</span>
+                              <span className="block text-[9px] opacity-80">10s protected · Tap to open</span>
+                            </span>
+                          </button>
+                        );
+                      }
                       return (
                         <button
                           type="button"

@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { sortUsersByRank } from '@/lib/badges';
+import type { UserStatus } from '@/lib/profile';
 import ChatRoom from '@/models/ChatRoom';
 import User from '@/models/User';
 
@@ -39,6 +40,7 @@ export interface RosterEntry {
   gender: string;
   badges: string[];
   role: 'user' | 'admin';
+  status: UserStatus;
   lastActive: string | null;
   birthday: string | null;
 }
@@ -118,6 +120,7 @@ interface RawRosterUser {
   gender?: string;
   badges?: string[];
   role?: 'user' | 'admin';
+  status?: UserStatus;
   lastActive?: Date | null;
   dateOfBirth?: Date | null;
 }
@@ -129,7 +132,7 @@ export async function getCachedUserRoster(excludeUserId: string) {
     if (!globalCache.__goszipRosterInflight) {
       globalCache.__goszipRosterInflight = (async () => {
         const rows = (await User.find({})
-          .select('_id username profileImage gender badges dateOfBirth role lastActive')
+          .select('_id username profileImage gender badges dateOfBirth role status lastActive')
           .sort({ username: 1 })
           .lean()) as unknown as RawRosterUser[];
         const users = sortUsersByRank(
@@ -140,6 +143,7 @@ export async function getCachedUserRoster(excludeUserId: string) {
             gender: row.gender || '',
             badges: row.badges || [],
             role: row.role || 'user',
+            status: row.status || 'free',
             lastActive: row.lastActive ? new Date(row.lastActive).toISOString() : null,
             birthday: row.dateOfBirth ? new Date(row.dateOfBirth).toISOString().slice(5, 10) : null,
           }))
@@ -156,7 +160,7 @@ export async function getCachedUserRoster(excludeUserId: string) {
 
   const users = roster.users.filter(item => item.id !== excludeUserId);
   const signature = users
-    .map(item => `${item.id}:${item.username}:${item.profileImage}:${item.gender}:${item.badges.join(',')}:${item.role}:${item.birthday || ''}`)
+    .map(item => `${item.id}:${item.username}:${item.profileImage}:${item.gender}:${item.badges.join(',')}:${item.role}:${item.status}:${item.birthday || ''}`)
     .join('|');
   return { users, signature };
 }

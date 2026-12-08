@@ -57,7 +57,7 @@ export async function GET(request: NextRequest, { params }: Context) {
 
     await connectDB();
     const asset = await MediaAsset.findOne({ _id: id, expiresAt: { $gt: new Date() } }).select(
-      'mimeType storage r2Key remoteUrl data'
+      'mimeType storage r2Key remoteUrl data viewOnce'
     );
     if (!asset) {
       return NextResponse.json({ error: 'Expired or not found' }, { status: 404 });
@@ -67,7 +67,7 @@ export async function GET(request: NextRequest, { params }: Context) {
     const baseHeaders: Record<string, string> = {
       'Content-Type': asset.mimeType || 'application/octet-stream',
       'Accept-Ranges': 'bytes',
-      'Cache-Control': 'private, max-age=3600',
+      'Cache-Control': asset.viewOnce ? 'no-store, no-cache, must-revalidate, private' : 'private, max-age=3600',
       'X-Content-Type-Options': 'nosniff',
     };
 

@@ -87,6 +87,8 @@ export interface StoredMediaMeta {
   mimeType: string;
   name: string;
   expiresAt?: Date | string | null;
+  viewOnce?: boolean;
+  viewOnceConsumed?: boolean;
 }
 
 export interface ClientMediaRef {
@@ -96,11 +98,25 @@ export interface ClientMediaRef {
   name: string;
   url: string;
   expiresAt?: string;
+  viewOnce?: boolean;
+  viewOnceConsumed?: boolean;
 }
 
 export function hydrateMessageMedia(media?: StoredMediaMeta | null): ClientMediaRef | undefined {
   if (!media?.id || (media.kind !== 'image' && media.kind !== 'audio') || !media.mimeType) {
     return undefined;
+  }
+  const isViewOnce = Boolean(media.viewOnce);
+  if (isViewOnce && media.viewOnceConsumed) {
+    return {
+      id: media.id,
+      kind: media.kind,
+      mimeType: media.mimeType,
+      name: media.name || 'Shared media',
+      url: '',
+      viewOnce: true,
+      viewOnceConsumed: true,
+    };
   }
   const expDate = media.expiresAt ? new Date(media.expiresAt) : new Date(Date.now() + 60 * 60 * 1000);
   if (Number.isNaN(expDate.getTime()) || expDate.getTime() <= Date.now()) {
@@ -113,6 +129,7 @@ export function hydrateMessageMedia(media?: StoredMediaMeta | null): ClientMedia
     name: media.name || 'Shared media',
     url: buildSignedMediaUrl(media.id, expDate),
     expiresAt: expDate.toISOString(),
+    ...(isViewOnce ? { viewOnce: true, viewOnceConsumed: false } : {}),
   };
 }
 

@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode, RefObject } from 'react';
-import { LoaderCircle, MessageCircle, Minimize2, MoreHorizontal } from 'lucide-react';
+import { Ban, LoaderCircle, MessageCircle, Minimize2 } from 'lucide-react';
 import type { ChatroomUser } from '@/app/components/AuthPanel';
 import MemberBadges from '@/app/components/MemberBadges';
 import UserAvatar from '@/app/components/UserAvatar';
@@ -36,6 +36,9 @@ interface DirectChatOverlayProps {
   onExpandMedia: (media: LiveMedia) => void;
   onActivateAudio: (messageId: string) => void;
   onPlayEffect: (emoji: string) => void;
+  notificationBell?: ReactNode;
+  hasNotifications?: boolean;
+  dndBlocked?: boolean;
   composer: ReactNode;
 }
 
@@ -66,8 +69,13 @@ export default function DirectChatOverlay({
   onExpandMedia,
   onActivateAudio,
   onPlayEffect,
+  notificationBell,
+  hasNotifications = false,
+  dndBlocked = false,
   composer,
 }: DirectChatOverlayProps) {
+  const effectiveOnline = isOnline && selectedContact.status !== 'offline';
+  const isDnd = effectiveOnline && selectedContact.status === 'dnd';
   return (
     <div
       key={selectedContact.id}
@@ -87,7 +95,7 @@ export default function DirectChatOverlay({
             <span
               className={
                 'absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-[#161a20] ' +
-                (isOnline ? 'bg-emerald-400' : 'bg-[#77736d]')
+                (isDnd ? 'bg-rose-500' : effectiveOnline ? 'bg-emerald-400' : 'bg-[#77736d]')
               }
             />
           </span>
@@ -99,25 +107,27 @@ export default function DirectChatOverlay({
             <span
               className={
                 'mt-0.5 block truncate text-[9px] leading-tight ' +
-                (activeTypers.length > 0 ? 'font-medium text-emerald-400' : isOnline ? 'text-emerald-400' : 'text-[#8b867f]')
+                (activeTypers.length > 0
+                  ? 'font-medium text-emerald-400'
+                  : isDnd
+                    ? 'font-medium text-rose-400'
+                    : effectiveOnline
+                      ? 'text-emerald-400'
+                      : 'text-[#8b867f]')
               }
             >
-              {activeTypers.length > 0 ? 'typing…' : isOnline ? 'Online now' : lastSeenLabel(selectedContact.lastActive)}
+              {activeTypers.length > 0
+                ? 'typing…'
+                : isDnd
+                  ? 'Do not disturb'
+                  : effectiveOnline
+                    ? 'Online now'
+                    : lastSeenLabel(selectedContact.lastActive)}
             </span>
           </span>
         </button>
 
         <div className="ios-glass-pill pointer-events-auto flex shrink-0 items-center gap-0.5 rounded-full p-1">
-          <button
-            type="button"
-            onClick={() => onOpenProfile(selectedContact.id)}
-            className="grid h-8 w-8 place-items-center rounded-full text-[#cfc7bd] transition-colors hover:bg-amber-300/[.14] hover:text-amber-200"
-            aria-label="View profile and account details"
-            title="Profile and details"
-          >
-            <MoreHorizontal className="h-4 w-4" />
-          </button>
-          <span aria-hidden="true" className="h-4 w-px bg-amber-300/20" />
           <button
             type="button"
             onClick={onMinimize}
@@ -127,6 +137,8 @@ export default function DirectChatOverlay({
           >
             <Minimize2 className="h-3.5 w-3.5" />
           </button>
+          {hasNotifications && <span aria-hidden="true" className="h-4 w-px bg-amber-300/20" />}
+          {notificationBell}
         </div>
       </header>
 
@@ -188,6 +200,23 @@ export default function DirectChatOverlay({
           </div>
         </div>
       </div>
+
+      {dndBlocked && (
+        <div
+          role="status"
+          className="mx-3 mb-2 rounded-2xl border border-rose-400/30 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-200 sm:mx-6"
+        >
+          <div className="mx-auto flex max-w-3xl items-start gap-2.5">
+            <Ban className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+            <div className="min-w-0">
+              <p className="font-semibold text-rose-200">{selectedContact.username} is on DND</p>
+              <p className="mt-0.5 text-[11px] leading-4 text-rose-200/80">
+                You cannot initiate a direct chat while they are on Do Not Disturb. Ask them in the Lounge — that is the only way to reach them until they message you here first.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
 
       {composer}
     </div>

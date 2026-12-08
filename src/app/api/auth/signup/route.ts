@@ -35,7 +35,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       success: true,
       token: createToken(user._id.toString()),
-      user: { id: user._id.toString(), username: user.username, role: user.role, profileImage: user.profileImage, gender: user.gender || '', badges: user.badges || [], dateOfBirth: null }
+      user: { id: user._id.toString(), username: user.username, role: user.role, profileImage: user.profileImage, gender: user.gender || '', status: user.status || 'free', badges: user.badges || [], dateOfBirth: null }
     }, { status: 201 });
   } catch (error) {
     console.error('Chatroom signup error:', error);

@@ -34,8 +34,9 @@ Administrators can manage member roles and one active badge in `/admin`. The cha
 - On desktop, the sidebar stays visible beside the active chat. On small screens, it overlays the chat as a drawer. Sign-out uses a confirmation dialog.
 - Hold the main chat shell until initial people and room requests settle; show a compact loading state rather than a false empty list.
 - The message field uses the rounded composer container for focus feedback. Do not apply the global square focus outline to its textarea.
-- Birthdays appear in the shared Lounge wall and its birthday dialog, never in a direct-message header.
-- Image sharing uses a compact preview card (`ImageLightbox` on click); voice sharing turns `ChatComposer` into an animated inline `MediaRecorder` bar with Cancel (`X`) directly before Send, storing audio/images up to 1 MB with 3-hour room TTL and 3-day DM TTL. Special Effects (`Sparkles`) are DM-only 5-minute TTL messages that auto-play once on first view per member and disappear after 5 minutes. Keep attachment actions secondary to text chat.
+- Birthdays appear in the shared Lounge wall and its birthday dialog (filtered to the upcoming 7 days), never in a direct-message header.
+- Image sharing opens a pre-send preview panel (`ImageSendModal`) with a **View once (10s)** option (rendered as a bubbly jittery tile, opened in a 10-second protected `<canvas>` viewer `ViewOnceLightbox`, and immediately purged from storage/DB on close via `/api/chat/media/[id]/consume`), while normal images use `ImageLightbox`; voice sharing turns `ChatComposer` into an animated inline `MediaRecorder` bar with Cancel (`X`) directly before Send, storing audio/images up to 1 MB with 3-hour room TTL and 3-day DM TTL. Special Effects (`Sparkles`) are DM-only 5-minute TTL messages that auto-play once on first view per member and disappear after 5 minutes. Keep attachment actions secondary to text chat.
+- Members can configure availability (`Free`, `Offline`, `DND`) in `ProfileModal`; `DND` blocks unsolicited DM initiations (server + client) until the DND member sends the first message. `@username` mentions in rooms and DMs surface in `NotificationBell` (embedded in top-right header pills with a jelly-wobble animation), and minimized direct chats (FIFO max 2) persist in URL query parameters (`min`).
 
 ## Data and realtime
 

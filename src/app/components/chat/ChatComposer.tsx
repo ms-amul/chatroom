@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, type FormEvent, type KeyboardEvent, type RefObject } from 'react';
-import { CirclePlay as Youtube, CornerUpLeft, ImagePlus, LoaderCircle, Menu, Mic, Send, Sparkles, X } from 'lucide-react';
+import { CirclePlay as Youtube, CornerUpLeft, ImagePlus, LoaderCircle, Menu, Mic, Plus, Send, Sparkles, X } from 'lucide-react';
 import UserAvatar from '@/app/components/UserAvatar';
 import type { ReplyQuote } from '@/lib/reply';
 import { CHAT_EFFECTS, type Contact, type SharedYouTube } from './types';
@@ -46,6 +46,8 @@ interface ChatComposerProps {
   onRestoreYouTube: () => void;
   minimizedContacts: Contact[];
   onRestoreChat: (contact: Contact) => void;
+  disabled?: boolean;
+  disabledPlaceholder?: string;
 }
 
 export default function ChatComposer({
@@ -78,6 +80,8 @@ export default function ChatComposer({
   onRestoreYouTube,
   minimizedContacts,
   onRestoreChat,
+  disabled = false,
+  disabledPlaceholder = 'Messaging is disabled',
 }: ChatComposerProps) {
   useEffect(() => {
     const input = composerRef.current;
@@ -140,13 +144,14 @@ export default function ChatComposer({
               <div className="relative mb-0.5" data-composer-menu>
                 <button
                   type="button"
+                  disabled={disabled}
                   onClick={onToggleShareMenu}
-                  className="ios-glass-menu-tile grid h-9 w-9 shrink-0 place-items-center rounded-xl text-[#d4cdc4] hover:text-amber-200"
+                  className="ios-glass-menu-tile grid h-9 w-9 shrink-0 place-items-center rounded-xl text-[#d4cdc4] hover:text-amber-200 disabled:cursor-not-allowed disabled:opacity-35"
                   aria-label="Share image, voice message, or YouTube video"
                   aria-expanded={shareMenuOpen}
                   title="Share media, voice, or YouTube"
                 >
-                  <ImagePlus className="h-4 w-4" />
+                  <Plus className={`h-4 w-4 transition-transform duration-200 ${shareMenuOpen ? 'rotate-45' : ''}`} />
                 </button>
                 {shareMenuOpen && (
                   <div
@@ -252,6 +257,7 @@ export default function ChatComposer({
               <textarea
                 ref={composerRef}
                 value={draft}
+                disabled={disabled}
                 enterKeyHint="send"
                 onFocus={onFocusComposer}
                 onBlur={onBlurComposer}
@@ -259,17 +265,17 @@ export default function ChatComposer({
                   onDraftChange(event.target.value.slice(0, 2000));
                 }}
                 onKeyDown={onComposerKeyDown}
-                placeholder="Write a message…"
+                placeholder={disabled ? disabledPlaceholder : 'Write a message…'}
                 rows={1}
                 maxLength={2000}
-                className="chat-composer-input min-h-[40px] max-h-32 flex-1 resize-none overflow-hidden bg-transparent px-3 py-2 text-base leading-6 text-[#eee9e2] outline-none placeholder:text-[#79736d] sm:min-h-[38px] sm:text-sm sm:leading-5"
+                className="chat-composer-input min-h-[40px] max-h-32 flex-1 resize-none overflow-hidden bg-transparent px-3 py-2 text-base leading-6 text-[#eee9e2] outline-none placeholder:text-[#79736d] disabled:cursor-not-allowed disabled:opacity-55 sm:min-h-[38px] sm:text-sm sm:leading-5"
                 aria-label="Message"
               />
 
               <button
                 type="submit"
                 onPointerDown={event => event.preventDefault()}
-                disabled={!draft.trim()}
+                disabled={disabled || !draft.trim()}
                 aria-label="Send message"
                 className="ios-send-btn mb-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-amber-300 to-orange-500 text-[#28180d] transition-[filter,opacity,box-shadow] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-35"
               >

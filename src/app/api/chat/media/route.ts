@@ -29,6 +29,7 @@ export async function POST(request: NextRequest) {
     const file = formData.get('file');
     const roomId = typeof formData.get('roomId') === 'string' ? String(formData.get('roomId')).trim() : '';
     const recipientId = typeof formData.get('recipientId') === 'string' ? String(formData.get('recipientId')).trim() : '';
+    const rawViewOnce = formData.get('viewOnce') === 'true';
 
     if (!(file instanceof File)) {
       return NextResponse.json({ error: 'Select an image or record audio first.' }, { status: 400 });
@@ -73,6 +74,7 @@ export async function POST(request: NextRequest) {
 
     const ttlMs = roomId ? ROOM_MEDIA_TTL_MS : DM_MEDIA_TTL_MS;
     const expiresAt = new Date(Date.now() + ttlMs);
+    const viewOnce = rawViewOnce && mimeInfo.kind === 'image';
     const name = sanitizeMediaName(file.name, mimeInfo.kind === 'audio' ? 'Voice message' : 'Shared image');
     const assetId = new mongoose.Types.ObjectId();
 
@@ -106,6 +108,7 @@ export async function POST(request: NextRequest) {
       mimeType: mimeInfo.mimeType,
       name,
       size: buffer.length,
+      viewOnce,
       storage: storageType,
       r2Key,
       remoteKey,
@@ -120,6 +123,8 @@ export async function POST(request: NextRequest) {
       mimeType: mimeInfo.mimeType,
       name,
       expiresAt,
+      viewOnce,
+      viewOnceConsumed: false,
     });
 
     return NextResponse.json({ success: true, media, storage: storageType }, { status: 201 });
