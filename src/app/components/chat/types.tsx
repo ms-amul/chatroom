@@ -247,6 +247,22 @@ export function youtubeVideoId(value: string): string | null {
   }
 }
 
+export function giphyUrlFromText(value: string): string | null {
+  try {
+    const trimmed = value.trim();
+    if (!trimmed || /\s/.test(trimmed)) return null;
+    const url = new URL(trimmed);
+    if (url.protocol !== 'https:') return null;
+    const host = url.hostname.toLowerCase();
+    const isGiphyHost = /^media[0-9]*\.giphy\.com$/.test(host) || host === 'i.giphy.com';
+    if (!isGiphyHost) return null;
+    if (!/\.(gif|webp)$/i.test(url.pathname)) return null;
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
 export function lastSeenLabel(value?: string | null): string {
   if (!value) return 'Offline';
   const elapsed = Math.max(0, Date.now() - new Date(value).getTime());

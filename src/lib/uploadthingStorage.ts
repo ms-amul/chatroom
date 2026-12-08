@@ -2,58 +2,87 @@ interface UploadThingConfig {
   apiKey: string;
   appId: string;
   region: string;
+  label: string;
 }
 
 const UPLOADTHING_API_BASE = 'https://api.uploadthing.com';
 const UPLOADTHING_CLIENT_VERSION = '7.7.4';
 
-function getUploadThingConfig(): UploadThingConfig | null {
-  const rawToken = process.env.UPLOADTHING_TOKEN?.trim() || '';
-  if (rawToken) {
-    if (rawToken.startsWith('sk_')) {
-      return {
-        apiKey: rawToken,
-        appId: process.env.UPLOADTHING_APP_ID?.trim() || '',
-        region: 'sea1',
-      };
-    }
-    try {
-      const decoded = JSON.parse(Buffer.from(rawToken, 'base64').toString('utf8')) as {
-        apiKey?: string;
-        appId?: string;
-        regions?: string[];
-      };
-      if (typeof decoded.apiKey === 'string' && decoded.apiKey.trim()) {
-        return {
-          apiKey: decoded.apiKey.trim(),
-          appId: typeof decoded.appId === 'string' ? decoded.appId.trim() : '',
-          region: Array.isArray(decoded.regions) && decoded.regions[0] ? decoded.regions[0] : 'sea1',
-        };
-      }
-    } catch {
-      return null;
-    }
-  }
-
-  const legacySecret = process.env.UPLOADTHING_SECRET?.trim() || '';
-  if (legacySecret) {
+function parseUploadThingToken(rawToken: string, index: number): UploadThingConfig | null {
+  const trimmed = rawToken.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith('sk_')) {
+    const appId = process.env.UPLOADTHING_APP_ID?.trim() || `app-${index + 1}`;
     return {
-      apiKey: legacySecret,
-      appId: process.env.UPLOADTHING_APP_ID?.trim() || '',
+      apiKey: trimmed,
+      appId,
       region: 'sea1',
+      label: `App ${appId}`,
     };
   }
-
+  try {
+    const decoded = JSON.parse(Buffer.from(trimmed, 'base64').toString('utf8')) as {
+      apiKey?: string;
+      appId?: string;
+      regions?: string[];
+    };
+    if (typeof decoded.apiKey === 'string' && decoded.apiKey.trim()) {
+      const appId = typeof decoded.appId === 'string' && decoded.appId.trim() ? decoded.appId.trim() : `app-${index + 1}`;
+      return {
+        apiKey: decoded.apiKey.trim(),
+        appId,
+        region: Array.isArray(decoded.regions) && decoded.regions[0] ? decoded.regions[0] : 'sea1',
+        label: `App ${appId}`,
+      };
+    }
+  } catch {
+    return null;
+  }
   return null;
 }
 
+export function getUploadThingConfigs(): UploadThingConfig[] {
+  const rawTokens: string[] = [];
+  const multi = process.env.UPLOADTHING_TOKENS?.trim();
+  if (multi) {
+    for (const part of multi.split(/[\s,;]+/)) {
+      if (part.trim()) rawTokens.push(part.trim());
+    }
+  }
+  const single = process.env.UPLOADTHING_TOKEN?.trim();
+  if (single) rawTokens.push(single);
+
+  for (let i = 1; i <= 10; i += 1) {
+    const extra = process.env[`UPLOADTHING_TOKEN_${i}`]?.trim();
+    if (extra) rawTokens.push(extra);
+  }
+
+  const legacySecret = process.env.UPLOADTHING_SECRET?.trim();
+  if (!rawTokens.length && legacySecret) {
+    rawTokens.push(legacySecret);
+  }
+
+  const configs: UploadThingConfig[] = [];
+  const seen = new Set<string>();
+  rawTokens.forEach((raw, idx) => {
+    const parsed = parseUploadThingToken(raw, idx);
+    if (!parsed) return;
+    const dedupKey = `${parsed.appId}:${parsed.apiKey}`;
+    if (seen.has(dedupKey)) return;
+    seen.add(dedupKey);
+    configs.push(parsed);
+  });
+  return configs;
+}
+
 export function isUploadThingConfigured(): boolean {
-  return getUploadThingConfig() !== null;
+  return getUploadThingConfigs().length > 0;
 }
 
 export interface UploadThingUploadResult {
   key: string;
   url: string;
+  appId: string;
 }
 
 async function uploadThingApiPost<T>(pathname: string, apiKey: string, body: Record<string, unknown>): Promise<T> {
@@ -77,12 +106,97 @@ async function uploadThingApiPost<T>(pathname: string, apiKey: string, body: Rec
   return (await response.json()) as T;
 }
 
+export interface UploadThingAppUsage {
+  appId: string;
+  label: string;
+  totalBytes: number;
+  appTotalBytes: number;
+  filesUploaded: number;
+  limitBytes: number;
+}
+
+export async function getAllUploadThingUsages(): Promise<UploadThingAppUsage[]> {
+  const configs = getUploadThingConfigs();
+  if (!configs.length) return [];
+
+  const results = await Promise.all(
+    configs.map(async config => {
+      try {
+        const usage = await uploadThingApiPost<{
+          totalBytes?: number;
+          appTotalBytes?: number;
+          filesUploaded?: number;
+          limitBytes?: number;
+        }>('/v6/getUsageInfo', config.apiKey, {});
+        return {
+          appId: config.appId,
+          label: config.label,
+          totalBytes: Number(usage.totalBytes) || 0,
+          appTotalBytes: Number(usage.appTotalBytes) || 0,
+          filesUploaded: Number(usage.filesUploaded) || 0,
+          limitBytes: Number(usage.limitBytes) || 2 * 1024 * 1024 * 1024,
+        };
+      } catch {
+        return {
+          appId: config.appId,
+          label: config.label,
+          totalBytes: 0,
+          appTotalBytes: 0,
+          filesUploaded: 0,
+          limitBytes: 2 * 1024 * 1024 * 1024,
+        };
+      }
+    })
+  );
+
+  return results;
+}
+
+export async function getUploadThingUsage(): Promise<UploadThingAppUsage | null> {
+  const usages = await getAllUploadThingUsages();
+  if (!usages.length) return null;
+  return {
+    appId: usages[0].appId,
+    label: usages[0].label,
+    totalBytes: Math.max(...usages.map(u => u.totalBytes)),
+    appTotalBytes: usages.reduce((sum, u) => sum + u.appTotalBytes, 0),
+    filesUploaded: usages.reduce((sum, u) => sum + u.filesUploaded, 0),
+    limitBytes: usages[0].limitBytes,
+  };
+}
+
+let rrCursor = 0;
+
+async function pickOptimalUploadConfig(): Promise<UploadThingConfig | null> {
+  const configs = getUploadThingConfigs();
+  if (!configs.length) return null;
+  if (configs.length === 1) return configs[0];
+
+  try {
+    const usages = await getAllUploadThingUsages();
+    if (usages.length === configs.length) {
+      let bestIdx = 0;
+      for (let i = 1; i < usages.length; i += 1) {
+        if (usages[i].appTotalBytes < usages[bestIdx].appTotalBytes) {
+          bestIdx = i;
+        }
+      }
+      return configs[bestIdx];
+    }
+  } catch {
+    // Fall back to round-robin below.
+  }
+  const chosen = configs[rrCursor % configs.length];
+  rrCursor += 1;
+  return chosen;
+}
+
 export async function uploadToUploadThing(
   buffer: Buffer,
   fileName: string,
   mimeType: string
 ): Promise<UploadThingUploadResult> {
-  const config = getUploadThingConfig();
+  const config = await pickOptimalUploadConfig();
   if (!config) {
     throw new Error('UploadThing is not configured.');
   }
@@ -129,7 +243,7 @@ export async function uploadToUploadThing(
     prepared.ufsUrl ||
     (config.appId ? `https://${config.appId}.ufs.sh/f/${fileKey}` : `https://utfs.io/f/${fileKey}`);
 
-  return { key: fileKey, url: ufsUrl };
+  return { key: fileKey, url: ufsUrl, appId: config.appId };
 }
 
 export async function getFromUploadThing(url: string, range?: string | null): Promise<Response> {
@@ -142,14 +256,10 @@ export async function getFromUploadThing(url: string, range?: string | null): Pr
   });
 }
 
-export async function deleteManyFromUploadThing(fileKeys: string[]): Promise<number> {
-  const cleanKeys = fileKeys.filter(Boolean);
-  const config = getUploadThingConfig();
-  if (!cleanKeys.length || !config) return 0;
-
+async function deleteKeysWithConfig(keys: string[], config: UploadThingConfig): Promise<number> {
   let deletedTotal = 0;
-  for (let i = 0; i < cleanKeys.length; i += 50) {
-    const batch = cleanKeys.slice(i, i + 50);
+  for (let i = 0; i < keys.length; i += 50) {
+    const batch = keys.slice(i, i + 50);
     const res = await uploadThingApiPost<{ success?: boolean; deletedCount?: number }>('/v6/deleteFiles', config.apiKey, {
       fileKeys: batch,
     }).catch(() => null);
@@ -158,38 +268,42 @@ export async function deleteManyFromUploadThing(fileKeys: string[]): Promise<num
   return deletedTotal;
 }
 
-export interface UploadThingUsageInfo {
-  totalBytes: number;
-  appTotalBytes: number;
-  filesUploaded: number;
-  limitBytes: number;
-}
+export async function deleteManyFromUploadThing(
+  items: Array<string | { key: string; appId?: string | null }>
+): Promise<number> {
+  const configs = getUploadThingConfigs();
+  if (!items.length || !configs.length) return 0;
 
-export async function getUploadThingUsage(): Promise<UploadThingUsageInfo | null> {
-  const config = getUploadThingConfig();
-  if (!config) return null;
-  try {
-    const usage = await uploadThingApiPost<{
-      totalBytes?: number;
-      appTotalBytes?: number;
-      filesUploaded?: number;
-      limitBytes?: number;
-    }>('/v6/getUsageInfo', config.apiKey, {});
-    return {
-      totalBytes: Number(usage.totalBytes) || 0,
-      appTotalBytes: Number(usage.appTotalBytes) || 0,
-      filesUploaded: Number(usage.filesUploaded) || 0,
-      limitBytes: Number(usage.limitBytes) || 2 * 1024 * 1024 * 1024,
-    };
-  } catch {
-    return null;
+  const byApp = new Map<string, string[]>();
+  const untagged: string[] = [];
+  for (const item of items) {
+    if (typeof item === 'string') {
+      if (item) untagged.push(item);
+    } else if (item?.key) {
+      if (item.appId) {
+        const list = byApp.get(item.appId) || [];
+        list.push(item.key);
+        byApp.set(item.appId, list);
+      } else {
+        untagged.push(item.key);
+      }
+    }
   }
+
+  let deletedTotal = 0;
+  for (const [appId, keys] of byApp.entries()) {
+    const config = configs.find(c => c.appId === appId) || configs[0];
+    deletedTotal += await deleteKeysWithConfig(keys, config);
+  }
+  if (untagged.length) {
+    for (const config of configs) {
+      deletedTotal += await deleteKeysWithConfig(untagged, config);
+    }
+  }
+  return deletedTotal;
 }
 
-export async function purgeAllUploadThingFiles(): Promise<number> {
-  const config = getUploadThingConfig();
-  if (!config) return 0;
-
+async function purgeSingleConfig(config: UploadThingConfig): Promise<number> {
   let deletedCount = 0;
   let guard = 0;
   while (guard < 40) {
@@ -202,9 +316,17 @@ export async function purgeAllUploadThingFiles(): Promise<number> {
     if (!files.length) break;
     const keys = files.map(file => file.key || '').filter(Boolean);
     if (!keys.length) break;
-    const deleted = await deleteManyFromUploadThing(keys);
+    const deleted = await deleteKeysWithConfig(keys, config);
     deletedCount += deleted;
     if (deleted === 0 || !page?.hasMore) break;
   }
   return deletedCount;
+}
+
+export async function purgeAllUploadThingFiles(targetAppId?: string): Promise<number> {
+  const configs = getUploadThingConfigs();
+  if (!configs.length) return 0;
+  const targets = targetAppId ? configs.filter(c => c.appId === targetAppId) : configs;
+  const counts = await Promise.all(targets.map(purgeSingleConfig));
+  return counts.reduce((sum, n) => sum + n, 0);
 }

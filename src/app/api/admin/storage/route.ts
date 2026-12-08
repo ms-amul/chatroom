@@ -23,7 +23,8 @@ export async function DELETE(request: NextRequest) {
     const admin = await getAdmin(request);
     if (!admin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     await connectDB();
-    const purged = await purgeAllStoredMedia();
+    const appId = new URL(request.url).searchParams.get('appId')?.trim() || undefined;
+    const purged = await purgeAllStoredMedia(appId);
     const storage = await getAdminStorageUsage();
     return NextResponse.json({ success: true, ...purged, storage });
   } catch (error) {

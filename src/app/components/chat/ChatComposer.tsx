@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, type FormEvent, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
-import { CirclePlay as Youtube, CornerUpLeft, Gamepad2, ImagePlus, LoaderCircle, Menu, Mic, Plus, Send, Sparkles, X } from 'lucide-react';
+import { useEffect, type ClipboardEvent, type FormEvent, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { CirclePlay as Youtube, CornerUpLeft, Gamepad2, ImagePlus, LoaderCircle, Menu, Mic, Plus, Send, Sparkles, Sticker, X } from 'lucide-react';
 import UserAvatar from '@/app/components/UserAvatar';
 import type { ReplyQuote } from '@/lib/reply';
 import { CHAT_EFFECTS, type Contact, type SharedYouTube } from './types';
@@ -34,6 +34,7 @@ interface ChatComposerProps {
   onToggleEffectsMenu: () => void;
   onTriggerEffect: (emoji: string) => void;
   onOpenYouTubeModal: () => void;
+  onOpenGiphyModal: () => void;
   onOpenGamesModal: () => void;
   onSendLiveMedia: (file: File | undefined) => void;
   recordingState: VoiceRecordingState;
@@ -70,6 +71,7 @@ export default function ChatComposer({
   onToggleEffectsMenu,
   onTriggerEffect,
   onOpenYouTubeModal,
+  onOpenGiphyModal,
   onOpenGamesModal,
   onSendLiveMedia,
   recordingState,
@@ -100,6 +102,48 @@ export default function ChatComposer({
       input.scrollTop = input.scrollHeight;
     }
   }, [draft, composerRef]);
+
+  const handlePaste = async (event: ClipboardEvent<HTMLTextAreaElement>) => {
+    if (disabled) return;
+    const clipboard = event.clipboardData;
+    if (!clipboard) return;
+
+    const imageItem = Array.from(clipboard.items || []).find(item => item.type.startsWith('image/'));
+    const directFile =
+      imageItem?.getAsFile() ||
+      Array.from(clipboard.files || []).find(file => file.type.startsWith('image/')) ||
+      null;
+
+    if (directFile) {
+      event.preventDefault();
+      const ext = directFile.type.split('/')[1]?.replace('jpeg', 'jpg') || 'png';
+      const named = directFile.name && directFile.name !== 'image.png'
+        ? directFile
+        : new File([directFile], `pasted-image.${ext}`, { type: directFile.type || 'image/png' });
+      onSendLiveMedia(named);
+      return;
+    }
+
+    const html = clipboard.getData('text/html');
+    const plain = clipboard.getData('text/plain').trim();
+    if (html && (!plain || /^https?:\/\/\S+$/i.test(plain))) {
+      const match = html.match(/<img[^>]+src=["'](https:\/\/[^"']+)["']/i);
+      const src = match?.[1];
+      if (src) {
+        event.preventDefault();
+        try {
+          const response = await fetch(src);
+          const blob = await response.blob();
+          if (blob.type.startsWith('image/') && blob.size > 0 && blob.size <= 10 * 1024 * 1024) {
+            const ext = blob.type.split('/')[1]?.replace('jpeg', 'jpg') || 'png';
+            onSendLiveMedia(new File([blob], `pasted-image.${ext}`, { type: blob.type }));
+          }
+        } catch {
+          // Cross-origin image fetch blocked; fall back to normal paste if plain text exists.
+        }
+      }
+    }
+  };
 
   return (
     <div className="chat-footer-dock shrink-0 px-3 pb-[max(0.625rem,env(safe-area-inset-bottom))] pt-2.5 sm:px-6 sm:pb-3.5">
@@ -202,6 +246,21 @@ export default function ChatComposer({
                       role="menuitem"
                       onClick={() => {
                         onToggleShareMenu();
+                        onOpenGiphyModal();
+                      }}
+                      className="ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs text-[#e7e1d9]"
+                    >
+                      <Sticker className="h-4 w-4 text-cyan-300" />
+                      <span>
+                        <span className="block font-medium">GIPHY GIFs</span>
+                        <span className="mt-0.5 block text-[9px] text-[#8b867f]">Search &amp; send trending GIFs</span>
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        onToggleShareMenu();
                         onOpenYouTubeModal();
                       }}
                       className="ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs text-[#e7e1d9]"
@@ -286,6 +345,7 @@ export default function ChatComposer({
                 onChange={event => {
                   onDraftChange(event.target.value.slice(0, 2000));
                 }}
+                onPaste={event => void handlePaste(event)}
                 onKeyDown={onComposerKeyDown}
                 placeholder={disabled ? disabledPlaceholder : 'Write a message…'}
                 rows={1}

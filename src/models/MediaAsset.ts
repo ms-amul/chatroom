@@ -12,6 +12,7 @@ const MediaAssetSchema = new mongoose.Schema({
   storage: { type: String, enum: ['uploadthing', 'r2', 'mongo'], default: 'mongo' },
   r2Key: { type: String, default: null },
   remoteKey: { type: String, default: null },
+  remoteAppId: { type: String, default: null },
   remoteUrl: { type: String, default: null },
   data: { type: Buffer, required: false },
   createdAt: { type: Date, default: Date.now, index: true },

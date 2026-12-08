@@ -83,12 +83,14 @@ export async function POST(request: NextRequest) {
     let storageType: 'uploadthing' | 'r2' | 'mongo' = 'mongo';
     let r2Key: string | null = null;
     let remoteKey: string | null = null;
+    let remoteAppId: string | null = null;
     let remoteUrl: string | null = null;
 
     if (useUploadThing) {
       storageType = 'uploadthing';
       const uploaded = await uploadToUploadThing(buffer, name, mimeInfo.mimeType);
       remoteKey = uploaded.key;
+      remoteAppId = uploaded.appId;
       remoteUrl = uploaded.url;
     } else if (useR2) {
       storageType = 'r2';
@@ -112,6 +114,7 @@ export async function POST(request: NextRequest) {
       storage: storageType,
       r2Key,
       remoteKey,
+      remoteAppId,
       remoteUrl,
       ...(storageType === 'mongo' ? { data: buffer } : {}),
       expiresAt,

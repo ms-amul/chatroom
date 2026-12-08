@@ -66,6 +66,7 @@ const GamePickerModal = dynamic(() => import('./chat/GamePickerModal'), { loadin
 const ScribbleWorkspace = dynamic(() => import('./chat/ScribbleWorkspace'), { loading: () => null });
 const ProfanityBanner = dynamic(() => import('./chat/ProfanityBanner'), { loading: () => null });
 const YouTubeSearchModal = dynamic(() => import('./chat/YouTubeSearchModal'), { loading: () => null });
+const GiphyPickerModal = dynamic(() => import('./chat/GiphyPickerModal'), { loading: () => null });
 const YouTubePreviewModal = dynamic(() => import('./chat/YouTubePreviewModal'), { loading: () => null });
 const FloatingYouTubePlayer = dynamic(() => import('./chat/FloatingYouTubePlayer'), { loading: () => null });
 const LogoutConfirmModal = dynamic(() => import('./chat/ConfirmDialogs').then(m => m.LogoutConfirmModal), {
@@ -97,6 +98,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
   const [urlReady, setUrlReady] = useState(false);
   const [shareMenuOpen, setShareMenuOpen] = useState(false);
   const [youtubeModalOpen, setYoutubeModalOpen] = useState(false);
+  const [giphyModalOpen, setGiphyModalOpen] = useState(false);
   const [youtubeSearchQuery, setYoutubeSearchQuery] = useState('');
   const [youtubeUrlDraft, setYoutubeUrlDraft] = useState('');
   const [youtubePlayer, setYoutubePlayer] = useState<SharedYouTube | null>(null);
@@ -2883,6 +2885,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       }}
       onTriggerEffect={emoji => void triggerScreenEffect(emoji)}
       onOpenYouTubeModal={() => setYoutubeModalOpen(true)}
+      onOpenGiphyModal={() => setGiphyModalOpen(true)}
       onOpenGamesModal={() => setGamesModalOpen(true)}
       onSendLiveMedia={sendLiveMedia}
       recordingState={recordingState}
@@ -3196,6 +3199,17 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
           onPlayMini={playYoutube}
           onShareLink={() => void shareYoutubeLink()}
           onClose={() => setYoutubeModalOpen(false)}
+        />
+      )}
+
+      {giphyModalOpen && token && (
+        <GiphyPickerModal
+          token={token}
+          onSelectGif={async gif => {
+            await sendMessageText(gif.url);
+            setGiphyModalOpen(false);
+          }}
+          onClose={() => setGiphyModalOpen(false)}
         />
       )}
 

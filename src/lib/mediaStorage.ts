@@ -5,6 +5,7 @@ import MediaAsset from '@/models/MediaAsset';
 import { deleteManyFromR2, isR2Configured } from './r2Storage';
 import {
   deleteManyFromUploadThing,
+  getAllUploadThingUsages,
   getUploadThingUsage,
   isUploadThingConfigured,
   purgeAllUploadThingFiles,
@@ -134,14 +135,17 @@ export function hydrateMessageMedia(media?: StoredMediaMeta | null): ClientMedia
 }
 
 export async function deleteStoredMediaAssets(filter: Record<string, unknown>, detachMessages = false): Promise<void> {
-  const assets = await MediaAsset.find(filter).select('_id storage r2Key remoteKey').lean();
+  const assets = await MediaAsset.find(filter).select('_id storage r2Key remoteKey remoteAppId').lean();
   if (!assets.length) return;
 
-  const utKeys = assets
+  const utItems = assets
     .filter(item => item.storage === 'uploadthing' && typeof item.remoteKey === 'string' && item.remoteKey)
-    .map(item => String(item.remoteKey));
-  if (utKeys.length) {
-    await deleteManyFromUploadThing(utKeys);
+    .map(item => ({
+      key: String(item.remoteKey),
+      appId: typeof item.remoteAppId === 'string' ? item.remoteAppId : null,
+    }));
+  if (utItems.length) {
+    await deleteManyFromUploadThing(utItems);
   }
 
   const r2Keys = assets
@@ -207,6 +211,14 @@ export async function pruneExpiredAndEnforceCap(incomingBytes: number): Promise<
   }
 }
 
+export interface AdminStorageAppUsage {
+  appId: string;
+  label: string;
+  usedBytes: number;
+  limitBytes: number;
+  filesUploaded: number;
+}
+
 export interface AdminStorageSummary {
   provider: 'uploadthing' | 'r2' | 'mongo';
   usedBytes: number;
@@ -216,6 +228,7 @@ export interface AdminStorageSummary {
   roomFilesCount: number;
   dmFilesCount: number;
   activeAssetsBytes: number;
+  apps?: AdminStorageAppUsage[];
 }
 
 export async function getAdminStorageUsage(): Promise<AdminStorageSummary> {
@@ -246,7 +259,7 @@ export async function getAdminStorageUsage(): Promise<AdminStorageSummary> {
   const capBytes = resolveStorageCapBytes();
 
   if (isUploadThingConfigured()) {
-    const utUsage = await getUploadThingUsage();
+    const [utUsage, appUsages] = await Promise.all([getUploadThingUsage(), getAllUploadThingUsages()]);
     return {
       provider: 'uploadthing',
       usedBytes: utUsage ? utUsage.totalBytes : activeAssetsBytes,
@@ -256,6 +269,13 @@ export async function getAdminStorageUsage(): Promise<AdminStorageSummary> {
       roomFilesCount,
       dmFilesCount,
       activeAssetsBytes,
+      apps: appUsages.map(app => ({
+        appId: app.appId,
+        label: app.label,
+        usedBytes: app.appTotalBytes,
+        limitBytes: app.limitBytes,
+        filesUploaded: app.filesUploaded,
+      })),
     };
   }
 
@@ -284,12 +304,13 @@ export async function getAdminStorageUsage(): Promise<AdminStorageSummary> {
   };
 }
 
-export async function purgeAllStoredMedia(): Promise<{ deletedAssets: number; deletedRemoteFiles: number }> {
-  const existingCount = await MediaAsset.countDocuments({});
-  await deleteStoredMediaAssets({}, true);
+export async function purgeAllStoredMedia(targetAppId?: string): Promise<{ deletedAssets: number; deletedRemoteFiles: number }> {
+  const filter: Record<string, unknown> = targetAppId ? { remoteAppId: targetAppId } : {};
+  const existingCount = await MediaAsset.countDocuments(filter);
+  await deleteStoredMediaAssets(filter, true);
   let deletedRemoteFiles = existingCount;
   if (isUploadThingConfigured()) {
-    const extraDeleted = await purgeAllUploadThingFiles();
+    const extraDeleted = await purgeAllUploadThingFiles(targetAppId);
     deletedRemoteFiles = Math.max(existingCount, extraDeleted);
   }
   return { deletedAssets: existingCount, deletedRemoteFiles };

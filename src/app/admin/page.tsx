@@ -38,6 +38,13 @@ interface AdminStorage {
   roomFilesCount: number;
   dmFilesCount: number;
   activeAssetsBytes: number;
+  apps?: Array<{
+    appId: string;
+    label: string;
+    usedBytes: number;
+    limitBytes: number;
+    filesUploaded: number;
+  }>;
 }
 
 function formatStorageSize(bytes: number) {
@@ -258,12 +265,13 @@ export default function AdminPage() {
     }
   };
 
-  const purgeAllStorageFiles = async () => {
+  const purgeAllStorageFiles = async (targetAppId?: string) => {
     setPurgingStorage(true);
     setError('');
     setStorageNotice('');
     try {
-      const response = await fetch('/api/admin/storage', {
+      const url = targetAppId ? `/api/admin/storage?appId=${encodeURIComponent(targetAppId)}` : '/api/admin/storage';
+      const response = await fetch(url, {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -272,7 +280,11 @@ export default function AdminPage() {
       setPurgeStorageOpen(false);
       if (data.storage) setStorage(data.storage);
       const removed = Number(data.deletedRemoteFiles ?? data.deletedAssets ?? 0);
-      setStorageNotice(`Deleted ${removed} stored media file${removed === 1 ? '' : 's'} from storage.`);
+      setStorageNotice(
+        targetAppId
+          ? `Cleaned up ${removed} file${removed === 1 ? '' : 's'} from App ${targetAppId}.`
+          : `Deleted ${removed} stored media file${removed === 1 ? '' : 's'} from storage.`
+      );
       await loadAdminData(token || '');
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'Network error.');
@@ -548,6 +560,39 @@ export default function AdminPage() {
                       <span>{formatStorageSize(storage.limitBytes)}</span>
                     </div>
                   </div>
+                  {storage.apps && storage.apps.length > 0 && (
+                    <div className="mt-4 grid gap-2.5 border-t border-white/[0.06] pt-4 sm:grid-cols-2">
+                      {storage.apps.map(app => {
+                        const appPct = Math.min(100, Math.round((app.usedBytes / Math.max(1, app.limitBytes)) * 1000) / 10);
+                        return (
+                          <div key={app.appId} className="rounded-xl border border-white/[0.07] bg-white/[0.02] p-3">
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="min-w-0">
+                                <p className="truncate text-xs font-semibold text-[#f0e9df]">{app.label}</p>
+                                <p className="mt-0.5 text-[10px] text-[#8e8982]">
+                                  {formatStorageSize(app.usedBytes)} · {app.filesUploaded} file{app.filesUploaded === 1 ? '' : 's'}
+                                </p>
+                              </div>
+                              <button
+                                type="button"
+                                disabled={purgingStorage}
+                                onClick={() => void purgeAllStorageFiles(app.appId)}
+                                className="shrink-0 rounded-lg border border-rose-400/25 bg-rose-400/[0.08] px-2.5 py-1 text-[10px] font-medium text-rose-200 hover:bg-rose-400/[0.16] disabled:opacity-45"
+                              >
+                                Clean up
+                              </button>
+                            </div>
+                            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#171b20]">
+                              <div
+                                className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-amber-300"
+                                style={{ width: `${app.usedBytes > 0 ? Math.max(2, appPct) : 0}%` }}
+                              />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </>
               );
             })()}

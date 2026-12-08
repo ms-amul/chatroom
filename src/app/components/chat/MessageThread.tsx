@@ -8,7 +8,7 @@ import UserAvatar from '@/app/components/UserAvatar';
 import { hasAdminAccess } from '@/lib/badges';
 import type { ReplyQuote } from '@/lib/reply';
 import GameCard from './GameCard';
-import { youtubeVideoId, type ChatMessage, type Contact, type LiveMedia, type SharedYouTube } from './types';
+import { giphyUrlFromText, youtubeVideoId, type ChatMessage, type Contact, type LiveMedia, type SharedYouTube } from './types';
 
 interface MessageThreadProps {
   items: ChatMessage[];
@@ -140,7 +140,9 @@ export default function MessageThread({
         const replyPreview = message.effect
           ? `Screen effect ${message.effect}`
           : message.text.trim()
-            ? message.text.slice(0, 140)
+            ? giphyUrlFromText(message.text.trim())
+              ? 'Shared GIF'
+              : message.text.slice(0, 140)
             : message.media?.kind === 'audio'
               ? 'Voice message'
               : message.media?.kind === 'image'
@@ -183,6 +185,7 @@ export default function MessageThread({
         ) : null;
 
         const ytId = message.text ? youtubeVideoId(message.text.trim()) : null;
+        const giphyUrl = !ytId && message.text ? giphyUrlFromText(message.text.trim()) : null;
 
         return (
           <div
@@ -312,6 +315,31 @@ export default function MessageThread({
                           <span className="mt-1 block truncate text-[9px] opacity-70">Tap to preview · {message.text.trim()}</span>
                         </span>
                         <Play className="h-4 w-4 shrink-0" />
+                      </button>
+                    ) : giphyUrl ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onExpandMedia({
+                            id: `giphy-${message.id}`,
+                            kind: 'image',
+                            mimeType: 'image/gif',
+                            name: 'GIPHY GIF',
+                            url: giphyUrl,
+                          })
+                        }
+                        className="group relative mt-1 block overflow-hidden rounded-xl border border-current/15 bg-black/[.12]"
+                        aria-label="Expand GIF"
+                      >
+                        <img
+                          src={giphyUrl}
+                          alt="GIF shared in chat"
+                          loading="lazy"
+                          className="max-h-56 w-auto max-w-[min(64vw,240px)] rounded-xl object-cover"
+                        />
+                        <span className="pointer-events-none absolute bottom-1.5 right-1.5 rounded-md bg-black/65 px-1.5 py-0.5 text-[9px] font-bold tracking-wider text-white/90">
+                          GIF
+                        </span>
                       </button>
                     ) : (
                       <p className="whitespace-pre-wrap text-sm leading-5">{renderMessageText(message.text)}</p>
