@@ -4,17 +4,16 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type FormEvent
 import {
   Camera,
   CameraOff,
-  Menu,
+  Check,
   Mic,
   MicOff,
   MonitorUp,
   PenTool,
   Send,
   Settings,
-  Tv,
+  Share2,
+  UserPlus,
   Users,
-  Video,
-  Volume2,
 } from 'lucide-react';
 import type { ChatroomUser } from '@/app/components/AuthPanel';
 import UserAvatar from '@/app/components/UserAvatar';
@@ -58,6 +57,7 @@ export interface LiveBubbleItem {
 export interface WatchSyncPayload {
   action: 'load' | 'play' | 'pause';
   videoId: string;
+  time?: number;
   updatedAt: number;
 }
 
@@ -85,6 +85,8 @@ interface LiveRoomWorkspaceProps {
   socket: WebSocket | null;
   onOpenSidebar: () => void;
   onOpenSettings: () => void;
+  onShareRoom?: () => void;
+  copiedLink?: boolean;
 }
 
 const VideoStreamView = memo(function VideoStreamView({
@@ -126,6 +128,8 @@ export default function LiveRoomWorkspace({
   socket,
   onOpenSidebar,
   onOpenSettings,
+  onShareRoom,
+  copiedLink,
 }: LiveRoomWorkspaceProps) {
   const isVoiceOnly = room.roomType === 'voice';
   const isWatchParty = room.roomType === 'watch';
@@ -158,6 +162,47 @@ export default function LiveRoomWorkspace({
   const screenStreamRef = useRef<MediaStream | null>(null);
   const selfSocketIdRef = useRef<string | null>(null);
   const bubbleCounterRef = useRef(0);
+  const ytIframeRef = useRef<HTMLIFrameElement | null>(null);
+  const watchTimeRef = useRef<number>(0);
+  const watchVideoIdRef = useRef<string>(watchVideoId);
+  const pendingSyncRef = useRef<{ playing: boolean; time?: number } | null>(null);
+
+  useEffect(() => {
+    watchVideoIdRef.current = watchVideoId;
+  }, [watchVideoId]);
+
+  const sendYtCommand = useCallback((func: 'playVideo' | 'pauseVideo' | 'seekTo', args: unknown[] = []) => {
+    const win = ytIframeRef.current?.contentWindow;
+    if (!win) return;
+    win.postMessage(JSON.stringify({ event: 'command', func, args }), '*');
+  }, []);
+
+  useEffect(() => {
+    const onWindowMessage = (event: MessageEvent) => {
+      if (!String(event.origin).includes('youtube.com')) return;
+      let data: { event?: string; info?: { currentTime?: number } } | null = null;
+      try {
+        data = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
+      } catch {
+        return;
+      }
+      if (!data) return;
+      if (data.event === 'infoDelivery' && typeof data.info?.currentTime === 'number') {
+        watchTimeRef.current = data.info.currentTime;
+      }
+      if (data.event === 'onReady' && pendingSyncRef.current) {
+        const pending = pendingSyncRef.current;
+        pendingSyncRef.current = null;
+        if (typeof pending.time === 'number' && pending.time > 0) {
+          watchTimeRef.current = pending.time;
+          sendYtCommand('seekTo', [pending.time, true]);
+        }
+        sendYtCommand(pending.playing ? 'playVideo' : 'pauseVideo');
+      }
+    };
+    window.addEventListener('message', onWindowMessage);
+    return () => window.removeEventListener('message', onWindowMessage);
+  }, [sendYtCommand]);
 
   const contactById = useMemo(() => {
     const map = new Map<string, Contact>();
@@ -412,8 +457,25 @@ export default function LiveRoomWorkspace({
       }
 
       if (evt.type === 'watch:sync') {
-        setWatchVideoId(evt.sync.videoId);
-        setWatchPlaying(evt.sync.action !== 'pause');
+        const shouldPlay = evt.sync.action !== 'pause';
+        const syncedTime =
+          typeof evt.sync.time === 'number'
+            ? shouldPlay
+              ? evt.sync.time + Math.min(2, Math.max(0, (Date.now() - evt.sync.updatedAt) / 1000))
+              : evt.sync.time
+            : undefined;
+        if (evt.sync.videoId !== watchVideoIdRef.current) {
+          pendingSyncRef.current = { playing: shouldPlay, time: syncedTime };
+          watchTimeRef.current = syncedTime ?? 0;
+          setWatchVideoId(evt.sync.videoId);
+        } else {
+          if (typeof syncedTime === 'number') {
+            watchTimeRef.current = syncedTime;
+            sendYtCommand('seekTo', [syncedTime, true]);
+          }
+          sendYtCommand(shouldPlay ? 'playVideo' : 'pauseVideo');
+        }
+        setWatchPlaying(shouldPlay);
         setWatchStatusNote(`${evt.fromUsername} ${evt.sync.action === 'pause' ? 'paused' : 'synced'} video`);
         window.setTimeout(() => setWatchStatusNote(''), 3000);
         return;
@@ -438,7 +500,7 @@ export default function LiveRoomWorkspace({
     return () => {
       socket.removeEventListener('message', onMessage);
     };
-  }, [createPeerConnection, pushEphemeralBubble, room.id, sendWs, socket]);
+  }, [createPeerConnection, pushEphemeralBubble, room.id, sendWs, sendYtCommand, socket]);
 
   const toggleMic = () => {
     const next = !micOn;
@@ -543,13 +605,15 @@ export default function LiveRoomWorkspace({
     event.preventDefault();
     const id = youtubeVideoId(youtubeUrlInput);
     if (!id) return;
+    watchTimeRef.current = 0;
+    pendingSyncRef.current = { playing: true, time: 0 };
     setWatchVideoId(id);
     setWatchPlaying(true);
     setYoutubeUrlInput('');
     sendWs({
       type: 'watch:sync',
       roomId: room.id,
-      sync: { action: 'load', videoId: id, updatedAt: Date.now() },
+      sync: { action: 'load', videoId: id, time: 0, updatedAt: Date.now() },
     });
   };
 
@@ -580,29 +644,38 @@ export default function LiveRoomWorkspace({
 
   return (
     <section className="relative flex flex-1 flex-col overflow-hidden bg-[var(--background)]">
-      {/* Compact Header */}
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--gz-border)] bg-[var(--gz-surface)] px-2.5 py-1.5 sm:px-4">
-        <div className="flex min-w-0 items-center gap-2">
-          <button
-            type="button"
-            onClick={onOpenSidebar}
-            className="grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] text-[var(--gz-muted)] md:hidden"
-            aria-label="Open invite sidebar"
-          >
-            <Menu className="h-3.5 w-3.5" />
-          </button>
-          <span className="gz-accent-soft grid h-8 w-8 shrink-0 place-items-center rounded-xl border">
-            {isWatchParty ? <Tv className="h-3.5 w-3.5" /> : isVoiceOnly ? <Volume2 className="h-3.5 w-3.5" /> : <Video className="h-3.5 w-3.5" />}
+      {/* Single Compact Top Row */}
+      <header className="flex items-center justify-between gap-2 border-b border-[var(--gz-border)] bg-[var(--gz-surface)] px-2.5 py-1.5 sm:px-4">
+        <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto [scrollbar-width:none]">
+          <span className="inline-flex shrink-0 items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-emerald-400">
+            <Users className="h-3 w-3" />
+            Joined ({participantTiles.length})
           </span>
-          <div className="min-w-0">
-            <h2 className="truncate text-xs font-semibold text-[var(--foreground)] sm:text-sm">{room.name}</h2>
-            <p className="truncate text-[10px] text-[var(--gz-muted)]">
-              {totalParticipants} online{watchStatusNote ? ` · ${watchStatusNote}` : ''}
-            </p>
+          <div className="flex items-center gap-1.5">
+            {participantTiles.map(tile => {
+              const contact = contactById.get(tile.userId);
+              return (
+                <span
+                  key={tile.key}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--gz-border)] bg-[var(--gz-surface-2)] py-0.5 pl-1 pr-2 text-[11px] font-medium text-[var(--foreground)]"
+                >
+                  <UserAvatar
+                    username={tile.username}
+                    src={tile.isSelf ? user.profileImage : contact?.profileImage}
+                    gender={tile.isSelf ? user.gender : contact?.gender}
+                    size="xxs"
+                  />
+                  <span className="max-w-[100px] truncate">{tile.username}</span>
+                </span>
+              );
+            })}
           </div>
+          {watchStatusNote && (
+            <span className="shrink-0 text-[10px] text-[var(--gz-muted)]">· {watchStatusNote}</span>
+          )}
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1">
           {!isVoiceOnly && (
             <div className="flex items-center gap-0.5 rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] p-0.5" role="group" aria-label="Video aspect ratio">
               {(['16:9', '4:3', '1:1', '9:16'] as const).map(ratio => (
@@ -636,11 +709,33 @@ export default function LiveRoomWorkspace({
             <span className="hidden sm:inline">Board</span>
           </button>
 
+          {onShareRoom && (
+            <button
+              type="button"
+              onClick={onShareRoom}
+              className="gz-accent-pill inline-flex h-8 items-center gap-1 rounded-xl px-2 text-[11px] font-semibold"
+              title="Share room link"
+            >
+              {copiedLink ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Share2 className="h-3.5 w-3.5" />}
+              <span className="hidden sm:inline">{copiedLink ? 'Copied' : 'Share'}</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={onOpenSidebar}
+            className="ios-send-btn inline-flex h-8 items-center gap-1 rounded-xl px-2 text-[11px] font-semibold text-white lg:hidden"
+            aria-label="Invite users"
+          >
+            <UserPlus className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Invite</span>
+          </button>
+
           {room.canManage && (
             <button
               type="button"
               onClick={onOpenSettings}
-              className="grid h-8 w-8 place-items-center rounded-xl border border-white/10 bg-white/[.04] text-[#d8cfe2] hover:bg-white/[.08]"
+              className="grid h-8 w-8 place-items-center rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] text-[var(--gz-muted)] hover:bg-[var(--gz-surface-hover)]"
               aria-label="Room settings"
             >
               <Settings className="h-3.5 w-3.5" />
@@ -700,14 +795,26 @@ export default function LiveRoomWorkspace({
                   type="button"
                   onClick={() => {
                     const nextPlaying = !watchPlaying;
+                    const currentTime = watchTimeRef.current;
                     setWatchPlaying(nextPlaying);
+                    if (nextPlaying) {
+                      if (currentTime > 0) sendYtCommand('seekTo', [currentTime, true]);
+                      sendYtCommand('playVideo');
+                    } else {
+                      sendYtCommand('pauseVideo');
+                    }
                     sendWs({
                       type: 'watch:sync',
                       roomId: room.id,
-                      sync: { action: nextPlaying ? 'play' : 'pause', videoId: watchVideoId, updatedAt: Date.now() },
+                      sync: {
+                        action: nextPlaying ? 'play' : 'pause',
+                        videoId: watchVideoId,
+                        time: currentTime,
+                        updatedAt: Date.now(),
+                      },
                     });
                   }}
-                  className="h-8 shrink-0 rounded-lg border border-white/15 bg-white/[.05] px-2.5 text-[11px] font-semibold text-[#eceff8] hover:bg-white/[.1]"
+                  className="h-8 shrink-0 rounded-lg border border-[var(--gz-border-strong)] bg-[var(--gz-surface-2)] px-2.5 text-[11px] font-semibold text-[var(--foreground)] hover:bg-[var(--gz-surface-hover)]"
                 >
                   {watchPlaying ? 'Pause' : 'Play'}
                 </button>
@@ -717,8 +824,16 @@ export default function LiveRoomWorkspace({
                 {whiteboardOpen ? (
                   <CollaborativeWhiteboard
                     incomingEvents={wbEvents}
+                    participants={participantTiles.map(tile => {
+                      const contact = contactById.get(tile.userId);
+                      return {
+                        id: tile.key,
+                        username: tile.username,
+                        profileImage: tile.isSelf ? user.profileImage : contact?.profileImage,
+                        gender: tile.isSelf ? user.gender : contact?.gender,
+                      };
+                    })}
                     onEmitEvent={evt => {
-                      setWbEvents(c => [...c, evt]);
                       sendWs({ type: 'wb:event', roomId: room.id, event: evt });
                     }}
                     onClose={() => setWhiteboardOpen(false)}
@@ -731,8 +846,15 @@ export default function LiveRoomWorkspace({
                   />
                 ) : (
                   <iframe
+                    ref={ytIframeRef}
                     title="Watch Party Synchronized YouTube"
-                    src={`https://www.youtube.com/embed/${watchVideoId}?autoplay=${watchPlaying ? 1 : 0}&rel=0`}
+                    src={`https://www.youtube.com/embed/${watchVideoId}?enablejsapi=1&autoplay=1&rel=0&playsinline=1`}
+                    onLoad={() => {
+                      ytIframeRef.current?.contentWindow?.postMessage(
+                        JSON.stringify({ event: 'listening', id: 'goszip-watch' }),
+                        '*'
+                      );
+                    }}
                     allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                     allowFullScreen
                     className="absolute inset-0 h-full w-full border-0"
@@ -748,12 +870,12 @@ export default function LiveRoomWorkspace({
                 return (
                   <div
                     key={tile.key}
-                    className={`relative overflow-hidden rounded-2xl border border-white/10 bg-[#14101e] ${ASPECT_CLASSES[aspectRatio]}`}
+                    className={`relative overflow-hidden rounded-2xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] ${ASPECT_CLASSES[aspectRatio]}`}
                   >
                     {tile.video && tile.stream ? (
                       <VideoStreamView stream={tile.stream} muted={tile.isSelf} mirror={tile.isSelf} />
                     ) : (
-                      <div className="grid h-full w-full place-items-center bg-gradient-to-br from-[#1b1228] to-[#110c19]">
+                      <div className="grid h-full w-full place-items-center bg-[var(--gz-surface-2)]">
                         <UserAvatar
                           username={tile.username}
                           src={tile.isSelf ? user.profileImage : contact?.profileImage}
@@ -775,8 +897,16 @@ export default function LiveRoomWorkspace({
           <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[1fr_280px]">
             <CollaborativeWhiteboard
               incomingEvents={wbEvents}
+              participants={participantTiles.map(tile => {
+                const contact = contactById.get(tile.userId);
+                return {
+                  id: tile.key,
+                  username: tile.username,
+                  profileImage: tile.isSelf ? user.profileImage : contact?.profileImage,
+                  gender: tile.isSelf ? user.gender : contact?.gender,
+                };
+              })}
               onEmitEvent={evt => {
-                setWbEvents(c => [...c, evt]);
                 sendWs({ type: 'wb:event', roomId: room.id, event: evt });
               }}
               onClose={() => setWhiteboardOpen(false)}
@@ -787,7 +917,7 @@ export default function LiveRoomWorkspace({
                 return (
                   <div
                     key={tile.key}
-                    className={`relative overflow-hidden rounded-2xl border border-white/10 bg-[#14101e] ${
+                    className={`relative overflow-hidden rounded-2xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] ${
                       isVoiceOnly ? 'aspect-[4/3]' : ASPECT_CLASSES[aspectRatio]
                     }`}
                   >

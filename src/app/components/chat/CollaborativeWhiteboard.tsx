@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { Eraser, PenTool, Trash2, X } from 'lucide-react';
+import { Check, Eraser, PenTool, Share2, Trash2, UserPlus, Users, X } from 'lucide-react';
+import UserAvatar from '@/app/components/UserAvatar';
 
 export interface WhiteboardStroke {
   id: string;
@@ -15,18 +16,33 @@ export interface WhiteboardEvent {
   stroke?: WhiteboardStroke;
 }
 
+export interface WhiteboardParticipant {
+  id: string;
+  username: string;
+  profileImage?: string | null;
+  gender?: string | null;
+}
+
 interface CollaborativeWhiteboardProps {
   incomingEvents: WhiteboardEvent[];
+  participants?: WhiteboardParticipant[];
   onEmitEvent: (event: WhiteboardEvent) => void;
   onClose?: () => void;
+  onShareRoom?: () => void;
+  copiedLink?: boolean;
+  onOpenInvite?: () => void;
 }
 
 const COLORS = ['#8b5cf6', '#38bdf8', '#ffffff', '#6366f1', '#34d399', '#fbbf24'] as const;
 
 export default function CollaborativeWhiteboard({
   incomingEvents,
+  participants = [],
   onEmitEvent,
   onClose,
+  onShareRoom,
+  copiedLink,
+  onOpenInvite,
 }: CollaborativeWhiteboardProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const strokesRef = useRef<WhiteboardStroke[]>([]);
@@ -99,7 +115,10 @@ export default function CollaborativeWhiteboard({
       if (evt.action === 'clear') {
         strokesRef.current = [];
       } else if (evt.action === 'stroke' && evt.stroke) {
-        strokesRef.current.push(evt.stroke);
+        const stroke = evt.stroke;
+        if (!strokesRef.current.some(existing => existing.id === stroke.id)) {
+          strokesRef.current.push(stroke);
+        }
       }
     }
     redraw();
@@ -146,84 +165,134 @@ export default function CollaborativeWhiteboard({
   };
 
   return (
-    <div className="flex h-full w-full flex-col overflow-hidden rounded-2xl border border-indigo-400/25 bg-[#110d19]">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[.08] px-3 py-2">
+    <div className="flex h-full w-full flex-col overflow-hidden rounded-2xl border border-[var(--gz-border-strong)] bg-[var(--gz-surface)]">
+      {(participants.length > 0 || onShareRoom || onOpenInvite) && (
+        <div className="flex items-center justify-between gap-2 border-b border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-3 py-1.5">
+          <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto [scrollbar-width:none]">
+            <span className="inline-flex shrink-0 items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-emerald-400">
+              <Users className="h-3 w-3" />
+              Joined ({participants.length})
+            </span>
+            <div className="flex items-center gap-1.5">
+              {participants.map(p => (
+                <span
+                  key={p.id}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--gz-border)] bg-[var(--gz-surface)] py-0.5 pl-1 pr-2 text-[11px] font-medium text-[var(--foreground)]"
+                >
+                  <UserAvatar username={p.username} src={p.profileImage} gender={p.gender} size="xxs" />
+                  <span className="max-w-[100px] truncate">{p.username}</span>
+                </span>
+              ))}
+            </div>
+          </div>
+          {(onShareRoom || onOpenInvite) && (
+            <div className="flex shrink-0 items-center gap-1.5">
+              {onShareRoom && (
+                <button
+                  type="button"
+                  onClick={onShareRoom}
+                  className="gz-accent-pill inline-flex h-7 items-center gap-1 rounded-lg px-2 text-[11px] font-semibold"
+                >
+                  {copiedLink ? <Check className="h-3 w-3 text-emerald-400" /> : <Share2 className="h-3 w-3" />}
+                  <span className="hidden sm:inline">{copiedLink ? 'Copied' : 'Share'}</span>
+                </button>
+              )}
+              {onOpenInvite && (
+                <button
+                  type="button"
+                  onClick={onOpenInvite}
+                  className="ios-send-btn inline-flex h-7 items-center gap-1 rounded-lg px-2 text-[11px] font-semibold text-white lg:hidden"
+                >
+                  <UserPlus className="h-3 w-3" />
+                  <span className="hidden sm:inline">Invite</span>
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--gz-border)] px-3 py-2">
         <div className="flex items-center gap-2">
-          <PenTool className="h-3.5 w-3.5 text-sky-400" />
-          <span className="text-xs font-semibold text-[#eceff8]">Whiteboard</span>
+          <PenTool className="h-3.5 w-3.5 text-[var(--gz-accent-3)]" />
+          <span className="text-xs font-semibold text-[var(--foreground)]">Whiteboard</span>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          {COLORS.map(swatch => (
-            <button
-              key={swatch}
-              type="button"
-              onClick={() => {
-                setEraser(false);
-                setColor(swatch);
-              }}
-              aria-label={`Select color ${swatch}`}
-              className={`h-5 w-5 rounded-full border transition-colors ${
-                !eraser && color === swatch ? 'border-white ring-2 ring-sky-400/70' : 'border-white/25'
-              }`}
-              style={{ backgroundColor: swatch }}
-            />
-          ))}
-
-          <div className="mx-1 h-4 w-px bg-white/10" />
-
-          {[2, 4, 7].map(size => (
-            <button
-              key={size}
-              type="button"
-              onClick={() => setBrushSize(size)}
-              className={`grid h-6 w-6 place-items-center rounded-lg border text-[10px] ${
-                brushSize === size
-                  ? 'border-sky-400/60 bg-indigo-500/25 text-white'
-                  : 'border-white/10 text-[#b7adc2] hover:bg-white/[.06]'
-              }`}
-              aria-label={`Brush size ${size}`}
-            >
-              <span
-                className="rounded-full bg-current"
-                style={{ width: Math.min(12, size + 2), height: Math.min(12, size + 2) }}
+          <div className="flex items-center gap-1.5">
+            {COLORS.map(swatch => (
+              <button
+                key={swatch}
+                type="button"
+                onClick={() => {
+                  setEraser(false);
+                  setColor(swatch);
+                }}
+                aria-label={`Select color ${swatch}`}
+                className={`h-5 w-5 rounded-full border transition-colors ${
+                  !eraser && color === swatch ? 'border-white ring-2 ring-[var(--gz-accent-1)]' : 'border-white/25'
+                }`}
+                style={{ backgroundColor: swatch }}
               />
-            </button>
-          ))}
+            ))}
+          </div>
 
-          <button
-            type="button"
-            onClick={() => setEraser(current => !current)}
-            className={`inline-flex h-7 items-center gap-1 rounded-lg border px-2 text-[10px] font-medium ${
-              eraser
-                ? 'border-sky-400/60 bg-indigo-500/25 text-white'
-                : 'border-white/10 text-[#c9bfd6] hover:bg-white/[.06]'
-            }`}
-            title="Eraser"
-          >
-            <Eraser className="h-3 w-3" />
-          </button>
+          <div className="mx-0.5 hidden h-4 w-px bg-[var(--gz-border)] sm:block" />
 
-          <button
-            type="button"
-            onClick={handleClear}
-            className="inline-flex h-7 items-center gap-1 rounded-lg border border-white/10 px-2 text-[10px] font-medium text-rose-300 hover:bg-rose-500/15"
-            title="Clear board for everyone"
-          >
-            <Trash2 className="h-3 w-3" />
-            <span className="hidden sm:inline">Clear</span>
-          </button>
+          <div className="flex flex-nowrap items-center gap-1.5">
+            {[2, 4, 7].map(size => (
+              <button
+                key={size}
+                type="button"
+                onClick={() => setBrushSize(size)}
+                className={`grid h-7 w-7 place-items-center rounded-lg border text-[10px] ${
+                  brushSize === size
+                    ? 'border-[var(--gz-accent-1)] bg-[var(--gz-accent-soft-2)] text-[var(--foreground)]'
+                    : 'border-[var(--gz-border)] text-[var(--gz-muted)] hover:bg-[var(--gz-surface-hover)]'
+                }`}
+                aria-label={`Brush size ${size}`}
+              >
+                <span
+                  className="rounded-full bg-current"
+                  style={{ width: Math.min(12, size + 2), height: Math.min(12, size + 2) }}
+                />
+              </button>
+            ))}
 
-          {onClose && (
             <button
               type="button"
-              onClick={onClose}
-              className="rounded-lg p-1 text-[#b7adc2] hover:bg-white/[.08] hover:text-white"
-              aria-label="Close whiteboard"
+              onClick={() => setEraser(current => !current)}
+              className={`inline-flex h-7 items-center gap-1 rounded-lg border px-2 text-[10px] font-medium ${
+                eraser
+                  ? 'border-[var(--gz-accent-1)] bg-[var(--gz-accent-soft-2)] text-[var(--foreground)]'
+                  : 'border-[var(--gz-border)] text-[var(--gz-muted)] hover:bg-[var(--gz-surface-hover)]'
+              }`}
+              title="Eraser"
             >
-              <X className="h-3.5 w-3.5" />
+              <Eraser className="h-3 w-3" />
             </button>
-          )}
+
+            <button
+              type="button"
+              onClick={handleClear}
+              className="inline-flex h-7 items-center gap-1 rounded-lg border border-rose-400/25 px-2 text-[10px] font-medium text-rose-400 hover:bg-rose-500/15"
+              title="Clear board for everyone"
+            >
+              <Trash2 className="h-3 w-3" />
+              <span>Clear</span>
+            </button>
+
+            {onClose && (
+              <button
+                type="button"
+                onClick={onClose}
+                className="rounded-lg p-1 text-[var(--gz-muted)] hover:bg-[var(--gz-surface-hover)] hover:text-[var(--foreground)]"
+                aria-label="Close whiteboard"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
         </div>
       </div>
 

@@ -7,15 +7,12 @@ import { useRouter } from 'next/navigation';
 import {
   ArrowLeft,
   ArrowRight,
-  Check,
   Link2,
   MessageCircle,
   Mic,
   PenTool,
   Search,
-  Share2,
   Tv,
-  UserPlus,
   Users,
   Video,
   X,
@@ -119,6 +116,7 @@ export default function LiveStudioClient({
 
   // Standalone Whiteboard state when mode === 'whiteboard'
   const [wbEvents, setWbEvents] = useState<WhiteboardEvent[]>([]);
+  const [wbPeers, setWbPeers] = useState<Array<{ socketId: string; userId: string; username: string }>>([]);
 
   useEffect(() => {
     const saved = localStorage.getItem('chatroom-token');
@@ -192,64 +190,87 @@ export default function LiveStudioClient({
   // Connect WebSocket for realtime signaling, presence & invites
   useEffect(() => {
     if (!token || !user?.id) return;
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const ws = new WebSocket(`${protocol}//${window.location.host}/api/chat/realtime`);
-    socketRef.current = ws;
+    let cancelled = false;
+    let reconnectTimer: number | undefined;
+    let heartbeat: number | undefined;
 
-    ws.onopen = () => {
-      ws.send(JSON.stringify({ type: 'auth', token }));
-      setSocket(ws);
-    };
+    const connect = () => {
+      if (cancelled) return;
+      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const ws = new WebSocket(`${protocol}//${window.location.host}/api/chat/realtime`);
+      socketRef.current = ws;
 
-    ws.onmessage = event => {
-      try {
-        const msg = JSON.parse(String(event.data)) as Record<string, unknown>;
-        if (msg.type === 'presence:list' && Array.isArray(msg.userIds)) {
-          setOnlineIds(new Set((msg.userIds as string[]).filter(id => id !== user.id)));
-        } else if (msg.type === 'presence:update' && typeof msg.userId === 'string') {
-          setOnlineIds(cur => {
-            const next = new Set(cur);
-            if (msg.online && msg.userId !== user.id) next.add(msg.userId as string);
-            else next.delete(msg.userId as string);
-            return next;
-          });
-        } else if (msg.type === 'users:sync' && Array.isArray(msg.users)) {
-          setContacts(msg.users as Contact[]);
-        } else if (msg.type === 'live:invite:status') {
-          if (msg.success && typeof msg.targetUserId === 'string') {
-            setInvitedIds(cur => new Set(cur).add(msg.targetUserId as string));
-            setInviteFeedback('Invite sent!');
-          } else if (typeof msg.error === 'string') {
-            setInviteFeedback(msg.error);
+      ws.onopen = () => {
+        ws.send(JSON.stringify({ type: 'auth', token }));
+      };
+
+      ws.onmessage = event => {
+        try {
+          const msg = JSON.parse(String(event.data)) as Record<string, unknown>;
+          if (msg.type === 'auth:ok') {
+            setSocket(ws);
+            if (heartbeat) window.clearInterval(heartbeat);
+            heartbeat = window.setInterval(() => {
+              if (ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({ type: 'heartbeat' }));
+              }
+            }, 25000);
+          } else if (msg.type === 'presence:list' && Array.isArray(msg.userIds)) {
+            setOnlineIds(new Set((msg.userIds as string[]).filter(id => id !== user.id)));
+          } else if (msg.type === 'presence:update' && typeof msg.userId === 'string') {
+            setOnlineIds(cur => {
+              const next = new Set(cur);
+              if (msg.online && msg.userId !== user.id) next.add(msg.userId as string);
+              else next.delete(msg.userId as string);
+              return next;
+            });
+          } else if (msg.type === 'users:sync' && Array.isArray(msg.users)) {
+            setContacts(msg.users as Contact[]);
+          } else if (msg.type === 'live:invite:status') {
+            if (msg.success && typeof msg.targetUserId === 'string') {
+              setInvitedIds(cur => new Set(cur).add(msg.targetUserId as string));
+              setInviteFeedback('Invite sent!');
+            } else if (typeof msg.error === 'string') {
+              setInviteFeedback(msg.error);
+            }
+            window.setTimeout(() => setInviteFeedback(''), 3500);
+          } else if (msg.type === 'live:peers' && roomCode && msg.roomId === roomCode && Array.isArray(msg.peers)) {
+            setWbPeers(msg.peers as Array<{ socketId: string; userId: string; username: string }>);
+          } else if (msg.type === 'live:peer-joined' && roomCode && msg.roomId === roomCode && msg.peer) {
+            const joined = msg.peer as { socketId: string; userId: string; username: string };
+            setWbPeers(cur => (cur.some(p => p.socketId === joined.socketId) ? cur : [...cur, joined]));
+          } else if (msg.type === 'live:peer-left' && roomCode && msg.roomId === roomCode && typeof msg.socketId === 'string') {
+            setWbPeers(cur => cur.filter(p => p.socketId !== msg.socketId));
+          } else if (msg.type === 'wb:event' && roomCode && msg.roomId === roomCode && msg.event) {
+            setWbEvents(cur => [...cur, msg.event as WhiteboardEvent]);
           }
-          window.setTimeout(() => setInviteFeedback(''), 3500);
-        } else if (msg.type === 'wb:event' && roomCode && msg.roomId === roomCode && msg.event) {
-          setWbEvents(cur => [...cur, msg.event as WhiteboardEvent]);
+        } catch {
+          // Ignore malformed payloads.
         }
-      } catch {
-        // Ignore malformed payloads.
-      }
+      };
+
+      ws.onclose = () => {
+        if (heartbeat) window.clearInterval(heartbeat);
+        if (socketRef.current === ws) {
+          socketRef.current = null;
+          setSocket(null);
+        }
+        if (!cancelled) {
+          reconnectTimer = window.setTimeout(connect, 1500);
+        }
+      };
     };
 
-    const heartbeat = window.setInterval(() => {
-      if (ws.readyState === WebSocket.OPEN) {
-        ws.send(JSON.stringify({ type: 'heartbeat' }));
-      }
-    }, 25000);
-
-    ws.onclose = () => {
-      window.clearInterval(heartbeat);
-      if (socketRef.current === ws) {
-        socketRef.current = null;
-        setSocket(null);
-      }
-    };
+    connect();
 
     return () => {
-      window.clearInterval(heartbeat);
-      ws.close();
+      cancelled = true;
+      if (reconnectTimer) window.clearTimeout(reconnectTimer);
+      if (heartbeat) window.clearInterval(heartbeat);
+      socketRef.current?.close();
       socketRef.current = null;
       setSocket(null);
+      setWbPeers([]);
     };
   }, [roomCode, token, user?.id]);
 
@@ -497,52 +518,31 @@ export default function LiveStudioClient({
   return (
     <main className="flex h-[100dvh] overflow-hidden bg-[var(--background)] text-[var(--foreground)]">
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Compact Top Bar */}
-        <div className="flex items-center justify-between gap-2 border-b border-[var(--gz-border)] bg-[var(--gz-surface)] px-2.5 py-1.5 sm:px-4">
-          <div className="flex items-center gap-1.5">
-            <Link
-              href="/live"
-              aria-label="Back to Live Spaces"
-              title="Back"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-white/10 bg-white/[.04] text-[#c5b7d4] hover:text-white"
-            >
-              <ArrowLeft className="h-4 w-4" />
-            </Link>
-            <Link
-              href="/chat"
-              className="inline-flex h-8 items-center gap-1 rounded-xl border border-white/10 bg-white/[.04] px-2.5 text-[11px] font-medium text-[#c5b7d4] hover:text-white"
-            >
-              <MessageCircle className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Chat</span>
-            </Link>
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => void handleShareRoom()}
-              className="gz-accent-pill inline-flex h-8 items-center gap-1.5 rounded-xl px-2.5 text-[11px] font-semibold"
-            >
-              {copiedLink ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Share2 className="h-3.5 w-3.5" />}
-              <span>{copiedLink ? 'Copied' : 'Share'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setInviteOpen(open => !open)}
-              className="ios-send-btn inline-flex h-8 items-center gap-1 rounded-xl px-2.5 text-[11px] font-semibold text-white lg:hidden"
-            >
-              <UserPlus className="h-3.5 w-3.5" />
-              <span>Invite</span>
-            </button>
-          </div>
-        </div>
-
         {mode === 'whiteboard' ? (
-          <div className="min-h-0 flex-1 p-3 sm:p-4">
+          <div className="min-h-0 flex-1 p-2 sm:p-3">
             <CollaborativeWhiteboard
               incomingEvents={wbEvents}
+              participants={[
+                {
+                  id: user.id,
+                  username: `${user.username} (You)`,
+                  profileImage: user.profileImage,
+                  gender: user.gender,
+                },
+                ...wbPeers.map(peer => {
+                  const match = contacts.find(c => c.id === peer.userId);
+                  return {
+                    id: peer.socketId,
+                    username: peer.username,
+                    profileImage: match?.profileImage,
+                    gender: match?.gender,
+                  };
+                }),
+              ]}
+              onShareRoom={() => void handleShareRoom()}
+              copiedLink={copiedLink}
+              onOpenInvite={() => setInviteOpen(open => !open)}
               onEmitEvent={evt => {
-                setWbEvents(cur => [...cur, evt]);
                 if (socket && socket.readyState === WebSocket.OPEN) {
                   socket.send(JSON.stringify({ type: 'wb:event', roomId: roomCode, event: evt }));
                 }
@@ -555,8 +555,10 @@ export default function LiveStudioClient({
             user={user}
             contacts={contacts}
             socket={socket}
-            onOpenSidebar={() => setInviteOpen(true)}
+            onOpenSidebar={() => setInviteOpen(open => !open)}
             onOpenSettings={() => {}}
+            onShareRoom={() => void handleShareRoom()}
+            copiedLink={copiedLink}
           />
         )}
       </div>
