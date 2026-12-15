@@ -89,7 +89,7 @@ export default function ProfileImagePicker({ username, value, onChange, showPrev
                     className="h-full w-full rounded-full object-cover"
                   />
                   {selected && (
-                    <span className="absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-amber-400 text-[#261609] shadow-sm">
+                    <span className="absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-indigo-500 text-[#261609] shadow-sm">
                       <Check className="h-2.5 w-2.5 stroke-[3]" />
                     </span>
                   )}
@@ -119,7 +119,7 @@ export default function ProfileImagePicker({ username, value, onChange, showPrev
             maxLength={500}
             placeholder="https://…/photo.jpg"
             autoComplete="url"
-            className="h-10 w-full rounded-xl border border-white/[0.08] bg-[#171b20] pl-10 pr-3 text-xs text-[#eee9e2] outline-none placeholder:text-[#77736d] focus:border-orange-400/50"
+            className="h-10 w-full rounded-xl border border-white/[0.08] bg-[#171b20] pl-10 pr-3 text-xs text-[#eee9e2] outline-none placeholder:text-[#77736d] focus:border-blue-400/50"
           />
         </div>
       </div>

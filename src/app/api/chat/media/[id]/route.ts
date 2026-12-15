@@ -57,17 +57,34 @@ export async function GET(request: NextRequest, { params }: Context) {
 
     await connectDB();
     const asset = await MediaAsset.findOne({ _id: id, expiresAt: { $gt: new Date() } }).select(
-      'mimeType storage r2Key remoteUrl data viewOnce'
+      'mimeType storage r2Key remoteUrl data viewOnce expiresAt'
     );
     if (!asset) {
       return NextResponse.json({ error: 'Expired or not found' }, { status: 404 });
+    }
+
+    const etag = `"media-${id}"`;
+    const ttlSeconds = Math.max(60, Math.min(259200, Math.floor((new Date(asset.expiresAt).getTime() - Date.now()) / 1000)));
+    const cacheControl = asset.viewOnce
+      ? 'no-store, no-cache, must-revalidate, private'
+      : `private, max-age=${ttlSeconds}, immutable`;
+
+    if (!asset.viewOnce && request.headers.get('if-none-match') === etag) {
+      return new NextResponse(null, {
+        status: 304,
+        headers: {
+          ETag: etag,
+          'Cache-Control': cacheControl,
+        },
+      });
     }
 
     const rangeHeader = request.headers.get('range');
     const baseHeaders: Record<string, string> = {
       'Content-Type': asset.mimeType || 'application/octet-stream',
       'Accept-Ranges': 'bytes',
-      'Cache-Control': asset.viewOnce ? 'no-store, no-cache, must-revalidate, private' : 'private, max-age=3600',
+      'Cache-Control': cacheControl,
+      ...(!asset.viewOnce ? { ETag: etag } : {}),
       'X-Content-Type-Options': 'nosniff',
     };
 

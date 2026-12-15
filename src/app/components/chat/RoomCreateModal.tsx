@@ -1,14 +1,16 @@
 'use client';
 
 import type { FormEvent } from 'react';
-import { Brush, X } from 'lucide-react';
+import { Brush, Hash, X } from 'lucide-react';
 import { RoomGlyph, roomIconLabels, roomIcons, type RoomIconKey } from './types';
+
+export type CreatableRoomType = 'chat' | 'scribble';
 
 interface RoomCreateModalProps {
   roomNameDraft: string;
   onRoomNameChange: (value: string) => void;
-  roomTypeDraft: 'chat' | 'scribble';
-  onRoomTypeChange: (value: 'chat' | 'scribble') => void;
+  roomTypeDraft: CreatableRoomType;
+  onRoomTypeChange: (value: CreatableRoomType) => void;
   roomIconDraft: RoomIconKey;
   onRoomIconChange: (icon: RoomIconKey) => void;
   roomPrivateDraft: boolean;
@@ -66,7 +68,7 @@ export default function RoomCreateModal({
       >
         <div className="mb-5 flex items-center justify-between">
           <div>
-            <p className="text-[9px] font-semibold uppercase tracking-[.18em] text-[#c8874e]">Workspace</p>
+            <p className="text-[9px] font-semibold uppercase tracking-[.18em] text-violet-300">Workspace</p>
             <h2 id="room-create-title" className="mt-1 text-sm font-semibold">
               Create a room
             </h2>
@@ -86,7 +88,7 @@ export default function RoomCreateModal({
               value={roomNameDraft}
               onChange={event => onRoomNameChange(event.target.value)}
               placeholder="Design lounge"
-              className="h-10 w-full rounded-xl border border-white/[.08] bg-[#171b20] px-3 text-sm outline-none focus:border-orange-400/50"
+              className="h-10 w-full rounded-xl border border-white/[.08] bg-[#171b20] px-3 text-sm outline-none focus:border-blue-400/50"
             />
           </label>
           <fieldset>
@@ -103,7 +105,7 @@ export default function RoomCreateModal({
                   data-selected={roomIconDraft === icon}
                   className={`room-icon-btn grid h-10 place-items-center rounded-xl border transition-colors ${
                     roomIconDraft === icon
-                      ? 'border-amber-300/45 bg-amber-300/[.1] text-amber-200'
+                      ? 'border-indigo-400/45 bg-indigo-500/[.1] text-sky-200'
                       : 'border-white/[.07] bg-white/[.02] text-[#8f887f] hover:bg-white/[.05]'
                   }`}
                 >
@@ -112,24 +114,35 @@ export default function RoomCreateModal({
               ))}
             </div>
           </fieldset>
-          <label className="flex cursor-pointer items-center justify-between gap-2.5 rounded-xl border border-white/[.07] bg-white/[.02] p-3 text-xs text-[#d4cdc4]">
-            <span className="flex items-center gap-2.5">
-              <input
-                type="checkbox"
-                checked={roomTypeDraft === 'scribble'}
-                onChange={event => onRoomTypeChange(event.target.checked ? 'scribble' : 'chat')}
-                className="accent-orange-400"
-              />
-              <Brush className="h-3.5 w-3.5 text-[#efa64b]" />
-              <span>Scribble game room (draw & guess, no chat)</span>
-            </span>
-          </label>
+          <fieldset>
+            <legend className="mb-2 text-[11px] text-[#c5bfb7]">Room type</legend>
+            <div className="grid grid-cols-2 gap-2">
+              {([
+                { id: 'chat', label: 'Chat room', icon: Hash },
+                { id: 'scribble', label: 'Scribble game', icon: Brush },
+              ] as const).map(({ id, label, icon: Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => onRoomTypeChange(id)}
+                  className={`flex items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-medium transition-colors ${
+                    roomTypeDraft === id
+                      ? 'border-sky-400/55 bg-gradient-to-r from-violet-600/25 to-blue-600/25 text-white'
+                      : 'border-white/[.08] bg-white/[.02] text-[#a79ab6] hover:bg-white/[.06]'
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  {label}
+                </button>
+              ))}
+            </div>
+          </fieldset>
           <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-white/[.07] bg-white/[.02] p-3 text-xs text-[#d4cdc4]">
             <input
               type="checkbox"
               checked={roomFilterDraft}
               onChange={event => onRoomFilterChange(event.target.checked)}
-              className="accent-orange-400"
+              className="accent-indigo-500"
             />
             Enable respectful language filter (blocks adult/abusive words)
           </label>
@@ -138,7 +151,7 @@ export default function RoomCreateModal({
               type="checkbox"
               checked={roomPrivateDraft}
               onChange={event => onRoomPrivateChange(event.target.checked)}
-              className="accent-orange-400"
+              className="accent-indigo-500"
             />
             Private room with a password
           </label>
@@ -154,7 +167,7 @@ export default function RoomCreateModal({
                 value={roomPasswordDraft}
                 onChange={event => onRoomPasswordChange(event.target.value)}
                 placeholder="At least 4 characters"
-                className="h-10 w-full rounded-xl border border-white/[.08] bg-[#171b20] px-3 text-sm outline-none focus:border-orange-400/50"
+                className="h-10 w-full rounded-xl border border-white/[.08] bg-[#171b20] px-3 text-sm outline-none focus:border-blue-400/50"
               />
             </label>
           )}
@@ -169,7 +182,7 @@ export default function RoomCreateModal({
               type="checkbox"
               checked={roomNotificationsDraft}
               onChange={event => onRoomNotificationsChange(event.target.checked)}
-              className="h-4 w-4 shrink-0 accent-orange-400"
+              className="h-4 w-4 shrink-0 accent-indigo-500"
             />
           </label>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -180,7 +193,7 @@ export default function RoomCreateModal({
                 value={roomBannerTextDraft}
                 onChange={event => onRoomBannerTextChange(event.target.value)}
                 placeholder="Optional announcement"
-                className="h-10 w-full rounded-xl border border-white/[.08] bg-[#171b20] px-3 text-xs outline-none focus:border-orange-400/50"
+                className="h-10 w-full rounded-xl border border-white/[.08] bg-[#171b20] px-3 text-xs outline-none focus:border-blue-400/50"
               />
             </label>
             <label className="block">
@@ -191,7 +204,7 @@ export default function RoomCreateModal({
                 value={roomBannerImageDraft}
                 onChange={event => onRoomBannerImageChange(event.target.value)}
                 placeholder="https://…"
-                className="h-10 w-full rounded-xl border border-white/[.08] bg-[#171b20] px-3 text-xs outline-none focus:border-orange-400/50"
+                className="h-10 w-full rounded-xl border border-white/[.08] bg-[#171b20] px-3 text-xs outline-none focus:border-blue-400/50"
               />
             </label>
           </div>

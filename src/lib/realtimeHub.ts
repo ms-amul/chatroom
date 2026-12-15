@@ -9,17 +9,59 @@ export interface RealtimeSocket {
 
 export interface LocalPeer {
   userId: string;
+  isAdmin?: boolean;
   socket: RealtimeSocket;
   joinedRooms: Set<string>;
   deliveredIds: Set<string>;
 }
 
+export interface LiveRoomPeerState {
+  socketId: string;
+  userId: string;
+  username: string;
+  audio: boolean;
+  video: boolean;
+  screen: boolean;
+}
+
 const globalHub = globalThis as typeof globalThis & {
   __goszipLocalPeers?: Map<string, LocalPeer>;
+  __goszipLiveRooms?: Map<string, Map<string, LiveRoomPeerState>>;
 };
 
 export const localPeers: Map<string, LocalPeer> =
   globalHub.__goszipLocalPeers ?? (globalHub.__goszipLocalPeers = new Map<string, LocalPeer>());
+
+export const liveRooms: Map<string, Map<string, LiveRoomPeerState>> =
+  globalHub.__goszipLiveRooms ?? (globalHub.__goszipLiveRooms = new Map<string, Map<string, LiveRoomPeerState>>());
+
+export function removePeerFromLiveRoom(roomId: string, socketId: string) {
+  const roomPeers = liveRooms.get(roomId);
+  if (!roomPeers || !roomPeers.has(socketId)) return;
+  const departing = roomPeers.get(socketId)!;
+  roomPeers.delete(socketId);
+  if (roomPeers.size === 0) {
+    liveRooms.delete(roomId);
+    return;
+  }
+  for (const [peerSocketId] of roomPeers) {
+    const target = localPeers.get(peerSocketId);
+    if (target) {
+      sendSocketEvent(target.socket, {
+        type: 'live:peer-left',
+        roomId,
+        socketId,
+        userId: departing.userId,
+      });
+    }
+  }
+}
+
+export function removePeerFromAllLiveRooms(socketId: string) {
+  for (const roomId of [...liveRooms.keys()]) {
+    removePeerFromLiveRoom(roomId, socketId);
+  }
+}
 
 export function sendSocketEvent(socket: RealtimeSocket, event: Record<string, unknown>) {
   if (socket.readyState === 1) socket.send(JSON.stringify(event));
@@ -60,6 +102,7 @@ export function broadcastRoomMessage(roomId: string, message: {
   id: string;
   senderId: string;
   senderUsername: string;
+  anonymous?: boolean;
   text: string;
   media?: ClientMediaRef;
   replyTo?: ReplyQuote | null;
@@ -68,7 +111,23 @@ export function broadcastRoomMessage(roomId: string, message: {
   for (const peer of localPeers.values()) {
     if (peer.joinedRooms.has(roomId)) {
       if (rememberDeliveredId(peer, message.id)) {
-        sendSocketEvent(peer.socket, { type: 'room:message', roomId, message });
+        if (message.anonymous) {
+          const payload = peer.isAdmin
+            ? {
+                ...message,
+                anonymous: true,
+                anonymousAuthorUsername: message.senderUsername,
+              }
+            : {
+                ...message,
+                senderId: 'anonymous',
+                senderUsername: 'Anonymous',
+                anonymous: true,
+              };
+          sendSocketEvent(peer.socket, { type: 'room:message', roomId, message: payload });
+        } else {
+          sendSocketEvent(peer.socket, { type: 'room:message', roomId, message });
+        }
       }
     }
   }

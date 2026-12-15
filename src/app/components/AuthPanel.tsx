@@ -2,12 +2,12 @@
 
 import { FormEvent, useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { ArrowRight, KeyRound, LockKeyhole, MessageCircle, UserRound } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, KeyRound, LockKeyhole, MessageCircle, ShieldCheck, UserRound } from 'lucide-react';
 import type { UserStatus } from '@/lib/profile';
 
 const loadProfileImagePicker = () => import('@/app/components/ProfileImagePicker');
 const ProfileImagePicker = dynamic(loadProfileImagePicker, {
-  loading: () => <div className="h-24 animate-pulse rounded-xl border border-white/[0.06] bg-white/[0.02]" />,
+  loading: () => <div className="h-24 animate-pulse rounded-xl border border-indigo-400/15 bg-indigo-500/[0.04]" />,
 });
 
 export interface ChatroomUser {
@@ -31,6 +31,7 @@ export default function AuthPanel({ onAuthenticated }: AuthPanelProps) {
   const [mode, setMode] = useState<AuthMode>('login');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [profileImage, setProfileImage] = useState('');
   const [gender, setGender] = useState<'male' | 'female' | 'trans' | ''>('');
   const [setupKey, setSetupKey] = useState('');
@@ -39,7 +40,10 @@ export default function AuthPanel({ onAuthenticated }: AuthPanelProps) {
   const [bootstrapAvailable, setBootstrapAvailable] = useState(false);
 
   useEffect(() => {
-    fetch('/api/admin/bootstrap').then(response => response.json()).then(data => setBootstrapAvailable(Boolean(data.available))).catch(() => setBootstrapAvailable(false));
+    fetch('/api/admin/bootstrap')
+      .then(response => response.json())
+      .then(data => setBootstrapAvailable(Boolean(data.available)))
+      .catch(() => setBootstrapAvailable(false));
   }, []);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
@@ -53,9 +57,13 @@ export default function AuthPanel({ onAuthenticated }: AuthPanelProps) {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          ...(mode === 'bootstrap' ? { 'x-admin-setup-key': setupKey } : {})
+          ...(mode === 'bootstrap' ? { 'x-admin-setup-key': setupKey } : {}),
         },
-        body: JSON.stringify({ username, password, ...(mode === 'signup' ? { profileImage, gender } : {}) })
+        body: JSON.stringify({
+          username: username.trim(),
+          password,
+          ...(mode === 'signup' ? { profileImage, gender } : {}),
+        }),
       });
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.error || 'Unable to continue.');
@@ -67,63 +75,143 @@ export default function AuthPanel({ onAuthenticated }: AuthPanelProps) {
     }
   };
 
-  const modeTitle = mode === 'signup' ? 'Create your account' : mode === 'bootstrap' ? 'Create the first owner' : 'Welcome back';
+  const switchMode = (next: AuthMode) => {
+    setError('');
+    setMode(next);
+    if (next === 'signup') void loadProfileImagePicker();
+  };
+
+  const modeTitle =
+    mode === 'signup'
+      ? 'Create your account'
+      : mode === 'bootstrap'
+        ? 'Initialize owner'
+        : 'Sign in to GosZip';
 
   return (
-    <main className="relative flex min-h-[100dvh] items-center justify-center overflow-hidden bg-[#090b0e] px-4 py-10 text-[#f3eee8]">
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_68%_18%,rgba(220,111,42,0.12),transparent_38%),radial-gradient(ellipse_at_18%_82%,rgba(233,169,79,0.07),transparent_34%)]" />
-      <section className="relative w-full max-w-[410px]">
-        <div className="mb-9 flex items-center gap-3">
-          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-amber-300 to-orange-500 text-[#29170d]"><MessageCircle className="h-5 w-5" /></span>
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#c8874e]">Goszip</p>
-            <p className="mt-0.5 text-xs text-[#8d8985]">A quiet place for live conversations</p>
+    <main className="relative flex min-h-[100dvh] items-center justify-center overflow-x-hidden bg-[#070811] px-4 pb-10 pt-16 text-[#eef1fb] sm:py-12">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_at_70%_14%,rgba(139,92,246,0.16),transparent_42%),radial-gradient(ellipse_at_20%_84%,rgba(59,130,246,0.14),transparent_40%)]"
+      />
+
+      <section className="relative z-10 w-full max-w-[430px]">
+        <div className="mb-6 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-violet-600 to-blue-600 text-white shadow-[0_6px_20px_rgba(59,130,246,0.28)]">
+              <MessageCircle className="h-5 w-5" />
+            </span>
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-sky-300">GosZip</p>
+              <p className="text-xs text-[#95a0c4]">Ephemeral rooms &amp; live spaces</p>
+            </div>
           </div>
+          <span className="inline-flex items-center gap-1 rounded-full border border-indigo-400/25 bg-indigo-500/10 px-2.5 py-1 text-[10px] font-medium text-sky-200">
+            <ShieldCheck className="h-3 w-3" />
+            1d / 3d TTL
+          </span>
         </div>
 
-        <div className="rounded-2xl border border-white/[0.09] bg-[#101317]/90 p-6 shadow-[0_24px_70px_rgba(0,0,0,0.34)] sm:p-8">
-          <h1 className="text-2xl font-semibold tracking-tight">{modeTitle}</h1>
-          <p className="mt-2 text-sm leading-6 text-[#96938f]">
-            {mode === 'bootstrap' ? 'Use the setup key from your environment to provision the Goszip owner.' : 'Message people whenever you like. Direct messages stay for three days; room messages stay for one.'}
+        <div className="ios-glass-panel rounded-3xl p-5 sm:p-7">
+          {mode !== 'bootstrap' && (
+            <div className="mb-5 grid grid-cols-2 gap-1 rounded-2xl border border-indigo-400/20 bg-[#0b0e1b] p-1">
+              <button
+                type="button"
+                onClick={() => switchMode('login')}
+                className={`h-9 rounded-xl text-xs font-semibold transition-colors ${
+                  mode === 'login'
+                    ? 'bg-gradient-to-r from-violet-600 to-blue-600 text-white shadow-sm'
+                    : 'text-[#95a0c4] hover:text-white'
+                }`}
+              >
+                Sign in
+              </button>
+              <button
+                type="button"
+                onMouseEnter={() => void loadProfileImagePicker()}
+                onFocus={() => void loadProfileImagePicker()}
+                onClick={() => switchMode('signup')}
+                className={`h-9 rounded-xl text-xs font-semibold transition-colors ${
+                  mode === 'signup'
+                    ? 'bg-gradient-to-r from-violet-600 to-blue-600 text-white shadow-sm'
+                    : 'text-[#95a0c4] hover:text-white'
+                }`}
+              >
+                Create account
+              </button>
+            </div>
+          )}
+
+          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{modeTitle}</h1>
+          <p className="mt-1.5 text-xs leading-5 text-[#95a0c4] sm:text-sm">
+            {mode === 'bootstrap'
+              ? 'Enter your environment ADMIN_SETUP_KEY to create the owner account.'
+              : mode === 'signup'
+                ? 'Pick a handle and avatar. DMs auto-expire in 3 days; room chats in 1 day.'
+                : 'Jump right back into your rooms, watch parties, and direct chats.'}
           </p>
 
-          <form onSubmit={submit} className="mt-7 space-y-4">
+          <form onSubmit={submit} className="mt-5 space-y-4">
             {mode === 'bootstrap' && (
               <label className="block">
-                <span className="mb-1.5 block text-xs font-medium text-[#c5c0ba]">Owner setup key</span>
+                <span className="mb-1.5 block text-xs font-medium text-[#d8cfe2]">Owner setup key</span>
                 <span className="relative block">
-                  <KeyRound className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#79736d]" />
-                  <input value={setupKey} onChange={event => setSetupKey(event.target.value)} required type="password" autoComplete="off" className="chat-input" />
+                  <KeyRound className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8c96b8]" />
+                  <input
+                    value={setupKey}
+                    onChange={event => setSetupKey(event.target.value)}
+                    required
+                    type="password"
+                    autoComplete="off"
+                    placeholder="Enter ADMIN_SETUP_KEY"
+                    className="h-11 w-full rounded-xl border border-indigo-400/20 bg-[#131729] pl-10 pr-3.5 text-base text-[#eef1fb] outline-none placeholder:text-[#727ca0] focus:border-sky-400 sm:text-sm"
+                  />
                 </span>
               </label>
             )}
+
             <label className="block">
-              <span className="mb-1.5 block text-xs font-medium text-[#c5c0ba]">Username</span>
+              <span className="mb-1.5 block text-xs font-medium text-[#d8cfe2]">Username</span>
               <span className="relative block">
-                <UserRound className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#79736d]" />
-                <input value={username} onChange={event => setUsername(event.target.value)} required minLength={3} maxLength={24} autoComplete="username" className="chat-input" />
+                <UserRound className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8c96b8]" />
+                <input
+                  value={username}
+                  onChange={event => setUsername(event.target.value)}
+                  required
+                  minLength={3}
+                  maxLength={24}
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  autoComplete="username"
+                  placeholder="3–24 letters, numbers, or _"
+                  className="h-11 w-full rounded-xl border border-indigo-400/20 bg-[#131729] pl-10 pr-3.5 text-base text-[#eef1fb] outline-none placeholder:text-[#727ca0] focus:border-sky-400 sm:text-sm"
+                />
               </span>
             </label>
+
             {mode === 'signup' && (
               <>
                 <ProfileImagePicker username={username} value={profileImage} onChange={setProfileImage} />
                 <fieldset>
-                  <legend className="mb-1.5 block text-xs font-medium text-[#c5c0ba]">Gender (optional)</legend>
+                  <legend className="mb-1.5 block text-xs font-medium text-[#d8cfe2]">
+                    Profile ring accent (optional)
+                  </legend>
                   <div className="grid grid-cols-3 gap-2">
                     {([
-                      { value: 'male', label: 'Male', dot: 'bg-sky-400 shadow-[0_0_6px_rgba(56,189,248,0.6)]' },
-                      { value: 'female', label: 'Female', dot: 'bg-pink-400 shadow-[0_0_6px_rgba(244,114,182,0.6)]' },
-                      { value: 'trans', label: 'Trans / Other', dot: 'bg-white/90 shadow-[0_0_6px_rgba(255,255,255,0.5)]' }
+                      { value: 'male', label: 'Male', dot: 'bg-sky-400' },
+                      { value: 'female', label: 'Female', dot: 'bg-pink-400' },
+                      { value: 'trans', label: 'Other', dot: 'bg-violet-400' },
                     ] as const).map(option => (
                       <button
                         key={option.value}
                         type="button"
-                        onClick={() => setGender(current => current === option.value ? '' : option.value)}
+                        onClick={() => setGender(current => (current === option.value ? '' : option.value))}
                         aria-pressed={gender === option.value}
-                        className={`flex h-9 items-center justify-center gap-1.5 rounded-lg border px-2 text-xs font-medium transition-colors ${
+                        className={`flex h-10 items-center justify-center gap-1.5 rounded-xl border px-2 text-xs font-medium transition-colors ${
                           gender === option.value
-                            ? 'border-amber-300/45 bg-amber-300/[.1] text-[#f4d7b2]'
-                            : 'border-white/[.08] bg-[#171b20] text-[#b4aea6] hover:bg-white/[.05]'
+                            ? 'border-sky-400/60 bg-indigo-500/20 text-sky-200'
+                            : 'border-indigo-400/20 bg-[#131729] text-[#95a0c4] hover:bg-indigo-500/10'
                         }`}
                       >
                         <span className={`h-2 w-2 rounded-full ${option.dot}`} />
@@ -134,36 +222,79 @@ export default function AuthPanel({ onAuthenticated }: AuthPanelProps) {
                 </fieldset>
               </>
             )}
+
             <label className="block">
-              <span className="mb-1.5 block text-xs font-medium text-[#c5c0ba]">Password</span>
+              <span className="mb-1.5 block text-xs font-medium text-[#d8cfe2]">Password</span>
               <span className="relative block">
-                <LockKeyhole className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#79736d]" />
-                <input value={password} onChange={event => setPassword(event.target.value)} required minLength={mode === 'login' ? 1 : 8} maxLength={72} type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} className="chat-input" />
+                <LockKeyhole className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8c96b8]" />
+                <input
+                  value={password}
+                  onChange={event => setPassword(event.target.value)}
+                  required
+                  minLength={mode === 'login' ? 1 : 8}
+                  maxLength={72}
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                  placeholder={mode === 'signup' ? 'At least 8 characters' : 'Enter your password'}
+                  className="h-11 w-full rounded-xl border border-indigo-400/20 bg-[#131729] pl-10 pr-11 text-base text-[#eef1fb] outline-none placeholder:text-[#727ca0] focus:border-sky-400 sm:text-sm"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(current => !current)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="absolute right-2 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-[#8c96b8] hover:bg-white/[0.06] hover:text-white"
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
               </span>
             </label>
 
-            {mode === 'signup' && <p className="rounded-lg border border-white/[0.06] bg-white/[0.025] px-3 py-2 text-[10px] leading-4 text-[#8d8985]">Goszip owners can see the approximate location associated with your recent sign-in IP. Adding a birthday in your profile is optional.</p>}
+            {error && (
+              <p role="alert" className="rounded-xl border border-rose-400/30 bg-rose-500/10 px-3.5 py-2.5 text-xs leading-5 text-rose-200">
+                {error}
+              </p>
+            )}
 
-            {error && <p role="alert" className="rounded-lg border border-rose-400/20 bg-rose-400/[0.08] px-3 py-2.5 text-xs leading-5 text-rose-200">{error}</p>}
-
-            <button type="submit" disabled={submitting} className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-amber-300 via-orange-400 to-orange-500 text-sm font-semibold text-[#28180d] transition-[filter] hover:brightness-110 disabled:cursor-wait disabled:opacity-60">
-              {submitting ? 'Please wait…' : mode === 'signup' ? 'Create account' : mode === 'bootstrap' ? 'Create owner account' : 'Sign in'}
+            <button
+              type="submit"
+              disabled={submitting}
+              className="ios-send-btn flex h-11 w-full items-center justify-center gap-2 rounded-xl text-sm font-semibold text-white transition-[filter,opacity] hover:brightness-110 disabled:cursor-wait disabled:opacity-60"
+            >
+              {submitting
+                ? 'Please wait…'
+                : mode === 'signup'
+                  ? 'Create account'
+                  : mode === 'bootstrap'
+                    ? 'Create owner account'
+                    : 'Sign in'}
               {!submitting && <ArrowRight className="h-4 w-4" />}
             </button>
           </form>
 
-          <div className="mt-6 border-t border-white/[0.08] pt-5 text-center text-xs text-[#8d8985]">
-            {mode === 'login' ? (
-              <>
-                New to Goszip? <button type="button" onMouseEnter={() => void loadProfileImagePicker()} onFocus={() => void loadProfileImagePicker()} onClick={() => { setError(''); setMode('signup'); }} className="font-medium text-[#efad61] hover:text-[#ffd095]">Create account</button>
-                {bootstrapAvailable && <p className="mt-3"><button onClick={() => { setError(''); setMode('bootstrap'); }} className="text-[#77736e] underline decoration-white/15 underline-offset-4 hover:text-[#c5c0ba]">Set up Goszip owner</button></p>}
-              </>
-            ) : (
-              <button onClick={() => { setError(''); setMode('login'); }} className="font-medium text-[#efad61] hover:text-[#ffd095]">Back to sign in</button>
-            )}
-          </div>
+          {bootstrapAvailable && mode !== 'bootstrap' && (
+            <div className="mt-5 border-t border-white/[0.08] pt-4 text-center">
+              <button
+                type="button"
+                onClick={() => switchMode('bootstrap')}
+                className="text-xs text-[#8c96b8] underline decoration-indigo-400/30 underline-offset-4 hover:text-sky-300"
+              >
+                Set up GosZip owner
+              </button>
+            </div>
+          )}
+
+          {mode === 'bootstrap' && (
+            <div className="mt-5 border-t border-white/[0.08] pt-4 text-center">
+              <button
+                type="button"
+                onClick={() => switchMode('login')}
+                className="text-xs font-medium text-sky-300 hover:underline"
+              >
+                Back to sign in
+              </button>
+            </div>
+          )}
         </div>
-        <p className="mt-5 text-center text-[11px] text-[#66645f]">Messages are automatically deleted after three days in DMs and one day in rooms.</p>
       </section>
     </main>
   );

@@ -59,9 +59,9 @@ export default function GameCard({
     const rolls = game.rolls || [];
     const alreadyRolled = rolls.some(r => r.userId === currentUserId);
     return (
-      <div className="game-card-surface mt-1 min-w-[210px] rounded-2xl border border-amber-300/25 bg-black/25 p-3">
+      <div className="game-card-surface mt-1 min-w-[210px] rounded-2xl border border-indigo-400/25 bg-black/25 p-3">
         <div className="flex items-center justify-between gap-2">
-          <span className="game-card-title inline-flex items-center gap-1.5 text-[11px] font-semibold text-amber-200">
+          <span className="game-card-title inline-flex items-center gap-1.5 text-[11px] font-semibold text-sky-200">
             <Dices className="h-3.5 w-3.5 text-[#f5b55e]" />
             Roll a Die
           </span>
@@ -73,7 +73,7 @@ export default function GameCard({
                 event.stopPropagation();
                 void sendMove({});
               }}
-              className="rounded-lg bg-amber-400/20 px-2 py-1 text-[10px] font-semibold text-amber-500 hover:bg-amber-400/30 disabled:opacity-50"
+              className="rounded-lg bg-indigo-500/20 px-2 py-1 text-[10px] font-semibold text-amber-500 hover:bg-indigo-500/30 disabled:opacity-50"
             >
               Roll too
             </button>
@@ -83,7 +83,7 @@ export default function GameCard({
           {rolls.map(roll => (
             <div key={roll.userId} className="game-card-row flex items-center justify-between rounded-xl border border-transparent bg-white/[0.04] px-2.5 py-1.5 text-xs">
               <span className="truncate text-[#e7e1d9]">{roll.username}</span>
-              <span className="flex items-center gap-1.5 font-bold text-[#efa64b]">
+              <span className="flex items-center gap-1.5 font-bold text-sky-300">
                 <span className="text-lg leading-none">{DIE_FACES[roll.value - 1] || '🎲'}</span>
                 <span className="tabular-nums">{roll.value}</span>
               </span>
@@ -96,8 +96,8 @@ export default function GameCard({
 
   if (game.kind === 'coin') {
     return (
-      <div className="game-card-surface mt-1 inline-flex min-w-[190px] items-center gap-3 rounded-2xl border border-amber-300/25 bg-black/25 px-3.5 py-2.5">
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-amber-300/40 bg-amber-400/20 text-[#efa64b]">
+      <div className="game-card-surface mt-1 inline-flex min-w-[190px] items-center gap-3 rounded-2xl border border-indigo-400/25 bg-black/25 px-3.5 py-2.5">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-indigo-400/40 bg-indigo-500/20 text-sky-300">
           <Coins className="h-4 w-4" />
         </span>
         <div>
@@ -120,13 +120,13 @@ export default function GameCard({
           : `Waiting for ${game.turnId === game.xUserId ? game.xName : game.oName}`;
 
     return (
-      <div className="game-card-surface mt-1 w-[216px] rounded-2xl border border-amber-300/25 bg-black/25 p-3">
+      <div className="game-card-surface mt-1 w-[216px] rounded-2xl border border-indigo-400/25 bg-black/25 p-3">
         <div className="mb-2 flex items-center justify-between text-[10px]">
-          <span className="game-card-title inline-flex items-center gap-1 font-semibold text-amber-200">
+          <span className="game-card-title inline-flex items-center gap-1 font-semibold text-sky-200">
             <Grid3x3 className="h-3.5 w-3.5 text-[#f5b55e]" />
             Tic-Tac-Toe
           </span>
-          <span className={game.winnerId ? 'font-semibold text-emerald-500' : myTurn ? 'font-semibold text-[#efa64b]' : 'text-[#8b867f]'}>
+          <span className={game.winnerId ? 'font-semibold text-emerald-500' : myTurn ? 'font-semibold text-sky-300' : 'text-[#8b867f]'}>
             {statusLabel}
           </span>
         </div>
@@ -147,7 +147,7 @@ export default function GameCard({
                   : cell === 'O'
                     ? 'border-rose-400/45 bg-rose-500/15 text-rose-400'
                     : myTurn
-                      ? 'border-white/15 bg-white/[0.05] hover:border-amber-300/45 hover:bg-amber-300/10'
+                      ? 'border-white/15 bg-white/[0.05] hover:border-indigo-400/45 hover:bg-indigo-500/10'
                       : 'border-white/[0.08] bg-white/[0.02] opacity-70'
               }`}
             >
@@ -164,9 +164,9 @@ export default function GameCard({
     const myPick = picks[currentUserId]?.pick || '';
     const emojiMap: Record<string, string> = { rock: '🪨', paper: '📄', scissors: '✂️' };
     return (
-      <div className="game-card-surface mt-1 w-[236px] rounded-2xl border border-amber-300/25 bg-black/25 p-3">
+      <div className="game-card-surface mt-1 w-[236px] rounded-2xl border border-indigo-400/25 bg-black/25 p-3">
         <div className="mb-2 flex items-center justify-between text-[10px]">
-          <span className="game-card-title inline-flex items-center gap-1 font-semibold text-amber-200">
+          <span className="game-card-title inline-flex items-center gap-1 font-semibold text-sky-200">
             <Hand className="h-3.5 w-3.5 text-[#f5b55e]" />
             Rock Paper Scissors
           </span>
@@ -185,7 +185,7 @@ export default function GameCard({
                   event.stopPropagation();
                   void sendMove({ pick: opt });
                 }}
-                className="game-card-row flex flex-col items-center gap-0.5 rounded-xl border border-white/15 bg-white/[0.05] py-2 text-[10px] font-medium capitalize text-[#eee9e2] hover:border-amber-300/45 hover:bg-amber-300/10"
+                className="game-card-row flex flex-col items-center gap-0.5 rounded-xl border border-white/15 bg-white/[0.05] py-2 text-[10px] font-medium capitalize text-[#eee9e2] hover:border-indigo-400/45 hover:bg-indigo-500/10"
               >
                 <span className="text-base">{emojiMap[opt]}</span>
                 {opt}
@@ -210,9 +210,9 @@ export default function GameCard({
 
   if (game.kind === 'scramble') {
     return (
-      <div className="game-card-surface mt-1 w-[250px] rounded-2xl border border-amber-300/25 bg-black/25 p-3">
+      <div className="game-card-surface mt-1 w-[250px] rounded-2xl border border-indigo-400/25 bg-black/25 p-3">
         <div className="flex items-center justify-between text-[10px]">
-          <span className="game-card-title inline-flex items-center gap-1 font-semibold text-amber-200">
+          <span className="game-card-title inline-flex items-center gap-1 font-semibold text-sky-200">
             <Sparkles className="h-3.5 w-3.5 text-[#f5b55e]" />
             Word Scramble
           </span>
@@ -242,13 +242,13 @@ export default function GameCard({
               onChange={event => setGuessDraft(event.target.value)}
               placeholder="Unscramble…"
               maxLength={24}
-              className="game-card-row h-8 min-w-0 flex-1 rounded-lg border border-white/15 bg-black/30 px-2.5 text-xs text-[#eee9e2] outline-none focus:border-amber-300/50"
+              className="game-card-row h-8 min-w-0 flex-1 rounded-lg border border-white/15 bg-black/30 px-2.5 text-xs text-[#eee9e2] outline-none focus:border-indigo-400/50"
             />
             <button
               type="submit"
               disabled={busy || !guessDraft.trim()}
               aria-label="Submit word guess"
-              className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-amber-400 text-[#25170c] disabled:opacity-40"
+              className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-indigo-500 text-[#25170c] disabled:opacity-40"
             >
               <Send className="h-3.5 w-3.5" />
             </button>
@@ -263,9 +263,9 @@ export default function GameCard({
     const myVote = votes[currentUserId];
     const totalVotes = Object.keys(votes).length;
     return (
-      <div className="game-card-surface mt-1 w-[260px] rounded-2xl border border-amber-300/25 bg-black/25 p-3">
+      <div className="game-card-surface mt-1 w-[260px] rounded-2xl border border-indigo-400/25 bg-black/25 p-3">
         <div className="mb-1.5 flex items-center justify-between text-[10px]">
-          <span className="game-card-title inline-flex items-center gap-1 font-semibold text-amber-200">
+          <span className="game-card-title inline-flex items-center gap-1 font-semibold text-sky-200">
             <Vote className="h-3.5 w-3.5 text-[#f5b55e]" />
             Group Poll
           </span>
@@ -289,8 +289,8 @@ export default function GameCard({
                 }}
                 className={`flex w-full items-center justify-between gap-2 rounded-xl border px-2.5 py-1.5 text-left text-[11px] transition-colors ${
                   picked
-                    ? 'border-amber-400/50 bg-amber-400/20 text-[#d97706]'
-                    : 'game-card-row border-white/10 bg-white/[0.04] text-[#e7e1d9] hover:border-amber-300/35'
+                    ? 'border-indigo-400/50 bg-indigo-500/20 text-[#d97706]'
+                    : 'game-card-row border-white/10 bg-white/[0.04] text-[#e7e1d9] hover:border-indigo-400/35'
                 }`}
               >
                 <span className="flex min-w-0 items-center gap-1.5">

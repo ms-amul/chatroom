@@ -17,6 +17,7 @@ const ChatRoomMessageSchema = new mongoose.Schema({
   roomId: { type: mongoose.Schema.Types.ObjectId, ref: 'ChatroomRoom', required: true, index: true },
   senderId: { type: mongoose.Schema.Types.ObjectId, ref: 'ChatroomUser', required: true },
   senderUsername: { type: String, required: true },
+  anonymous: { type: Boolean, default: false },
   text: { type: String, default: '', maxlength: 2000 },
   media: { type: RoomMediaMetaSchema, default: null },
   game: { type: mongoose.Schema.Types.Mixed, default: null },

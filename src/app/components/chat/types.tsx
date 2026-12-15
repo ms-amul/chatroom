@@ -59,6 +59,8 @@ export interface ChatMessage {
   senderId: string;
   recipientId: string;
   senderUsername: string;
+  anonymous?: boolean;
+  anonymousAuthorUsername?: string;
   text: string;
   replyTo?: ReplyQuote | null;
   sentAt: string;
@@ -107,7 +109,7 @@ export interface ChatRoomInfo {
   isDefault: boolean;
   isStaff?: boolean;
   isAdult?: boolean;
-  roomType?: 'chat' | 'scribble';
+  roomType?: 'chat' | 'scribble' | 'video' | 'voice' | 'watch';
   scribbleStatus?: 'waiting' | 'playing' | 'ended';
   notificationsEnabled?: boolean;
   profanityFilterEnabled?: boolean;

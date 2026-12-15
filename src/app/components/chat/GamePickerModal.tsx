@@ -46,11 +46,11 @@ export default function GamePickerModal({ mode, onStartGame, onClose }: GamePick
       >
         <header className="mb-4 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <span className="grid h-9 w-9 place-items-center rounded-xl border border-amber-300/25 bg-amber-300/10 text-[#efa64b]">
+            <span className="grid h-9 w-9 place-items-center rounded-xl border border-indigo-400/25 bg-indigo-500/10 text-sky-300">
               <Gamepad2 className="h-4 w-4" />
             </span>
             <div>
-              <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-[#c8874e]">
+              <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-violet-300">
                 {mode === 'dm' ? 'Personal chat games' : 'Room group games'}
               </p>
               <h2 id="game-picker-title" className="text-sm font-semibold text-[#f0e9df]">
@@ -81,9 +81,9 @@ export default function GamePickerModal({ mode, onStartGame, onClose }: GamePick
                   }
                   onStartGame(kind);
                 }}
-                className="game-picker-tile flex items-center gap-3 rounded-2xl border border-white/[0.08] bg-[#161a20] px-3.5 py-3 text-left transition-colors hover:border-amber-300/35 hover:bg-amber-300/[0.06]"
+                className="game-picker-tile flex items-center gap-3 rounded-2xl border border-white/[0.08] bg-[#161a20] px-3.5 py-3 text-left transition-colors hover:border-indigo-400/35 hover:bg-indigo-500/[0.06]"
               >
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-white/[0.08] bg-white/[0.03] text-[#efa64b]">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-white/[0.08] bg-white/[0.03] text-sky-300">
                   <Icon className="h-4 w-4" />
                 </span>
                 <span className="min-w-0 flex-1">
@@ -112,7 +112,7 @@ export default function GamePickerModal({ mode, onStartGame, onClose }: GamePick
                 value={pollQuestion}
                 onChange={event => setPollQuestion(event.target.value)}
                 placeholder="Pizza or Tacos tonight?"
-                className="h-10 w-full rounded-xl border border-white/[0.08] bg-[#171b20] px-3 text-xs text-[#eee9e2] outline-none focus:border-amber-300/50"
+                className="h-10 w-full rounded-xl border border-white/[0.08] bg-[#171b20] px-3 text-xs text-[#eee9e2] outline-none focus:border-indigo-400/50"
               />
             </label>
             <div className="space-y-2">
@@ -127,14 +127,14 @@ export default function GamePickerModal({ mode, onStartGame, onClose }: GamePick
                     setPollOptions(curr => curr.map((item, i) => (i === idx ? event.target.value : item)))
                   }
                   placeholder={`Option ${idx + 1}`}
-                  className="h-9 w-full rounded-xl border border-white/[0.08] bg-[#171b20] px-3 text-xs text-[#eee9e2] outline-none focus:border-amber-300/50"
+                  className="h-9 w-full rounded-xl border border-white/[0.08] bg-[#171b20] px-3 text-xs text-[#eee9e2] outline-none focus:border-indigo-400/50"
                 />
               ))}
               {pollOptions.length < 4 && (
                 <button
                   type="button"
                   onClick={() => setPollOptions(curr => [...curr, ''])}
-                  className="text-[11px] font-medium text-[#efa64b] hover:underline"
+                  className="text-[11px] font-medium text-sky-300 hover:underline"
                 >
                   + Add option
                 </button>

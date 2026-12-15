@@ -66,7 +66,7 @@ export function StaffAccessModal({ onClose }: { onClose: () => void }) {
       >
         <div className="mb-4 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-amber-300/20 bg-amber-300/[.08] text-[#efa64b]">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-indigo-400/20 bg-indigo-500/[.08] text-sky-300">
               <Shield className="h-4 w-4" />
             </div>
             <div>

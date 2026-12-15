@@ -132,7 +132,7 @@ export default function GiphyPickerModal({ token, onSelectGif, onClose }: GiphyP
       >
         <header className="flex shrink-0 items-center justify-between border-b border-white/[.08] px-5 py-4">
           <div>
-            <p className="flex items-center gap-1.5 text-[9px] font-semibold uppercase tracking-[.17em] text-[#e8bd8d]">
+            <p className="flex items-center gap-1.5 text-[9px] font-semibold uppercase tracking-[.17em] text-sky-300">
               <Sparkles className="h-3 w-3" />
               GIPHY
             </p>
@@ -169,7 +169,7 @@ export default function GiphyPickerModal({ token, onSelectGif, onClose }: GiphyP
                 else setActiveTag('');
               }}
               placeholder="Search GIFs (reactions, memes, moods…)"
-              className="h-10 w-full rounded-xl border border-white/[.08] bg-[#171b20] pl-10 pr-9 text-base outline-none transition-colors placeholder:text-[#8b867f] focus:border-amber-400/45 sm:text-sm"
+              className="h-10 w-full rounded-xl border border-white/[.08] bg-[#171b20] pl-10 pr-9 text-base outline-none transition-colors placeholder:text-[#8b867f] focus:border-indigo-400/45 sm:text-sm"
             />
             {query && (
               <button
@@ -196,7 +196,7 @@ export default function GiphyPickerModal({ token, onSelectGif, onClose }: GiphyP
                   onClick={() => handleTagClick(tag)}
                   className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
                     selected
-                      ? 'border-amber-400/50 bg-amber-400/15 text-[#f1b46a]'
+                      ? 'border-indigo-400/50 bg-indigo-500/15 text-sky-300'
                       : 'border-white/[.08] bg-white/[.03] text-[#aaa39a] hover:bg-white/[.07] hover:text-[#eee9e2]'
                   }`}
                 >
@@ -246,7 +246,7 @@ export default function GiphyPickerModal({ token, onSelectGif, onClose }: GiphyP
                       onClick={() => void handlePick(gif)}
                       title={gif.title}
                       aria-label={`Send GIF: ${gif.title}`}
-                      className="ios-glass-tile group relative aspect-[4/3] overflow-hidden rounded-xl border border-white/[.08] bg-black/25 text-left transition-transform hover:scale-[1.02] active:scale-[0.98] disabled:opacity-60"
+                      className="ios-glass-tile group relative aspect-[4/3] overflow-hidden rounded-xl border border-white/[.08] bg-black/25 text-left transition-colors disabled:opacity-60"
                     >
                       <img
                         src={gif.previewUrl}
@@ -256,7 +256,7 @@ export default function GiphyPickerModal({ token, onSelectGif, onClose }: GiphyP
                       />
                       {isSending && (
                         <div className="absolute inset-0 grid place-items-center bg-black/55">
-                          <LoaderCircle className="h-5 w-5 animate-spin text-amber-300" />
+                          <LoaderCircle className="h-5 w-5 animate-spin text-sky-300" />
                         </div>
                       )}
                     </button>

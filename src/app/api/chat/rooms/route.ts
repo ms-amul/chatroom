@@ -16,7 +16,7 @@ const createSchema = z.object({
   name: z.string().trim().min(2).max(48),
   description: z.string().trim().max(180).optional().default(''),
   visibility: z.enum(['public', 'private']).default('public'),
-  roomType: z.enum(['chat', 'scribble']).optional().default('chat'),
+  roomType: z.enum(['chat', 'scribble', 'video', 'voice', 'watch']).optional().default('chat'),
   icon: iconSchema.default('hash'),
   password: z.string().max(72).optional().default(''),
   bannerText: z.string().trim().max(180).optional().default(''),
@@ -37,7 +37,7 @@ interface SerializableRoom extends RoomPassLike {
   isDefault?: boolean;
   isStaff?: boolean;
   isAdult?: boolean;
-  roomType?: 'chat' | 'scribble';
+  roomType?: 'chat' | 'scribble' | 'video' | 'voice' | 'watch';
   scribble?: { status?: 'waiting' | 'playing' | 'ended' };
   notificationsEnabled?: boolean;
   profanityFilterEnabled?: boolean;
@@ -55,7 +55,7 @@ function serializeRoom(room: SerializableRoom, userId: string, canManage: boolea
     joined, requiresPassword: Boolean(room.passwordHash), isDefault: Boolean(room.isDefault),
     isStaff: Boolean(room.isStaff),
     isAdult: Boolean(room.isAdult),
-    roomType: room.roomType === 'scribble' ? 'scribble' : 'chat',
+    roomType: room.roomType || 'chat',
     ...(room.roomType === 'scribble' ? { scribbleStatus: room.scribble?.status || 'waiting' } : {}),
     notificationsEnabled: !room.isDefault && Boolean(room.notificationsEnabled),
     profanityFilterEnabled: Boolean(room.isDefault || room.profanityFilterEnabled),
@@ -75,9 +75,15 @@ export async function GET(request: NextRequest) {
     await Promise.all([
       ensureLoungeMembership(userId.toString()),
       ensureAdultRoomMembership(userId.toString()),
-      ensureStaffRoomMembership(userId.toString(), isAdmin)
+      ensureStaffRoomMembership(userId.toString(), isAdmin),
     ]);
-    const rooms = await ChatRoom.find({ deletedAt: null }).select('+passwordHash').sort({ isDefault: -1, isStaff: -1, name: 1 }).lean();
+    const rooms = await ChatRoom.find({
+      deletedAt: null,
+      roomType: { $nin: ['video', 'voice', 'watch'] },
+    })
+      .select('+passwordHash')
+      .sort({ isDefault: -1, isStaff: -1, name: 1 })
+      .lean();
     const { onlineSet: onlineIds } = await getCachedPresenceSnapshot();
     return NextResponse.json({ success: true, rooms: rooms.map(room => serializeRoom(room, userId.toString(), isAdmin, onlineIds)) });
   } catch (error) {

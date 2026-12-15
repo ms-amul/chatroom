@@ -30,8 +30,9 @@ export default function InitialLoader({ label = 'Preparing your conversations' }
     const draw = () => {
       frame++;
       context.clearRect(0, 0, width, height);
+      const lightTheme = document.documentElement.dataset.theme === 'light';
       const centerGlow = context.createRadialGradient(width * .5, height * .46, 2, width * .5, height * .46, Math.max(width, height) * .55);
-      centerGlow.addColorStop(0, 'rgba(236,153,72,.12)'); centerGlow.addColorStop(1, 'rgba(236,153,72,0)');
+      centerGlow.addColorStop(0, lightTheme ? 'rgba(99,102,241,.12)' : 'rgba(139,92,246,.16)'); centerGlow.addColorStop(1, 'rgba(59,130,246,0)');
       context.fillStyle = centerGlow; context.fillRect(0, 0, width, height);
       for (let i = 0; i < particles.length; i++) {
         const point = particles[i];
@@ -45,12 +46,12 @@ export default function InitialLoader({ label = 'Preparing your conversations' }
           const other = particles[j], dx = point.x - other.x, dy = point.y - other.y;
           const distance = Math.sqrt(dx * dx + dy * dy);
           if (distance < 112) {
-            context.strokeStyle = `rgba(226,164,99,${(1 - distance / 112) * .22 * pulse})`;
+            context.strokeStyle = `${lightTheme ? 'rgba(79,70,229' : 'rgba(139,92,246'},${(1 - distance / 112) * .22 * pulse})`;
             context.lineWidth = .7; context.beginPath(); context.moveTo(point.x, point.y); context.lineTo(other.x, other.y); context.stroke();
           }
         }
         context.beginPath(); context.arc(point.x, point.y, point.r * pulse, 0, Math.PI * 2);
-        context.fillStyle = `rgba(255,211,157,${.2 + pulse * .58})`; context.fill();
+        context.fillStyle = `${lightTheme ? 'rgba(37,99,235' : 'rgba(56,189,248'},${.2 + pulse * .55})`; context.fill();
       }
       if (!reducedMotion) frameHandle = window.requestAnimationFrame(draw);
     };
@@ -64,7 +65,7 @@ export default function InitialLoader({ label = 'Preparing your conversations' }
     <canvas ref={canvasRef} className="goszip-loader-canvas" aria-hidden="true" />
     <div className="goszip-loader-content relative z-10 flex flex-col items-center">
       <div className="goszip-loader-mark"><span className="goszip-loader-orbit goszip-loader-orbit-one" /><span className="goszip-loader-orbit goszip-loader-orbit-two" /><span className="goszip-loader-core"><MessageCircle className="h-7 w-7" /></span><span className="goszip-loader-spark goszip-loader-spark-one" /><span className="goszip-loader-spark goszip-loader-spark-two" /></div>
-      <p className="mt-5 text-[11px] font-bold uppercase tracking-[.24em] text-[#c8874e]">Goszip</p>
+      <p className="mt-5 text-[11px] font-bold uppercase tracking-[.24em] text-sky-300">Goszip</p>
       <p className="mt-2 text-sm font-medium text-[#eee9e2]">{label}</p>
       <div className="goszip-loader-progress mt-4" aria-hidden="true"><span /></div>
     </div>

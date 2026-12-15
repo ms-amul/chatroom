@@ -21,6 +21,7 @@ const messageSchema = z.object({
   text: z.string().trim().max(2000).optional(),
   mediaId: z.string().trim().optional(),
   replyTo: z.unknown().optional(),
+  anonymous: z.boolean().optional().default(false),
   game: z
     .object({
       kind: z.enum(['dice', 'scramble', 'poll']),
@@ -62,14 +63,18 @@ export async function GET(request: NextRequest, { params }: Context) {
     .limit(100)
     .lean();
 
+  const viewerIsAdmin = hasAdminAccess(access.current);
   return NextResponse.json({
     success: true,
     messages: messages.reverse().map(item => {
       const hydratedMedia = hydrateMessageMedia(item.media as StoredMediaMeta | null);
+      const isAnonymous = Boolean(item.anonymous);
       return {
         id: String(item._id),
-        senderId: String(item.senderId),
-        senderUsername: item.senderUsername,
+        senderId: isAnonymous && !viewerIsAdmin ? 'anonymous' : String(item.senderId),
+        senderUsername: isAnonymous && !viewerIsAdmin ? 'Anonymous' : item.senderUsername,
+        ...(isAnonymous ? { anonymous: true } : {}),
+        ...(isAnonymous && viewerIsAdmin ? { anonymousAuthorUsername: item.senderUsername } : {}),
         text: item.text || '',
         ...(hydratedMedia ? { media: hydratedMedia } : {}),
         ...(item.game ? { game: sanitizeGameForClient(item.game as ChatGameState) } : {}),
@@ -146,10 +151,12 @@ export async function POST(request: NextRequest, { params }: Context) {
   }
 
   const replyTo = sanitizeReplyTo(parsed.data.replyTo);
+  const isAnonymous = Boolean(parsed.data.anonymous) && !gameState;
   const item = await ChatRoomMessage.create({
     roomId: access.room!._id,
     senderId: access.current!._id,
     senderUsername: access.current!.username,
+    anonymous: isAnonymous,
     text,
     ...(mediaMeta ? { media: mediaMeta } : {}),
     ...(gameState ? { game: gameState } : {}),
@@ -158,18 +165,24 @@ export async function POST(request: NextRequest, { params }: Context) {
   });
 
   const hydratedMedia = hydrateMessageMedia(item.media);
-  const messagePayload = {
+  const broadcastPayload = {
     id: String(item._id),
     senderId: String(item.senderId),
     senderUsername: item.senderUsername,
+    ...(isAnonymous ? { anonymous: true } : {}),
     text: item.text || '',
     ...(hydratedMedia ? { media: hydratedMedia } : {}),
     ...(item.game ? { game: sanitizeGameForClient(item.game as ChatGameState) } : {}),
     replyTo: sanitizeReplyTo(item.replyTo),
     sentAt: item.sentAt.toISOString(),
   };
-  broadcastRoomMessage(roomId, messagePayload);
-  return NextResponse.json({ success: true, message: messagePayload }, { status: 201 });
+  broadcastRoomMessage(roomId, broadcastPayload);
+  const viewerIsAdmin = hasAdminAccess(access.current);
+  const clientPayload = {
+    ...broadcastPayload,
+    ...(isAnonymous && viewerIsAdmin ? { anonymousAuthorUsername: item.senderUsername } : {}),
+  };
+  return NextResponse.json({ success: true, message: clientPayload }, { status: 201 });
 }
 
 export async function DELETE(request: NextRequest, { params }: Context) {

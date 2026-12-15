@@ -300,7 +300,7 @@ export default function ScribbleWorkspace({
             title="Room settings"
             className="ios-glass-pill pointer-events-auto flex min-w-0 max-w-[calc(100%-6.5rem)] items-center gap-2.5 rounded-full py-1.5 pl-2 pr-4 text-left"
           >
-            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-amber-300/25 bg-amber-300/[.1] text-[#efa64b]">
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-indigo-400/25 bg-indigo-500/[.1] text-sky-300">
               <RoomGlyph icon={selectedRoom.icon} className="h-3.5 w-3.5" />
             </span>
             <span className="min-w-0 flex-1">
@@ -316,7 +316,7 @@ export default function ScribbleWorkspace({
           </button>
         ) : (
           <div className="ios-glass-pill pointer-events-auto flex min-w-0 max-w-[calc(100%-6.5rem)] items-center gap-2.5 rounded-full py-1.5 pl-2 pr-4">
-            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-amber-300/25 bg-amber-300/[.1] text-[#efa64b]">
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-indigo-400/25 bg-indigo-500/[.1] text-sky-300">
               <RoomGlyph icon={selectedRoom.icon} className="h-3.5 w-3.5" />
             </span>
             <div className="min-w-0 flex-1">
@@ -338,12 +338,12 @@ export default function ScribbleWorkspace({
             onClick={() => setScorecardOpen(open => !open)}
             aria-label="Live scorecard"
             title="Live scorecard"
-            className="flex h-8 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium text-[#e7e1d9] transition-colors hover:bg-amber-300/[.14] hover:text-amber-200"
+            className="flex h-8 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium text-[#e7e1d9] transition-colors hover:bg-indigo-500/[.14] hover:text-sky-200"
           >
-            <Info className="h-3.5 w-3.5 text-[#efa64b]" />
+            <Info className="h-3.5 w-3.5 text-sky-300" />
             <span className="hidden sm:inline">Scorecard</span>
           </button>
-          {hasNotifications && <span aria-hidden="true" className="h-4 w-px bg-amber-300/20" />}
+          {hasNotifications && <span aria-hidden="true" className="h-4 w-px bg-indigo-500/20" />}
           {notificationBell}
         </div>
       </header>
@@ -358,10 +358,10 @@ export default function ScribbleWorkspace({
             <>
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/[0.08] bg-[#12161c] px-4 py-2.5">
                 <div className="flex items-center gap-2">
-                  <Brush className="h-4 w-4 text-[#efa64b]" />
+                  <Brush className="h-4 w-4 text-sky-300" />
                   {isDrawer ? (
                     <span className="text-xs font-semibold text-emerald-500">
-                      Draw: <span className="tracking-wider uppercase text-[#efa64b]">{scribble.currentWord}</span>
+                      Draw: <span className="tracking-wider uppercase text-sky-300">{scribble.currentWord}</span>
                     </span>
                   ) : (
                     <span className="font-mono text-sm font-bold tracking-[0.22em] text-[#f0e9df]">
@@ -370,7 +370,7 @@ export default function ScribbleWorkspace({
                   )}
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="scribble-timer rounded-lg bg-white/[0.06] px-2 py-1 text-xs font-semibold tabular-nums text-amber-300">
+                  <span className="scribble-timer rounded-lg bg-white/[0.06] px-2 py-1 text-xs font-semibold tabular-nums text-sky-300">
                     {secondsLeft}s
                   </span>
                   {(isAdmin || isDrawer) && (
@@ -429,7 +429,7 @@ export default function ScribbleWorkspace({
                         aria-label={`Color ${color}`}
                         style={{ backgroundColor: color }}
                         className={`h-6 w-6 rounded-full border-2 transition-transform ${
-                          brushColor === color ? 'scale-110 border-amber-300' : 'border-white/20'
+                          brushColor === color ? 'scale-110 border-indigo-400' : 'border-white/20'
                         }`}
                       />
                     ))}
@@ -439,7 +439,7 @@ export default function ScribbleWorkspace({
                       aria-label="Eraser"
                       title="Eraser"
                       className={`grid h-7 w-7 place-items-center rounded-lg border ${
-                        brushColor === '#0d1015' ? 'border-amber-300 bg-amber-300/15 text-amber-200' : 'border-white/10 text-[#9b948b]'
+                        brushColor === '#0d1015' ? 'border-indigo-400 bg-indigo-500/15 text-sky-200' : 'border-white/10 text-[#9b948b]'
                       }`}
                     >
                       <Eraser className="h-3.5 w-3.5" />
@@ -453,7 +453,7 @@ export default function ScribbleWorkspace({
                         onClick={() => setBrushWidth(w)}
                         aria-label={`Brush size ${w}`}
                         className={`grid h-7 w-7 place-items-center rounded-lg border ${
-                          brushWidth === w ? 'border-amber-300 bg-amber-300/15' : 'border-white/10'
+                          brushWidth === w ? 'border-indigo-400 bg-indigo-500/15' : 'border-white/10'
                         }`}
                       >
                         <span className="rounded-full bg-[#e7e1d9]" style={{ width: Math.min(14, w + 2), height: Math.min(14, w + 2) }} />
@@ -507,7 +507,7 @@ export default function ScribbleWorkspace({
                       onChange={event => setGuessDraft(event.target.value)}
                       placeholder={alreadyGuessed ? 'You guessed the word!' : 'Type your guess…'}
                       maxLength={60}
-                      className="scribble-input h-11 min-w-0 flex-1 rounded-2xl border border-white/[0.09] bg-[#14181e] px-4 text-base text-[#eee9e2] outline-none focus:border-amber-300/50 disabled:opacity-55 sm:text-sm"
+                      className="scribble-input h-11 min-w-0 flex-1 rounded-2xl border border-white/[0.09] bg-[#14181e] px-4 text-base text-[#eee9e2] outline-none focus:border-indigo-400/50 disabled:opacity-55 sm:text-sm"
                     />
                     <button
                       type="submit"
@@ -523,7 +523,7 @@ export default function ScribbleWorkspace({
             </>
           ) : (
             <div className="my-auto mx-auto w-full max-w-md rounded-3xl border border-white/[0.09] bg-[#12161c] p-6 text-center">
-              <span className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-2xl border border-amber-300/30 bg-amber-400/15 text-[#efa64b]">
+              <span className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-2xl border border-indigo-400/30 bg-indigo-500/15 text-sky-300">
                 {scribble?.status === 'ended' ? <Trophy className="h-6 w-6" /> : <Brush className="h-6 w-6" />}
               </span>
               <h3 className="text-base font-semibold text-[#f0e9df]">
@@ -535,7 +535,7 @@ export default function ScribbleWorkspace({
                   : 'No free chat here — draw & guess together once an admin starts the game.'}
               </p>
               <div className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-1 text-[11px] text-[#cfc7bd]">
-                <Users className="h-3.5 w-3.5 text-[#efa64b]" />
+                <Users className="h-3.5 w-3.5 text-sky-300" />
                 {selectedRoom.onlineCount} online in room
               </div>
               {isAdmin ? (
@@ -605,7 +605,7 @@ export default function ScribbleWorkspace({
           >
             <header className="mb-4 flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Trophy className="h-4 w-4 text-[#efa64b]" />
+                <Trophy className="h-4 w-4 text-sky-300" />
                 <h3 className="text-sm font-semibold text-[#f0e9df]">Live Scorecard</h3>
               </div>
               <button
@@ -627,12 +627,12 @@ export default function ScribbleWorkspace({
                     className="flex items-center justify-between rounded-2xl border border-white/[0.07] bg-white/[0.03] px-3.5 py-2.5 text-xs"
                   >
                     <span className="flex items-center gap-2.5">
-                      <span className="grid h-6 w-6 place-items-center rounded-full bg-amber-400/15 text-[10px] font-bold text-amber-300">
+                      <span className="grid h-6 w-6 place-items-center rounded-full bg-indigo-500/15 text-[10px] font-bold text-sky-300">
                         {idx + 1}
                       </span>
                       <span className="font-medium text-[#f0e9df]">{entry.username}</span>
                     </span>
-                    <span className="font-bold tabular-nums text-amber-300">{entry.score} pts</span>
+                    <span className="font-bold tabular-nums text-sky-300">{entry.score} pts</span>
                   </div>
                 ))}
               </div>

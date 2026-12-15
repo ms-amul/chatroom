@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import { upgradeWebSocket, type WebSocketData } from '@vercel/functions';
 import type { NextRequest } from 'next/server';
 import { getRequestNetworkInfo } from '@/lib/networkInfo';
+import { hasAdminAccess } from '@/lib/badges';
 import { verifyToken } from '@/lib/auth';
 import { hasValidRoomPass } from '@/lib/chatRooms';
 import { connectDB } from '@/lib/mongodb';
@@ -22,7 +23,15 @@ import {
   PRESENCE_WRITE_THROTTLE_MS,
   roomCountsForUser,
 } from '@/lib/presenceCache';
-import { localPeers, rememberDeliveredId, sendSocketEvent as send, type RealtimeSocket as HubRealtimeSocket } from '@/lib/realtimeHub';
+import {
+  liveRooms,
+  localPeers,
+  rememberDeliveredId,
+  removePeerFromAllLiveRooms,
+  removePeerFromLiveRoom,
+  sendSocketEvent as send,
+  type RealtimeSocket as HubRealtimeSocket,
+} from '@/lib/realtimeHub';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
@@ -66,7 +75,7 @@ export async function GET(request: NextRequest) {
   return upgradeWebSocket((webSocket) => {
     const socket = webSocket as unknown as RealtimeSocket;
     const socketId = crypto.randomUUID();
-    let user: { id: string; username: string } | null = null;
+    let user: { id: string; username: string; isAdmin: boolean } | null = null;
     let authTimer: ReturnType<typeof setTimeout> | null = setTimeout(() => socket.close(4401, 'Authentication required'), 10_000);
     let pollTimer: ReturnType<typeof setInterval> | null = null;
     let polling = false;
@@ -113,18 +122,18 @@ export async function GET(request: NextRequest) {
             lastActive: new Date(),
             lastIp: network.ip,
             lastIpLocation: { city: network.city || '', region: network.region || '', country: network.country || '', latitude: network.latitude || '', longitude: network.longitude || '' }
-          }).select('_id username');
+          }).select('_id username role badges');
           if (!account) {
             socket.close(4401, 'Account no longer exists');
             return;
           }
-          user = { id: account._id.toString(), username: account.username };
+          user = { id: account._id.toString(), username: account.username, isAdmin: hasAdminAccess(account) };
           const activeUserId = user.id;
           const memberRooms = await ChatRoom.find({ members: activeUserId, deletedAt: null })
             .select('_id members isStaff passwordHash passwordUpdatedAt passwordPasses')
             .lean();
           const joinedRoomIds = memberRooms.filter(room => hasValidRoomPass(room, activeUserId)).map(room => room._id);
-          localPeers.set(socketId, { userId: user.id, socket, joinedRooms: new Set(joinedRoomIds.map(id => id.toString())), deliveredIds: new Set() });
+          localPeers.set(socketId, { userId: user.id, isAdmin: user.isAdmin, socket, joinedRooms: new Set(joinedRoomIds.map(id => id.toString())), deliveredIds: new Set() });
           await ChatPresenceModel.create({ userId: user.id, socketId, username: user.username, expiresAt: new Date(Date.now() + PRESENCE_LEASE_MS) });
           lastLeaseWriteAt = Date.now();
           invalidatePresenceCache();
@@ -215,8 +224,13 @@ export async function GET(request: NextRequest) {
                 lastRoomMessageId = new mongoose.Types.ObjectId(messageId);
                 if (!peer || rememberDeliveredId(peer, messageId)) {
                   const hydratedMedia = hydrateMessageMedia(stored.media as StoredMediaMeta | null);
+                  const isAnonymous = Boolean((stored as { anonymous?: boolean }).anonymous);
                   send(socket, { type: 'room:message', roomId: stored.roomId.toString(), message: {
-                    id: messageId, senderId: stored.senderId.toString(), senderUsername: stored.senderUsername,
+                    id: messageId,
+                    senderId: isAnonymous && !user.isAdmin ? 'anonymous' : stored.senderId.toString(),
+                    senderUsername: isAnonymous && !user.isAdmin ? 'Anonymous' : stored.senderUsername,
+                    ...(isAnonymous ? { anonymous: true } : {}),
+                    ...(isAnonymous && user.isAdmin ? { anonymousAuthorUsername: stored.senderUsername } : {}),
                     text: stored.text || '',
                     ...(hydratedMedia ? { media: hydratedMedia } : {}),
                     replyTo: sanitizeReplyTo(stored.replyTo), sentAt: stored.sentAt.toISOString()
@@ -395,12 +409,202 @@ export async function GET(request: NextRequest) {
         }
         return;
       }
+
+      if (
+        message.type === 'live:join' &&
+        typeof message.roomId === 'string' &&
+        /^[a-zA-Z0-9_-]{4,64}$/.test(message.roomId)
+      ) {
+        const peerSelf = localPeers.get(socketId);
+        if (!peerSelf) return;
+        const roomId = message.roomId;
+        let roomPeers = liveRooms.get(roomId);
+        if (!roomPeers) {
+          roomPeers = new Map();
+          liveRooms.set(roomId, roomPeers);
+        }
+        const peerState = {
+          socketId,
+          userId: user.id,
+          username: user.username,
+          audio: Boolean(message.audio),
+          video: Boolean(message.video),
+          screen: Boolean(message.screen),
+        };
+        const existingPeers = [...roomPeers.values()].filter(p => p.socketId !== socketId);
+        roomPeers.set(socketId, peerState);
+        send(socket, { type: 'live:peers', roomId, selfSocketId: socketId, peers: existingPeers });
+        for (const other of existingPeers) {
+          const target = localPeers.get(other.socketId);
+          if (target) {
+            send(target.socket, { type: 'live:peer-joined', roomId, peer: peerState });
+          }
+        }
+        return;
+      }
+
+      if (message.type === 'live:leave' && typeof message.roomId === 'string') {
+        removePeerFromLiveRoom(message.roomId, socketId);
+        return;
+      }
+
+      if (message.type === 'live:state' && typeof message.roomId === 'string') {
+        const roomPeers = liveRooms.get(message.roomId);
+        const current = roomPeers?.get(socketId);
+        if (!roomPeers || !current) return;
+        const updated = {
+          ...current,
+          audio: typeof message.audio === 'boolean' ? message.audio : current.audio,
+          video: typeof message.video === 'boolean' ? message.video : current.video,
+          screen: typeof message.screen === 'boolean' ? message.screen : current.screen,
+        };
+        roomPeers.set(socketId, updated);
+        for (const [peerSocketId] of roomPeers) {
+          if (peerSocketId === socketId) continue;
+          const target = localPeers.get(peerSocketId);
+          if (target) {
+            send(target.socket, { type: 'live:state', roomId: message.roomId, peer: updated });
+          }
+        }
+        return;
+      }
+
+      if (
+        message.type === 'rtc:signal' &&
+        typeof message.roomId === 'string' &&
+        typeof message.targetSocketId === 'string' &&
+        message.signal
+      ) {
+        const target = localPeers.get(message.targetSocketId);
+        if (target) {
+          send(target.socket, {
+            type: 'rtc:signal',
+            roomId: message.roomId,
+            fromSocketId: socketId,
+            fromUserId: user.id,
+            fromUsername: user.username,
+            signal: message.signal,
+          });
+        }
+        return;
+      }
+
+      if (message.type === 'watch:sync' && typeof message.roomId === 'string' && message.sync) {
+        const roomPeers = liveRooms.get(message.roomId);
+        if (!roomPeers) return;
+        for (const [peerSocketId] of roomPeers) {
+          if (peerSocketId === socketId) continue;
+          const target = localPeers.get(peerSocketId);
+          if (target) {
+            send(target.socket, {
+              type: 'watch:sync',
+              roomId: message.roomId,
+              fromUserId: user.id,
+              fromUsername: user.username,
+              sync: message.sync,
+            });
+          }
+        }
+        return;
+      }
+
+      if (message.type === 'live:bubble' && typeof message.roomId === 'string' && message.bubble) {
+        const roomPeers = liveRooms.get(message.roomId);
+        if (!roomPeers) return;
+        for (const [peerSocketId] of roomPeers) {
+          if (peerSocketId === socketId) continue;
+          const target = localPeers.get(peerSocketId);
+          if (target) {
+            send(target.socket, {
+              type: 'live:bubble',
+              roomId: message.roomId,
+              bubble: message.bubble,
+            });
+          }
+        }
+        return;
+      }
+
+      if (message.type === 'wb:event' && typeof message.roomId === 'string' && message.event) {
+        const roomPeers = liveRooms.get(message.roomId);
+        if (!roomPeers) return;
+        for (const [peerSocketId] of roomPeers) {
+          if (peerSocketId === socketId) continue;
+          const target = localPeers.get(peerSocketId);
+          if (target) {
+            send(target.socket, {
+              type: 'wb:event',
+              roomId: message.roomId,
+              fromUserId: user.id,
+              event: message.event,
+            });
+          }
+        }
+        return;
+      }
+
+      if (
+        message.type === 'live:invite' &&
+        typeof message.targetUserId === 'string' &&
+        typeof message.roomCode === 'string' &&
+        typeof message.mode === 'string'
+      ) {
+        const roomCode = message.roomCode.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+        const mode = ['watch', 'video', 'voice', 'whiteboard'].includes(message.mode) ? message.mode : 'video';
+        if (!roomCode || !mongoose.isValidObjectId(message.targetUserId) || message.targetUserId === user.id) return;
+        try {
+          await connectDB();
+          const targetAccount = (await User.findById(message.targetUserId).select('_id status').lean()) as {
+            _id: mongoose.Types.ObjectId;
+            status?: string;
+          } | null;
+          if (!targetAccount) return;
+          if (targetAccount.status === 'dnd') {
+            const peerSentFirst = await ChatMessage.exists({
+              senderId: targetAccount._id,
+              recipientId: user.id,
+              expiresAt: { $gt: new Date() },
+            });
+            if (!peerSentFirst) {
+              send(socket, {
+                type: 'live:invite:status',
+                success: false,
+                targetUserId: message.targetUserId,
+                error: 'User is on DND. Ask them in the Lounge first.',
+              });
+              return;
+            }
+          }
+          for (const peer of localPeers.values()) {
+            if (peer.userId === message.targetUserId) {
+              send(peer.socket, {
+                type: 'live:invite',
+                fromUserId: user.id,
+                fromUsername: user.username,
+                roomCode,
+                mode,
+                sentAt: new Date().toISOString(),
+              });
+            }
+          }
+          send(socket, { type: 'live:invite:status', success: true, targetUserId: message.targetUserId });
+        } catch {
+          send(socket, {
+            type: 'live:invite:status',
+            success: false,
+            targetUserId: message.targetUserId,
+            error: 'Unable to send invite right now.',
+          });
+        }
+        return;
+      }
     });
 
     webSocket.on('close', async () => {
       if (authTimer) clearTimeout(authTimer);
       if (pollTimer) clearInterval(pollTimer);
       if (!user) return;
+      removePeerFromAllLiveRooms(socketId);
       localPeers.delete(socketId);
       try {
         await connectDB();

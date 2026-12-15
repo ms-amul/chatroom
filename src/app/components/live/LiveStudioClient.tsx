@@ -1,0 +1,575 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import dynamic from 'next/dynamic';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  Link2,
+  MessageCircle,
+  Mic,
+  PenTool,
+  Search,
+  Share2,
+  Tv,
+  UserPlus,
+  Users,
+  Video,
+  X,
+} from 'lucide-react';
+import type { ChatroomUser } from '@/app/components/AuthPanel';
+import InitialLoader from '@/app/components/InitialLoader';
+import UserAvatar from '@/app/components/UserAvatar';
+import CollaborativeWhiteboard, { type WhiteboardEvent } from '@/app/components/chat/CollaborativeWhiteboard';
+import LiveRoomWorkspace from '@/app/components/chat/LiveRoomWorkspace';
+import type { ChatRoomInfo, Contact } from '@/app/components/chat/types';
+
+const AuthPanel = dynamic(() => import('@/app/components/AuthPanel'), {
+  loading: () => <InitialLoader label="Preparing sign in" />,
+});
+
+export type LiveMode = 'watch' | 'video' | 'voice' | 'whiteboard';
+
+const MODE_META: Record<
+  LiveMode,
+  { label: string; subtitle: string; icon: typeof Tv; roomType: 'watch' | 'video' | 'voice' }
+> = {
+  watch: {
+    label: 'Watch Party',
+    subtitle: 'Synced YouTube, screen share & live expiring reaction bubbles',
+    icon: Tv,
+    roomType: 'watch',
+  },
+  video: {
+    label: 'Video Room',
+    subtitle: 'Zero-trace WebRTC video with 4 aspect ratios & 2-person spotlight',
+    icon: Video,
+    roomType: 'video',
+  },
+  voice: {
+    label: 'Voice Room',
+    subtitle: 'Low-latency spatial audio lounge with live speaking rings',
+    icon: Mic,
+    roomType: 'voice',
+  },
+  whiteboard: {
+    label: 'Whiteboard',
+    subtitle: 'Collaborative touch & desktop canvas with zero saved history',
+    icon: PenTool,
+    roomType: 'video',
+  },
+};
+
+function normalizeMode(raw?: string | null): LiveMode {
+  if (raw === 'video' || raw === 'voice' || raw === 'whiteboard' || raw === 'watch') return raw;
+  return 'watch';
+}
+
+function makeRoomCode() {
+  const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
+  let out = 'gz-';
+  for (let i = 0; i < 6; i += 1) {
+    out += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return out;
+}
+
+export default function LiveStudioClient({
+  roomCode,
+  initialMode,
+}: {
+  roomCode?: string;
+  initialMode?: string;
+}) {
+  const router = useRouter();
+  const mode = normalizeMode(initialMode);
+  const [selectedLobbyMode, setSelectedLobbyMode] = useState<LiveMode>(mode);
+  const [joinInput, setJoinInput] = useState('');
+
+  const [token, setToken] = useState<string | null>(null);
+  const [user, setUser] = useState<ChatroomUser | null>(null);
+  const [loadingSession, setLoadingSession] = useState(true);
+  const [contacts, setContacts] = useState<Contact[]>([]);
+  const [onlineIds, setOnlineIds] = useState<Set<string>>(new Set());
+
+  const [socket, setSocket] = useState<WebSocket | null>(null);
+  const socketRef = useRef<WebSocket | null>(null);
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [inviteSearch, setInviteSearch] = useState('');
+  const [invitedIds, setInvitedIds] = useState<Set<string>>(new Set());
+  const [inviteFeedback, setInviteFeedback] = useState('');
+  const [copiedLink, setCopiedLink] = useState(false);
+
+  // Standalone Whiteboard state when mode === 'whiteboard'
+  const [wbEvents, setWbEvents] = useState<WhiteboardEvent[]>([]);
+
+  useEffect(() => {
+    const saved = localStorage.getItem('chatroom-token');
+    if (!saved) {
+      queueMicrotask(() => setLoadingSession(false));
+      return;
+    }
+    let active = true;
+    fetch('/api/auth/session', { headers: { Authorization: `Bearer ${saved}` } })
+      .then(r => r.json())
+      .then(data => {
+        if (!active) return;
+        if (data?.user) {
+          setToken(saved);
+          setUser(data.user as ChatroomUser);
+        } else {
+          localStorage.removeItem('chatroom-token');
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setLoadingSession(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Load contacts for Invite Sidebar
+  useEffect(() => {
+    if (!token) return;
+    let active = true;
+    fetch('/api/chat/users', { headers: { Authorization: `Bearer ${token}` } })
+      .then(r => r.json())
+      .then(data => {
+        if (!active || !Array.isArray(data.users)) return;
+        setContacts(data.users as Contact[]);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [token]);
+
+  // Connect WebSocket for realtime signaling, presence & invites
+  useEffect(() => {
+    if (!token || !user?.id) return;
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const ws = new WebSocket(`${protocol}//${window.location.host}/api/chat/realtime`);
+    socketRef.current = ws;
+
+    ws.onopen = () => {
+      ws.send(JSON.stringify({ type: 'auth', token }));
+      setSocket(ws);
+    };
+
+    ws.onmessage = event => {
+      try {
+        const msg = JSON.parse(String(event.data)) as Record<string, unknown>;
+        if (msg.type === 'presence:list' && Array.isArray(msg.userIds)) {
+          setOnlineIds(new Set((msg.userIds as string[]).filter(id => id !== user.id)));
+        } else if (msg.type === 'presence:update' && typeof msg.userId === 'string') {
+          setOnlineIds(cur => {
+            const next = new Set(cur);
+            if (msg.online && msg.userId !== user.id) next.add(msg.userId as string);
+            else next.delete(msg.userId as string);
+            return next;
+          });
+        } else if (msg.type === 'users:sync' && Array.isArray(msg.users)) {
+          setContacts(msg.users as Contact[]);
+        } else if (msg.type === 'live:invite:status') {
+          if (msg.success && typeof msg.targetUserId === 'string') {
+            setInvitedIds(cur => new Set(cur).add(msg.targetUserId as string));
+            setInviteFeedback('Invite sent!');
+          } else if (typeof msg.error === 'string') {
+            setInviteFeedback(msg.error);
+          }
+          window.setTimeout(() => setInviteFeedback(''), 3500);
+        } else if (msg.type === 'wb:event' && roomCode && msg.roomId === roomCode && msg.event) {
+          setWbEvents(cur => [...cur, msg.event as WhiteboardEvent]);
+        }
+      } catch {
+        // Ignore malformed payloads.
+      }
+    };
+
+    ws.onclose = () => {
+      if (socketRef.current === ws) {
+        socketRef.current = null;
+        setSocket(null);
+      }
+    };
+
+    return () => {
+      ws.close();
+      socketRef.current = null;
+      setSocket(null);
+    };
+  }, [roomCode, token, user?.id]);
+
+  // Join live room signaling when in standalone whiteboard mode
+  useEffect(() => {
+    if (!roomCode || mode !== 'whiteboard' || !socket || socket.readyState !== WebSocket.OPEN) return;
+    socket.send(JSON.stringify({ type: 'live:join', roomId: roomCode, audio: false, video: false, screen: false }));
+    return () => {
+      if (socket.readyState === WebSocket.OPEN) {
+        socket.send(JSON.stringify({ type: 'live:leave', roomId: roomCode }));
+      }
+    };
+  }, [mode, roomCode, socket]);
+
+  const handleShareRoom = useCallback(async () => {
+    if (!roomCode) return;
+    const url = `${window.location.origin}/live/${encodeURIComponent(roomCode)}?mode=${mode}`;
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({
+          title: `GosZip · ${MODE_META[mode].label}`,
+          text: `Join my ${MODE_META[mode].label} on GosZip`,
+          url,
+        });
+        return;
+      } catch (err) {
+        if ((err as Error)?.name === 'AbortError') return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedLink(true);
+      window.setTimeout(() => setCopiedLink(false), 1800);
+    } catch {
+      setInviteFeedback(url);
+    }
+  }, [mode, roomCode]);
+
+  const handleInviteUser = (target: Contact) => {
+    if (!roomCode || !socket || socket.readyState !== WebSocket.OPEN) return;
+    socket.send(
+      JSON.stringify({
+        type: 'live:invite',
+        targetUserId: target.id,
+        roomCode,
+        mode,
+      })
+    );
+  };
+
+  const filteredContacts = useMemo(() => {
+    const q = inviteSearch.trim().toLowerCase();
+    return contacts.filter(c => c.id !== user?.id && (!q || c.username.toLowerCase().includes(q)));
+  }, [contacts, inviteSearch, user?.id]);
+
+  const onlineContacts = useMemo(
+    () => filteredContacts.filter(c => onlineIds.has(c.id) && c.status !== 'offline'),
+    [filteredContacts, onlineIds]
+  );
+
+  if (loadingSession) {
+    return <InitialLoader label="Opening Live Spaces" />;
+  }
+
+  if (!token || !user) {
+    return (
+      <div className="relative">
+        <Link href="/" className="goszip-auth-back" aria-label="Back to home">
+          <ArrowLeft className="h-4 w-4" /> Home
+        </Link>
+        <AuthPanel
+          onAuthenticated={(nextToken, nextUser) => {
+            localStorage.setItem('chatroom-token', nextToken);
+            setToken(nextToken);
+            setUser(nextUser);
+          }}
+        />
+      </div>
+    );
+  }
+
+  // Lobby view when no roomCode is in the URL (/live)
+  if (!roomCode) {
+    const createRoom = (chosenMode: LiveMode) => {
+      const code = makeRoomCode();
+      router.push(`/live/${code}?mode=${chosenMode}`);
+    };
+
+    const handleJoinSubmit = (event: FormEvent) => {
+      event.preventDefault();
+      const raw = joinInput.trim();
+      if (!raw) return;
+      try {
+        if (raw.startsWith('http://') || raw.startsWith('https://')) {
+          const parsed = new URL(raw);
+          if (parsed.pathname.startsWith('/live/')) {
+            router.push(`${parsed.pathname}${parsed.search}`);
+            return;
+          }
+        }
+      } catch {
+        // Treat as raw room code.
+      }
+      const cleanCode = raw.replace(/[^a-zA-Z0-9_-]/g, '');
+      if (cleanCode.length >= 4) {
+        router.push(`/live/${cleanCode}?mode=${selectedLobbyMode}`);
+      }
+    };
+
+    return (
+      <main className="min-h-[100dvh] bg-[#080912] px-3.5 py-5 text-[#eceff8] sm:px-6 sm:py-8">
+        <div className="mx-auto max-w-4xl">
+          <header className="mb-5 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Link
+                href="/"
+                aria-label="Back to Home"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-white/10 bg-white/[.04] text-[#c5b7d4] hover:text-white"
+              >
+                <ArrowLeft className="h-4 w-4" />
+              </Link>
+              <Link
+                href="/chat"
+                className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-indigo-400/25 bg-indigo-500/10 px-2.5 text-xs font-medium text-sky-300 hover:bg-indigo-500/20"
+              >
+                <MessageCircle className="h-3.5 w-3.5" /> Chat
+              </Link>
+            </div>
+          </header>
+
+          <div className="mb-5 max-w-xl">
+            <h1 className="text-lg font-semibold tracking-tight sm:text-2xl">
+              Live Spaces
+            </h1>
+            <p className="mt-1 text-xs leading-5 text-[#95a0c4]">
+              Create a room, share the link, or invite online friends.
+            </p>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            {(Object.keys(MODE_META) as LiveMode[]).map(key => {
+              const info = MODE_META[key];
+              const Icon = info.icon;
+              const active = selectedLobbyMode === key;
+              return (
+                <div
+                  key={key}
+                  onClick={() => setSelectedLobbyMode(key)}
+                  className={`ios-glass-tile flex cursor-pointer flex-col justify-between gap-3 rounded-2xl p-4 ${
+                    active ? 'ring-1 ring-indigo-400/50' : ''
+                  }`}
+                >
+                  <div className="flex items-start gap-3">
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-indigo-400/25 bg-indigo-500/15 text-sky-300">
+                      <Icon className="h-4 w-4" />
+                    </span>
+                    <div>
+                      <h2 className="text-sm font-semibold">{info.label}</h2>
+                      <p className="mt-0.5 text-[11px] leading-4 text-[#95a0c4]">{info.subtitle}</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={e => {
+                      e.stopPropagation();
+                      createRoom(key);
+                    }}
+                    className="ios-send-btn inline-flex h-9 w-full items-center justify-center gap-2 rounded-xl text-xs font-semibold text-white"
+                  >
+                    Create {info.label} <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+
+          <form
+            onSubmit={handleJoinSubmit}
+            className="ios-glass-panel mt-4 flex flex-col gap-2 rounded-2xl p-3 sm:flex-row sm:items-center"
+          >
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              <Link2 className="h-4 w-4 shrink-0 text-sky-300" />
+              <input
+                value={joinInput}
+                onChange={e => setJoinInput(e.target.value)}
+                placeholder="Paste live link or code (e.g. gz-a1b2c3)…"
+                className="no-inner-focus h-9 min-w-0 flex-1 rounded-xl border border-indigo-400/20 bg-[#131729] px-3 text-xs text-[#eceff8] outline-none placeholder:text-[#7a84a8] focus:border-indigo-400/55"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={!joinInput.trim()}
+              className="ios-send-btn h-9 shrink-0 rounded-xl px-4 text-xs font-semibold text-white disabled:opacity-45"
+            >
+              Join
+            </button>
+          </form>
+        </div>
+      </main>
+    );
+  }
+
+  // Active Live Room (/live/[code])
+  const info = MODE_META[mode];
+  const virtualRoom: ChatRoomInfo = {
+    id: roomCode,
+    name: `${info.label} · ${roomCode}`,
+    description: info.subtitle,
+    visibility: 'public',
+    icon: 'sparkles',
+    memberCount: 1,
+    onlineCount: 1,
+    joined: true,
+    requiresPassword: false,
+    isDefault: false,
+    roomType: info.roomType,
+    canManage: false,
+    bannerText: '',
+    bannerImageUrl: '',
+  };
+
+  return (
+    <main className="flex h-[100dvh] overflow-hidden bg-[#080912] text-[#eceff8]">
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Compact Top Bar */}
+        <div className="flex items-center justify-between gap-2 border-b border-white/[.08] bg-[#0c0f1d] px-2.5 py-1.5 sm:px-4">
+          <div className="flex items-center gap-1.5">
+            <Link
+              href="/live"
+              aria-label="Back to Live Spaces"
+              title="Back"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-white/10 bg-white/[.04] text-[#c5b7d4] hover:text-white"
+            >
+              <ArrowLeft className="h-4 w-4" />
+            </Link>
+            <Link
+              href="/chat"
+              className="inline-flex h-8 items-center gap-1 rounded-xl border border-white/10 bg-white/[.04] px-2.5 text-[11px] font-medium text-[#c5b7d4] hover:text-white"
+            >
+              <MessageCircle className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Chat</span>
+            </Link>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => void handleShareRoom()}
+              className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-indigo-400/25 bg-indigo-500/15 px-2.5 text-[11px] font-semibold text-sky-300 hover:bg-indigo-500/25"
+            >
+              {copiedLink ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Share2 className="h-3.5 w-3.5" />}
+              <span>{copiedLink ? 'Copied' : 'Share'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setInviteOpen(open => !open)}
+              className="ios-send-btn inline-flex h-8 items-center gap-1 rounded-xl px-2.5 text-[11px] font-semibold text-white lg:hidden"
+            >
+              <UserPlus className="h-3.5 w-3.5" />
+              <span>Invite</span>
+            </button>
+          </div>
+        </div>
+
+        {mode === 'whiteboard' ? (
+          <div className="min-h-0 flex-1 p-3 sm:p-4">
+            <CollaborativeWhiteboard
+              incomingEvents={wbEvents}
+              onEmitEvent={evt => {
+                setWbEvents(cur => [...cur, evt]);
+                if (socket && socket.readyState === WebSocket.OPEN) {
+                  socket.send(JSON.stringify({ type: 'wb:event', roomId: roomCode, event: evt }));
+                }
+              }}
+            />
+          </div>
+        ) : (
+          <LiveRoomWorkspace
+            room={virtualRoom}
+            user={user}
+            contacts={contacts}
+            socket={socket}
+            onOpenSidebar={() => setInviteOpen(true)}
+            onOpenSettings={() => {}}
+          />
+        )}
+      </div>
+
+      {/* Invite Sidebar (Persistent on lg, Slide-over on mobile) */}
+      <aside
+        className={`fixed inset-y-0 right-0 z-50 flex w-[min(86vw,276px)] flex-col border-l border-white/[.08] bg-[#0c0f1d] transition-transform duration-200 lg:relative lg:translate-x-0 ${
+          inviteOpen ? 'translate-x-0' : 'translate-x-full'
+        }`}
+      >
+        <div className="flex items-center justify-between border-b border-white/[.08] px-4 py-3">
+          <div className="flex items-center gap-2">
+            <Users className="h-4 w-4 text-sky-300" />
+            <h2 className="text-xs font-semibold">Invite to {info.label}</h2>
+          </div>
+          <button
+            type="button"
+            onClick={() => setInviteOpen(false)}
+            className="rounded-lg p-1 text-[#95a0c4] hover:bg-white/[.06] lg:hidden"
+            aria-label="Close invite sidebar"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="p-3">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#7a84a8]" />
+            <input
+              value={inviteSearch}
+              onChange={e => setInviteSearch(e.target.value)}
+              placeholder="Search people…"
+              className="h-9 w-full rounded-xl border border-indigo-400/20 bg-[#131729] pl-8 pr-3 text-base text-[#eceff8] outline-none placeholder:text-[#7a84a8] focus:border-sky-400 sm:text-xs"
+            />
+          </div>
+          {inviteFeedback && (
+            <p className="mt-2 rounded-lg border border-indigo-400/25 bg-indigo-500/10 px-2.5 py-1.5 text-[11px] text-sky-200">
+              {inviteFeedback}
+            </p>
+          )}
+        </div>
+
+        <div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-3 pb-4">
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-emerald-400">
+            Online ({onlineContacts.length})
+          </p>
+          {onlineContacts.length > 0 ? (
+            <div className="space-y-1.5">
+              {onlineContacts.map(person => (
+                <div
+                  key={person.id}
+                  className="flex items-center justify-between gap-2 rounded-xl border border-white/[.06] bg-[#131729] px-2.5 py-2"
+                >
+                  <div className="flex min-w-0 items-center gap-2">
+                    <UserAvatar
+                      username={person.username}
+                      src={person.profileImage}
+                      gender={person.gender}
+                      size="xs"
+                    />
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-medium">{person.username}</p>
+                      <p className="text-[9px] text-[#8c96b8]">
+                        {person.status === 'dnd' ? 'DND' : 'Free'}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleInviteUser(person)}
+                    className="shrink-0 rounded-lg border border-indigo-400/25 bg-indigo-500/15 px-2.5 py-1 text-[10px] font-semibold text-sky-300 hover:bg-indigo-500/25"
+                  >
+                    {invitedIds.has(person.id) ? 'Sent' : 'Invite'}
+                  </button>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="rounded-xl border border-white/[.06] bg-[#131729] px-3 py-3 text-[11px] text-[#8c96b8]">
+              No other users online right now.
+            </p>
+          )}
+        </div>
+      </aside>
+    </main>
+  );
+}

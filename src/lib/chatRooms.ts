@@ -121,3 +121,48 @@ export async function ensureStaffRoomMembership(userId: string, isAdmin: boolean
   }
   return staffRoom;
 }
+
+const DEFAULT_LIVE_ROOMS = [
+  {
+    name: 'Watch Party',
+    description: 'Synchronized YouTube, screen share & live reaction bubbles.',
+    roomType: 'watch' as const,
+    icon: 'music' as const,
+  },
+  {
+    name: 'Video Lounge',
+    description: 'Zero-trace live WebRTC video & collaborative whiteboard.',
+    roomType: 'video' as const,
+    icon: 'sparkles' as const,
+  },
+  {
+    name: 'Voice Stage',
+    description: 'Zero-trace live spatial voice & collaborative whiteboard.',
+    roomType: 'voice' as const,
+    icon: 'coffee' as const,
+  },
+];
+
+export async function ensureLiveRoomsMembership(userId: string) {
+  await connectDB();
+  const memberId = new mongoose.Types.ObjectId(userId);
+  await Promise.all(
+    DEFAULT_LIVE_ROOMS.map(async spec => {
+      let room = await ChatRoom.findOne({ roomType: spec.roomType, deletedAt: null }).select('_id members');
+      if (!room) {
+        room = await ChatRoom.create({
+          name: spec.name,
+          description: spec.description,
+          visibility: 'public',
+          roomType: spec.roomType,
+          icon: spec.icon,
+          profanityFilterEnabled: false,
+          members: [memberId],
+          createdBy: memberId,
+        });
+      } else if (!room.members.some((id: mongoose.Types.ObjectId) => id.toString() === userId)) {
+        await ChatRoom.updateOne({ _id: room._id }, { $addToSet: { members: memberId } });
+      }
+    })
+  );
+}

@@ -142,7 +142,7 @@ export default function AdminPage() {
       } catch {
         // Ignore storage restrictions.
       }
-      return '/?tab=rooms';
+      return '/chat?tab=rooms';
     };
     const nextHref = resolveChatReturnHref();
 
@@ -320,7 +320,7 @@ export default function AdminPage() {
     }
   };
 
-  if (loading) return <main className="grid min-h-[100dvh] place-items-center bg-[#090b0e]"><LoaderCircle className="h-6 w-6 animate-spin text-[#efa64b]" /></main>;
+  if (loading) return <main className="grid min-h-[100dvh] place-items-center bg-[#090b0e]"><LoaderCircle className="h-6 w-6 animate-spin text-sky-300" /></main>;
 
   return (
     <main className="min-h-[100dvh] bg-[#090b0e] px-4 py-6 text-[#eee9e2] sm:px-7 sm:py-9">
@@ -343,7 +343,7 @@ export default function AdminPage() {
               <ArrowLeft className="h-4 w-4" />
             </Link>
             <div>
-              <div className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-[#efa64b]" /><p className="text-[10px] font-semibold uppercase tracking-[0.17em] text-[#c8874e]">Goszip</p></div>
+              <div className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-sky-300" /><p className="text-[10px] font-semibold uppercase tracking-[0.17em] text-violet-300">Goszip</p></div>
               <h1 className="mt-1 text-xl font-semibold tracking-tight sm:text-2xl">Owner console</h1>
             </div>
           </div>
@@ -371,7 +371,7 @@ export default function AdminPage() {
           </article>
           <article className="rounded-xl border border-white/[0.08] bg-[#101317] p-4 sm:p-5">
             <div className="mb-4"><h2 className="text-sm font-semibold">Member locations</h2><p className="mt-1 text-[10px] text-[#817c75]">Country from the latest sign-in IP</p></div>
-            {locations.length ? <div className="space-y-3">{locations.map(location => <div key={location.country}><div className="mb-1 flex justify-between gap-3 text-[10px]"><span className="truncate text-[#c8c1b8]">{location.country}</span><span className="tabular-nums text-[#817c75]">{location.users}</span></div><div className="h-1 overflow-hidden rounded-full bg-white/[0.06]"><div className="h-full rounded-full bg-gradient-to-r from-amber-300 to-orange-400" style={{ width: `${Math.max(3, location.users / Math.max(1, locations[0].users) * 100)}%` }} /></div></div>)}</div> : <p className="py-8 text-center text-xs text-[#817c75]">Location data appears after members sign in.</p>}
+            {locations.length ? <div className="space-y-3">{locations.map(location => <div key={location.country}><div className="mb-1 flex justify-between gap-3 text-[10px]"><span className="truncate text-[#c8c1b8]">{location.country}</span><span className="tabular-nums text-[#817c75]">{location.users}</span></div><div className="h-1 overflow-hidden rounded-full bg-white/[0.06]"><div className="h-full rounded-full bg-gradient-to-r from-violet-500 to-blue-500" style={{ width: `${Math.max(3, location.users / Math.max(1, locations[0].users) * 100)}%` }} /></div></div>)}</div> : <p className="py-8 text-center text-xs text-[#817c75]">Location data appears after members sign in.</p>}
           </article>
         </section>
 
@@ -383,7 +383,7 @@ export default function AdminPage() {
             </div>
             <label className="relative block w-full sm:max-w-[270px]">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#77736d]" />
-              <input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search accounts" className="h-10 w-full rounded-lg border border-white/[0.07] bg-[#171b20] pl-9 pr-3 text-sm outline-none placeholder:text-[#77736d] focus:border-orange-400/45" />
+              <input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search accounts" className="h-10 w-full rounded-lg border border-white/[0.07] bg-[#171b20] pl-9 pr-3 text-sm outline-none placeholder:text-[#77736d] focus:border-blue-400/45" />
             </label>
           </div>
           {error && <p role="alert" className="mx-4 mt-4 rounded-lg border border-rose-400/20 bg-rose-400/[0.08] px-3 py-2 text-xs text-rose-200">{error}</p>}
@@ -404,7 +404,7 @@ export default function AdminPage() {
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-3">
                   <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                     {person.badges.slice(0, 1).map(badge => <button key={badge} type="button" disabled={busyId === person.id} onClick={() => void saveBadges(person, [])} title={`Remove ${BADGE_LABELS[badge as MemberBadge] || badge}`} className="group flex items-center gap-1 rounded-full transition-opacity hover:opacity-70 disabled:opacity-40"><MemberBadges badges={[badge]} variant="pill" /><X className="h-2.5 w-2.5 text-[#817c75]" /></button>)}
-                    <select aria-label={`Grant a badge to ${person.username}`} value="" disabled={busyId === person.id} onChange={event => grantBadge(person, event.target.value)} className="h-7 rounded-lg border border-white/[0.08] bg-[#171b20] px-2 text-[10px] text-[#c5bfb7] outline-none focus:border-orange-400/40 disabled:opacity-40">
+                    <select aria-label={`Grant a badge to ${person.username}`} value="" disabled={busyId === person.id} onChange={event => grantBadge(person, event.target.value)} className="h-7 rounded-lg border border-white/[0.08] bg-[#171b20] px-2 text-[10px] text-[#c5bfb7] outline-none focus:border-blue-400/40 disabled:opacity-40">
                       <option value="">Grant badge</option>
                       {MEMBER_BADGES.filter(badge => person.badges[0] !== badge).map(badge => <option key={badge} value={badge}>{BADGE_LABELS[badge]}</option>)}
                     </select>
@@ -423,10 +423,10 @@ export default function AdminPage() {
           </div>
         </section>
 
-        <section className="mt-6 rounded-xl border border-amber-300/20 bg-[#101317] p-4 sm:p-5">
+        <section className="mt-6 rounded-xl border border-indigo-400/20 bg-[#101317] p-4 sm:p-5">
           <div className="flex items-center gap-2">
-            <Bell className="h-4 w-4 text-[#efa64b]" />
-            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#c8874e]">Announcements</p>
+            <Bell className="h-4 w-4 text-sky-300" />
+            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-violet-300">Announcements</p>
           </div>
           <h2 className="mt-1 text-sm font-semibold text-[#f0e9df]">Broadcast push notification</h2>
           <p className="mt-1 text-[11px] leading-5 text-[#8e8982]">
@@ -438,7 +438,7 @@ export default function AdminPage() {
               onChange={event => setBroadcastTitle(event.target.value)}
               maxLength={80}
               placeholder="Title (optional, defaults to Goszip Announcement)"
-              className="h-10 w-full rounded-lg border border-white/[0.08] bg-[#171b20] px-3 text-sm outline-none placeholder:text-[#77736d] focus:border-orange-400/45"
+              className="h-10 w-full rounded-lg border border-white/[0.08] bg-[#171b20] px-3 text-sm outline-none placeholder:text-[#77736d] focus:border-blue-400/45"
             />
             <textarea
               required
@@ -447,7 +447,7 @@ export default function AdminPage() {
               value={broadcastBody}
               onChange={event => setBroadcastBody(event.target.value)}
               placeholder="Write your announcement message (up to 240 characters)…"
-              className="w-full resize-none rounded-lg border border-white/[0.08] bg-[#171b20] p-3 text-sm outline-none placeholder:text-[#77736d] focus:border-orange-400/45"
+              className="w-full resize-none rounded-lg border border-white/[0.08] bg-[#171b20] p-3 text-sm outline-none placeholder:text-[#77736d] focus:border-blue-400/45"
             />
             <div className="flex flex-wrap items-center justify-between gap-3">
               {broadcastNotice ? (
@@ -508,7 +508,7 @@ export default function AdminPage() {
                 rawPct >= 85
                   ? 'from-rose-400 to-orange-500'
                   : rawPct >= 65
-                    ? 'from-amber-400 to-orange-500'
+                    ? 'from-violet-500 to-blue-500'
                     : 'from-emerald-400 to-amber-300';
 
               return (
@@ -516,8 +516,8 @@ export default function AdminPage() {
                   <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
-                        <HardDrive className="h-4 w-4 text-[#efa64b]" />
-                        <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#c8874e]">
+                        <HardDrive className="h-4 w-4 text-sky-300" />
+                        <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-violet-300">
                           Media storage · {providerLabel}
                         </p>
                       </div>

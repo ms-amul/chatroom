@@ -71,7 +71,7 @@ export default function RoomSettingsModal({
       >
         <header className="mb-5 flex items-center justify-between">
           <div>
-            <p className="text-[9px] uppercase tracking-[.16em] text-[#a58d72]">Owner tools</p>
+            <p className="text-[9px] uppercase tracking-[.16em] text-indigo-300">Owner tools</p>
             <h2 id="room-settings-title" className="text-sm font-semibold">
               #{selectedRoom.name} settings
             </h2>
@@ -96,7 +96,7 @@ export default function RoomSettingsModal({
                   data-selected={roomSettingsIconDraft === icon}
                   className={`room-icon-btn grid h-10 place-items-center rounded-xl border transition-colors ${
                     roomSettingsIconDraft === icon
-                      ? 'border-amber-300/45 bg-amber-300/[.1] text-amber-200'
+                      ? 'border-indigo-400/45 bg-indigo-500/[.1] text-sky-200'
                       : 'border-white/[.07] bg-white/[.02] text-[#8f887f] hover:bg-white/[.05]'
                   }`}
                 >
@@ -113,7 +113,7 @@ export default function RoomSettingsModal({
               value={roomSettingsBannerTextDraft}
               onChange={event => onBannerTextChange(event.target.value)}
               placeholder="Announcement for this room"
-              className="h-10 w-full rounded-xl border border-white/[.08] bg-[#171b20] px-3 text-xs outline-none focus:border-orange-400/50"
+              className="h-10 w-full rounded-xl border border-white/[.08] bg-[#171b20] px-3 text-xs outline-none focus:border-blue-400/50"
             />
           </label>
 
@@ -125,7 +125,7 @@ export default function RoomSettingsModal({
               value={roomSettingsBannerImageDraft}
               onChange={event => onBannerImageChange(event.target.value)}
               placeholder="https://…"
-              className="h-10 w-full rounded-xl border border-white/[.08] bg-[#171b20] px-3 text-xs outline-none focus:border-orange-400/50"
+              className="h-10 w-full rounded-xl border border-white/[.08] bg-[#171b20] px-3 text-xs outline-none focus:border-blue-400/50"
             />
           </label>
 
@@ -142,7 +142,7 @@ export default function RoomSettingsModal({
                   onChange={event => onMemberSearchChange(event.target.value)}
                   placeholder="Search users to add…"
                   aria-label="Search users for Staff Room"
-                  className="h-9 w-full rounded-lg border border-white/[.08] bg-[#171b20] pl-8 pr-3 text-xs text-[#eee9e2] outline-none placeholder:text-[#77736d] focus:border-orange-400/45"
+                  className="h-9 w-full rounded-lg border border-white/[.08] bg-[#171b20] pl-8 pr-3 text-xs text-[#eee9e2] outline-none placeholder:text-[#77736d] focus:border-blue-400/45"
                 />
               </div>
               <div className="max-h-44 space-y-1 overflow-y-auto pr-1">
@@ -166,14 +166,14 @@ export default function RoomSettingsModal({
                             checked={checked}
                             disabled={isPrivileged}
                             onChange={() => onToggleMember(contact.id)}
-                            className="accent-orange-400"
+                            className="accent-indigo-500"
                           />
                           <UserAvatar username={contact.username} src={contact.profileImage} gender={contact.gender} size="xxs" />
                           <MemberBadges badges={contact.badges} role={contact.role} size="xs" />
                           <span className="truncate">{contact.username}</span>
                         </span>
                         {isPrivileged && (
-                          <span className="shrink-0 text-[9px] uppercase tracking-wider text-[#c8874e]">
+                          <span className="shrink-0 text-[9px] uppercase tracking-wider text-violet-300">
                             {contact.role === 'admin' ? 'Owner' : 'Queen'}
                           </span>
                         )}
@@ -197,7 +197,7 @@ export default function RoomSettingsModal({
                   type="checkbox"
                   checked={roomSettingsNotificationsDraft}
                   onChange={event => onNotificationsChange(event.target.checked)}
-                  className="h-4 w-4 shrink-0 accent-orange-400"
+                  className="h-4 w-4 shrink-0 accent-indigo-500"
                 />
               </label>
               <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-white/[.07] bg-white/[.02] p-3 text-xs text-[#d4cdc4]">
@@ -211,7 +211,7 @@ export default function RoomSettingsModal({
                   type="checkbox"
                   checked={roomSettingsFilterDraft}
                   onChange={event => onFilterChange(event.target.checked)}
-                  className="h-4 w-4 shrink-0 accent-orange-400"
+                  className="h-4 w-4 shrink-0 accent-indigo-500"
                 />
               </label>
             </>
@@ -228,7 +228,7 @@ export default function RoomSettingsModal({
                 value={roomSettingsPasswordDraft}
                 onChange={event => onPasswordChange(event.target.value)}
                 placeholder="Leave blank to keep current password"
-                className="h-10 w-full rounded-xl border border-white/[.08] bg-[#171b20] px-3 text-xs outline-none focus:border-orange-400/50"
+                className="h-10 w-full rounded-xl border border-white/[.08] bg-[#171b20] px-3 text-xs outline-none focus:border-blue-400/50"
               />
             </label>
           )}
@@ -241,7 +241,7 @@ export default function RoomSettingsModal({
 
           <button
             disabled={roomSettingsSaving}
-            className="h-10 w-full rounded-xl bg-gradient-to-r from-amber-300 to-orange-500 text-xs font-semibold text-[#28180d] disabled:opacity-50"
+            className="ios-send-btn h-10 w-full rounded-xl text-xs font-semibold text-white disabled:opacity-50"
           >
             {roomSettingsSaving ? 'Saving…' : 'Save room settings'}
           </button>

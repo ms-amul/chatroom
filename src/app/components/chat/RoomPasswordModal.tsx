@@ -35,7 +35,7 @@ export default function RoomPasswordModal({
       >
         <div className="mb-4 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <LockKeyhole className="h-4 w-4 text-[#e8bd8d]" />
+            <LockKeyhole className="h-4 w-4 text-sky-300" />
             <div>
               <p className="text-[9px] uppercase tracking-[.16em] text-[#a58d72]">Private room</p>
               <h2 id="room-password-title" className="text-sm font-semibold">
@@ -57,7 +57,7 @@ export default function RoomPasswordModal({
             onChange={event => onRoomPassChange(event.target.value)}
             placeholder="Room password"
             autoComplete="current-password"
-            className="h-11 w-full rounded-xl border border-white/[.08] bg-[#171b20] px-3 text-sm outline-none focus:border-orange-400/50"
+            className="h-11 w-full rounded-xl border border-white/[.08] bg-[#171b20] px-3 text-sm outline-none focus:border-blue-400/50"
           />
           {roomJoinError && (
             <p role="alert" className="text-xs text-rose-300">

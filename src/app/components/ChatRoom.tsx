@@ -97,6 +97,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const [urlReady, setUrlReady] = useState(false);
   const [shareMenuOpen, setShareMenuOpen] = useState(false);
+  const [anonymousMode, setAnonymousMode] = useState(false);
   const [youtubeModalOpen, setYoutubeModalOpen] = useState(false);
   const [giphyModalOpen, setGiphyModalOpen] = useState(false);
   const [youtubeSearchQuery, setYoutubeSearchQuery] = useState('');
@@ -114,6 +115,11 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
   const [roomCreateError, setRoomCreateError] = useState('');
   const [roomIconDraft, setRoomIconDraft] = useState<RoomIconKey>('hash');
   const [roomTypeDraft, setRoomTypeDraft] = useState<'chat' | 'scribble'>('chat');
+  const [liveInviteBanner, setLiveInviteBanner] = useState<{
+    fromUsername: string;
+    roomCode: string;
+    mode: string;
+  } | null>(null);
   const [gamesModalOpen, setGamesModalOpen] = useState(false);
   const [adminBroadcast, setAdminBroadcast] = useState<{
     id: string;
@@ -1107,7 +1113,9 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       setSocketStatus('connecting');
       const socket = new WebSocket(endpoint);
       socketRef.current = socket;
-      socket.onopen = () => socket.send(JSON.stringify({ type: 'auth', token }));
+      socket.onopen = () => {
+        socket.send(JSON.stringify({ type: 'auth', token }));
+      };
       socket.onmessage = event => {
         try {
           const message = JSON.parse(String(event.data));
@@ -1205,6 +1213,12 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
             setRooms(current =>
               current.map(r => (r.id === message.roomId ? { ...r, scribbleStatus: nextStatus } : r))
             );
+          } else if (message.type === 'live:invite' && typeof message.roomCode === 'string') {
+            setLiveInviteBanner({
+              fromUsername: String(message.fromUsername || 'Someone'),
+              roomCode: message.roomCode,
+              mode: String(message.mode || 'video'),
+            });
           } else if (message.type === 'admin:broadcast' && message.broadcast) {
             const b = message.broadcast as { id: string; title: string; body: string; sentByUsername: string };
             let alreadySeen = seenBroadcastIdsRef.current.has(b.id);
@@ -2343,7 +2357,11 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       const response = await fetch(endpoint, {
         method: 'POST',
         headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text, ...(activeReply ? { replyTo: activeReply } : {}) }),
+        body: JSON.stringify({
+          text,
+          ...(activeReply ? { replyTo: activeReply } : {}),
+          ...(!targetContact && anonymousMode ? { anonymous: true } : {}),
+        }),
       });
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.error || 'Message could not be sent.');
@@ -2565,7 +2583,11 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       const msgResponse = await fetch(messageEndpoint, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mediaId: uploadData.media.id, ...(activeReply ? { replyTo: activeReply } : {}) }),
+        body: JSON.stringify({
+          mediaId: uploadData.media.id,
+          ...(activeReply ? { replyTo: activeReply } : {}),
+          ...(!targetContact && anonymousMode ? { anonymous: true } : {}),
+        }),
       });
       const msgData = await msgResponse.json();
       if (!msgResponse.ok || !msgData.success) {
@@ -2607,7 +2629,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
         }));
       }
     },
-    [token, replyTarget]
+    [token, replyTarget, anonymousMode]
   );
 
   const sendLiveMedia = (file: File | undefined) => {
@@ -2878,6 +2900,8 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
         setShareMenuOpen(open => !open);
       }}
       showEffects={Boolean(selectedContact)}
+      anonymousMode={anonymousMode}
+      onToggleAnonymousMode={() => setAnonymousMode(current => !current)}
       effectsMenuOpen={effectsMenuOpen}
       onToggleEffectsMenu={() => {
         setShareMenuOpen(false);
@@ -2940,6 +2964,29 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       />
 
       <section className="relative min-w-0 flex-1 flex flex-col">
+        {liveInviteBanner && (
+          <div className="mx-3 mt-2 flex items-center justify-between gap-2 rounded-2xl border border-indigo-400/35 bg-[#101426] px-3.5 py-2 text-xs text-[#eef1fb] shadow-lg sm:mx-5">
+            <span>
+              <strong className="text-sky-300">{liveInviteBanner.fromUsername}</strong> invited you to a live{' '}
+              <span className="font-semibold capitalize">{liveInviteBanner.mode}</span> room
+            </span>
+            <div className="flex items-center gap-1.5">
+              <a
+                href={`/live/${encodeURIComponent(liveInviteBanner.roomCode)}?mode=${encodeURIComponent(liveInviteBanner.mode)}`}
+                className="ios-send-btn rounded-lg px-2.5 py-1 text-[11px] font-semibold text-white"
+              >
+                Join
+              </a>
+              <button
+                type="button"
+                onClick={() => setLiveInviteBanner(null)}
+                className="rounded-lg border border-white/10 px-2 py-1 text-[11px] text-[#95a0c4] hover:text-white"
+              >
+                Dismiss
+              </button>
+            </div>
+          </div>
+        )}
         {!selectedRoom && !selectedContact && renderNotificationBell(false)}
 
         {selectedRoom ? (

@@ -22,7 +22,7 @@ const ChatRoomSchema = new mongoose.Schema({
   isStaff: { type: Boolean, default: false },
   isAdult: { type: Boolean, default: false },
   profanityFilterEnabled: { type: Boolean, default: false },
-  roomType: { type: String, enum: ['chat', 'scribble'], default: 'chat' },
+  roomType: { type: String, enum: ['chat', 'scribble', 'video', 'voice', 'watch'], default: 'chat' },
   scribble: {
     status: { type: String, enum: ['waiting', 'playing', 'ended'], default: 'waiting' },
     round: { type: Number, default: 0 },

@@ -135,13 +135,13 @@ export default function DirectChatOverlay({
           <button
             type="button"
             onClick={onMinimize}
-            className="grid h-8 w-8 place-items-center rounded-full text-[#cfc7bd] transition-colors hover:bg-amber-300/[.14] hover:text-amber-200"
+            className="grid h-8 w-8 place-items-center rounded-full text-[#cfc7bd] transition-colors hover:bg-indigo-500/[.14] hover:text-sky-200"
             aria-label="Minimize chat"
             title="Minimize chat to dock"
           >
             <Minimize2 className="h-3.5 w-3.5" />
           </button>
-          {hasNotifications && <span aria-hidden="true" className="h-4 w-px bg-amber-300/20" />}
+          {hasNotifications && <span aria-hidden="true" className="h-4 w-px bg-indigo-500/20" />}
           {notificationBell}
         </div>
       </header>
@@ -159,7 +159,7 @@ export default function DirectChatOverlay({
               </div>
             ) : messages.length === 0 ? (
               <div className="my-auto text-center">
-                <span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-white/[0.08] bg-white/[0.025] text-[#efa64b]">
+                <span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-white/[0.08] bg-white/[0.025] text-sky-300">
                   <MessageCircle className="h-6 w-6" />
                 </span>
                 <h3 className="text-sm font-semibold text-[#e7e1d9]">Your chat with {selectedContact.username}</h3>

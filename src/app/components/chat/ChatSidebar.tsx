@@ -5,14 +5,18 @@ import {
   LoaderCircle,
   LockKeyhole,
   LogOut,
+  Mic,
   Monitor,
   Moon,
   Pencil,
+  PenTool,
   Search,
   Shield,
   Sun,
   Trash2,
+  Tv,
   UserRound,
+  Video,
 } from 'lucide-react';
 import type { ChatroomUser } from '@/app/components/AuthPanel';
 import MemberBadges from '@/app/components/MemberBadges';
@@ -192,7 +196,7 @@ export default function ChatSidebar({
               value={search}
               onChange={event => onSearchChange(event.target.value)}
               placeholder="Search people"
-              className="h-11 w-full rounded-xl border border-white/[0.06] bg-[#171b20] pl-10 pr-4 text-base outline-none transition-colors placeholder:text-[#77736d] focus:border-orange-400/50 sm:text-sm"
+              className="h-10 w-full rounded-xl border border-white/[0.08] bg-[#131729] pl-10 pr-4 text-base outline-none transition-colors placeholder:text-[#77736d] focus:border-indigo-400/55 sm:text-sm"
             />
           </label>
         </div>
@@ -216,11 +220,13 @@ export default function ChatSidebar({
               title={tab.title}
               className={
                 'flex min-w-0 items-center justify-center gap-1.5 rounded-lg px-1.5 py-2 text-[10px] font-semibold transition-colors sm:text-[11px] ' +
-                (peopleTab === tab.id ? 'bg-[#2a2119] text-[#f1b46a] shadow-sm' : 'text-[#8b867f] hover:bg-white/[0.04] hover:text-[#d3cdc4]')
+                (peopleTab === tab.id
+                  ? 'border border-indigo-400/35 bg-gradient-to-r from-violet-600/25 to-blue-600/25 text-sky-200 shadow-sm'
+                  : 'border border-transparent text-[#8b867f] hover:bg-white/[0.04] hover:text-[#d3cdc4]')
               }
             >
               <span className="truncate">{tab.label}</span>
-              <span className={'shrink-0 text-[9px] tabular-nums ' + (peopleTab === tab.id ? 'text-[#d5a15e]' : 'text-[#625e58]')}>
+              <span className={'shrink-0 text-[9px] tabular-nums ' + (peopleTab === tab.id ? 'text-sky-300' : 'text-[#625e58]')}>
                 {tab.count}
               </span>
             </button>
@@ -232,10 +238,21 @@ export default function ChatSidebar({
             {rooms.map(room => (
               <div
                 key={room.id}
-                className={`mb-1 flex items-center rounded-xl transition-colors ${activeRoomId === room.id ? 'bg-[#2a2119]' : 'hover:bg-white/[0.035]'}`}
+                className={`room-list-card mb-1 flex items-center rounded-xl border transition-colors ${
+                  activeRoomId === room.id
+                    ? 'border-indigo-400/35 bg-gradient-to-r from-violet-600/25 to-blue-600/20'
+                    : 'border-transparent hover:bg-white/[0.04]'
+                }`}
+                data-active={activeRoomId === room.id}
               >
-                <button onClick={() => onOpenRoom(room)} className="flex min-w-0 flex-1 items-center gap-3 px-3 py-3 text-left">
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-white/[0.07] bg-white/[0.03] text-[#e7ae6b]">
+                <button onClick={() => onOpenRoom(room)} className="flex min-w-0 flex-1 items-center gap-2.5 px-3 py-2.5 text-left">
+                  <span
+                    className={`grid h-8 w-8 shrink-0 place-items-center rounded-xl border ${
+                      activeRoomId === room.id
+                        ? 'border-indigo-400/40 bg-indigo-500/20 text-sky-300'
+                        : 'border-white/[0.08] bg-white/[0.04] text-sky-300'
+                    }`}
+                  >
                     <RoomGlyph icon={room.icon} className="h-4 w-4" />
                   </span>
                   <span className="min-w-0 flex-1">
@@ -247,11 +264,26 @@ export default function ChatSidebar({
                             Playing
                           </span>
                         ) : (
-                          <span className="scribble-room-badge rounded-md border border-amber-300/30 bg-amber-400/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-amber-200">
+                          <span className="scribble-room-badge rounded-md border border-violet-400/35 bg-violet-500/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-violet-200">
                             Scribble
                           </span>
                         ))}
-                      {(room.visibility === 'private' || room.requiresPassword) && <LockKeyhole className="h-3 w-3 shrink-0 text-[#a88b69]" />}
+                      {room.roomType === 'watch' && (
+                        <span className="rounded-md border border-sky-400/35 bg-sky-500/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-sky-200">
+                          Watch
+                        </span>
+                      )}
+                      {room.roomType === 'video' && (
+                        <span className="rounded-md border border-indigo-400/35 bg-indigo-500/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-indigo-200">
+                          Video
+                        </span>
+                      )}
+                      {room.roomType === 'voice' && (
+                        <span className="rounded-md border border-violet-400/35 bg-violet-500/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-violet-200">
+                          Voice
+                        </span>
+                      )}
+                      {(room.visibility === 'private' || room.requiresPassword) && <LockKeyhole className="h-3 w-3 shrink-0 text-sky-300" />}
                     </span>
                     <span className="mt-0.5 block truncate text-[10px] text-[#817c75]">
                       {room.onlineCount} online{!room.isDefault && room.description ? ` · ${room.description}` : ''}
@@ -274,11 +306,36 @@ export default function ChatSidebar({
             {hasAdminAccess(user) && (
               <button
                 onClick={onOpenRoomCreate}
-                className="mx-2 mt-2 w-[calc(100%-1rem)] rounded-xl border border-dashed border-white/[0.12] py-2.5 text-xs text-[#c9a276] hover:border-amber-300/30 hover:bg-amber-300/[0.04]"
+                className="mx-2 mt-2 w-[calc(100%-1rem)] rounded-xl border border-dashed border-indigo-400/25 py-2.5 text-xs font-medium text-sky-300 transition-colors hover:border-sky-400/45 hover:bg-indigo-500/10"
               >
                 + Create a room
               </button>
             )}
+            <div className="mx-2 mt-4 border-t border-white/[.08] pt-3">
+              <p className="mb-2 px-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8b867f]">
+                Live Spaces · Zero trace
+              </p>
+              <div className="grid grid-cols-2 gap-1.5">
+                {([
+                  { href: '/live?mode=watch', label: 'Watch Party', icon: Tv },
+                  { href: '/live?mode=video', label: 'Video Room', icon: Video },
+                  { href: '/live?mode=voice', label: 'Voice Room', icon: Mic },
+                  { href: '/live?mode=whiteboard', label: 'Whiteboard', icon: PenTool },
+                ] as const).map(item => {
+                  const Icon = item.icon;
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className="flex items-center gap-2 rounded-xl border border-indigo-400/20 bg-indigo-500/[.07] px-2.5 py-1.5 text-[11px] font-medium text-[#d8cfe2] transition-colors hover:border-sky-400/40 hover:bg-indigo-500/15"
+                    >
+                      <Icon className="h-3.5 w-3.5 shrink-0 text-sky-300" />
+                      <span className="truncate">{item.label}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
           </div>
         ) : (
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-3">
@@ -375,7 +432,7 @@ export default function ChatSidebar({
                 aria-label="Choose theme"
                 aria-expanded={themeMenuOpen}
                 title="Choose theme"
-                className="theme-toggle rounded-lg p-1.5 text-[#8b867f] transition-colors hover:bg-white/[0.05] hover:text-[#f1ae62]"
+                className="theme-toggle rounded-lg p-1.5 text-[#8b867f] transition-colors hover:bg-white/[0.05] hover:text-sky-300"
               >
                 {theme === 'system' ? (
                   <Monitor className="theme-toggle-icon h-3.5 w-3.5" />
@@ -402,15 +459,16 @@ export default function ChatSidebar({
                       role="menuitemradio"
                       aria-checked={theme === value}
                       onClick={() => onSelectTheme(value)}
-                      className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs transition-colors ${
-                        theme === value ? 'bg-amber-300/[0.12] text-[#efbd83]' : 'text-[#c2bcb4] hover:bg-white/[0.06]'
+                      className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs transition-colors ${
+                        theme === value ? 'bg-indigo-500/20 text-sky-300' : 'text-[#c2bcb4] hover:bg-white/[0.06]'
                       }`}
                     >
                       <Icon className="h-3.5 w-3.5" />
                       {label}
-                      {theme === value && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-amber-300" />}
+                      {theme === value && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-sky-400" />}
                     </button>
                   ))}
+                  <div className="my-1 border-t border-white/[.08] pt-1.5 hidden" />
                 </div>
               )}
             </div>
@@ -426,7 +484,7 @@ export default function ChatSidebar({
                   }
                 }}
                 title="Admin panel"
-                className="rounded-lg p-1.5 text-[#8b867f] transition-colors hover:bg-white/[0.05] hover:text-[#f1ae62]"
+                className="rounded-lg p-1.5 text-[#8b867f] transition-colors hover:bg-white/[0.05] hover:text-sky-300"
               >
                 <Shield className="h-3.5 w-3.5" />
               </Link>

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { AudioLines, CornerUpLeft, EyeOff, Flame, LoaderCircle, Play, Sparkles, Trash2 } from 'lucide-react';
+import { AudioLines, CornerUpLeft, EyeOff, Flame, LoaderCircle, Play, Sparkles, Trash2, Zap } from 'lucide-react';
 import type { ChatroomUser } from '@/app/components/AuthPanel';
 import MemberBadges from '@/app/components/MemberBadges';
 import UserAvatar from '@/app/components/UserAvatar';
@@ -186,72 +186,102 @@ export default function MessageThread({
 
         const ytId = message.text ? youtubeVideoId(message.text.trim()) : null;
         const giphyUrl = !ytId && message.text ? giphyUrlFromText(message.text.trim()) : null;
+        const isAnonymous = Boolean(message.anonymous);
+        const displaySenderName = isAnonymous
+          ? message.anonymousAuthorUsername
+            ? `Anonymous · ${message.anonymousAuthorUsername}`
+            : 'Anonymous'
+          : mine
+            ? 'You'
+            : message.senderUsername;
 
         return (
           <div
             key={message.id}
             data-message-id={message.id}
-            className={`scroll-mt-24 flex items-center gap-1.5 ${mine ? 'justify-end' : 'justify-start'}`}
+            className={`scroll-mt-24 flex items-start gap-2 ${mine ? 'justify-end' : 'justify-start'}`}
           >
+            {inRoom && !mine && (
+              isAnonymous ? (
+                <div
+                  className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-indigo-400/40 bg-gradient-to-br from-violet-500/25 to-blue-600/30 text-sky-200"
+                  title="Anonymous confession"
+                  aria-label="Anonymous sender"
+                >
+                  <Zap className="h-4 w-4 text-sky-300" />
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => onOpenProfile(message.senderId)}
+                  className="inline-flex shrink-0 items-center justify-center rounded-full"
+                  aria-label={`View ${message.senderUsername}'s profile`}
+                >
+                  <UserAvatar
+                    username={message.senderUsername}
+                    src={senderContact?.profileImage}
+                    gender={senderContact?.gender}
+                    size="sm"
+                    thinRing={inRoom}
+                  />
+                </button>
+              )
+            )}
             {mine && actionControls}
-            <div
-              onClick={
-                interactive
-                  ? event => {
-                      if ((event.target as HTMLElement).closest('button, a, audio')) return;
-                      onSelectMessage(current => (current === message.id ? null : message.id));
-                    }
-                  : undefined
-              }
-              className={`max-w-[82%] cursor-pointer break-words rounded-xl px-3 py-1.5 transition-[box-shadow,transform] duration-200 sm:max-w-[68%] ${
-                mine
-                  ? 'sent-message-bubble rounded-br-md'
-                  : 'received-message-bubble rounded-bl-md border border-white/[0.06] bg-[#171b20] text-[#e8e1d9]'
-              } ${
-                isJumpHighlighted
-                  ? 'scale-[1.01] ring-2 ring-amber-400/75 shadow-[0_0_18px_rgba(239,173,97,0.25)]'
-                  : isReplyingToThis
-                    ? 'scale-[1.01] ring-1 ring-amber-400/55 shadow-[0_0_16px_rgba(239,173,97,0.16)]'
-                    : isSelected
-                      ? 'ring-1 ring-white/[0.16]'
-                      : ''
-              }`}
-            >
+            <div className={`flex min-w-0 max-w-[80%] flex-col sm:max-w-[66%] ${mine ? 'items-end' : 'items-start'}`}>
               {inRoom && (
-                <div className="mb-1 flex min-w-0 items-center gap-1.5">
-                  {!mine && (
+                <div className={`mb-1 flex min-w-0 items-center gap-1.5 px-0.5 ${mine ? 'justify-end' : 'justify-start'}`}>
+                  {!isAnonymous && (
+                    <MemberBadges
+                      badges={mine ? user.badges : senderContact?.badges}
+                      role={mine ? user.role : senderContact?.role}
+                      size="xs"
+                    />
+                  )}
+                  {isAnonymous ? (
+                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold tracking-wide text-sky-300">
+                      <Zap className="h-2.5 w-2.5 text-violet-400" />
+                      {displaySenderName}
+                    </span>
+                  ) : (
                     <button
                       type="button"
-                      onClick={() => onOpenProfile(message.senderId)}
-                      className="inline-flex shrink-0 items-center justify-center rounded-full"
-                      aria-label={`View ${message.senderUsername}'s profile`}
+                      onClick={() => onTagUser(message.senderUsername)}
+                      title={`Tag @${message.senderUsername}`}
+                      className={`inline-flex min-w-0 max-w-[150px] items-center text-[10.5px] font-semibold leading-none sm:max-w-[220px] ${
+                        mine ? 'sent-message-name hover:underline' : 'text-sky-300 hover:underline'
+                      }`}
                     >
-                      <UserAvatar
-                        username={message.senderUsername}
-                        src={senderContact?.profileImage}
-                        gender={senderContact?.gender}
-                        size="xxs"
-                        thinRing={inRoom}
-                      />
+                      <span className="truncate">{displaySenderName}</span>
                     </button>
                   )}
-                  <MemberBadges
-                    badges={mine ? user.badges : senderContact?.badges}
-                    role={mine ? user.role : senderContact?.role}
-                    size="xs"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => onTagUser(message.senderUsername)}
-                    title={`Tag @${message.senderUsername}`}
-                    className={`inline-flex min-w-0 max-w-[150px] items-center text-[11px] font-semibold leading-normal sm:max-w-[220px] ${
-                      mine ? 'sent-message-name hover:underline' : 'text-[#bd9d78] hover:underline'
-                    }`}
-                  >
-                    <span className="truncate">{mine ? 'You' : message.senderUsername}</span>
-                  </button>
                 </div>
               )}
+              <div
+                onClick={
+                  interactive
+                    ? event => {
+                        if ((event.target as HTMLElement).closest('button, a, audio')) return;
+                        onSelectMessage(current => (current === message.id ? null : message.id));
+                      }
+                    : undefined
+                }
+                className={`w-fit max-w-full cursor-pointer break-words rounded-2xl px-3.5 py-2 transition-shadow duration-200 ${
+                  mine
+                    ? 'sent-message-bubble rounded-br-sm'
+                    : isAnonymous
+                      ? 'received-message-bubble rounded-bl-sm border border-indigo-400/30 bg-gradient-to-br from-[#191433] to-[#111936] text-[#eef1fb]'
+                      : 'received-message-bubble rounded-bl-sm border border-white/[0.08] bg-[#131729] text-[#eef1fb]'
+                } ${
+                  isJumpHighlighted
+                    ? 'ring-2 ring-sky-400/80 shadow-[0_0_18px_rgba(56,189,248,0.28)]'
+                    : isReplyingToThis
+                      ? 'ring-1 ring-violet-400/60 shadow-[0_0_16px_rgba(139,92,246,0.24)]'
+                      : isSelected
+                        ? 'ring-1 ring-white/[0.2]'
+                        : ''
+                }`}
+              >
 
               {message.replyTo &&
                 (replyTargetExists ? (
@@ -384,7 +414,7 @@ export default function MessageThread({
                               event.stopPropagation();
                               onExpandMedia(media);
                             }}
-                            className="mt-1 inline-flex items-center gap-2.5 rounded-2xl border border-amber-300/45 bg-gradient-to-br from-amber-400/20 via-orange-500/15 to-rose-500/20 px-3.5 py-2 text-left shadow-[0_6px_18px_rgba(245,158,11,0.18)] transition-transform hover:scale-[1.02] active:scale-[0.98]"
+                            className="mt-1 inline-flex items-center gap-2.5 rounded-2xl border border-indigo-400/45 bg-gradient-to-br from-violet-500/20 via-indigo-500/15 to-blue-600/20 px-3.5 py-2 text-left transition-colors hover:border-sky-300/70"
                             aria-label="Open view-once photo"
                           >
                             <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-amber-400/25 text-[#fbbf24]">
@@ -432,6 +462,7 @@ export default function MessageThread({
                 <div className={`mb-0.5 flex shrink-0 items-center gap-0.5 text-[8px] leading-none ${mine ? 'sent-message-time' : 'text-[#88827b]'}`}>
                   <time>{new Date(message.sentAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</time>
                 </div>
+              </div>
               </div>
             </div>
             {!mine && actionControls}

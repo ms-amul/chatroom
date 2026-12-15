@@ -71,15 +71,15 @@ export default function NotificationBell({
         title="Unread notifications"
         className={
           embedded
-            ? 'flex h-8 items-center gap-1.5 rounded-full px-2 text-xs text-[#cfc7bd] transition-colors hover:bg-amber-300/[.14] hover:text-amber-200'
-            : 'notification-pill flex items-center gap-2 rounded-full border border-amber-300/35 py-1.5 pl-2.5 pr-1.5 text-xs shadow-[0_8px_20px_rgba(0,0,0,0.32)] transition-transform hover:scale-[1.03]'
+            ? 'flex h-8 items-center gap-1.5 rounded-full px-2 text-xs text-[#cfc7bd] transition-colors hover:bg-indigo-500/[.14] hover:text-sky-200'
+            : 'notification-pill flex items-center gap-2 rounded-full border border-indigo-400/35 py-1.5 pl-2.5 pr-1.5 text-xs shadow-[0_8px_20px_rgba(0,0,0,0.32)] transition-transform hover:scale-[1.03]'
         }
       >
-        <span className={`relative flex items-center justify-center text-[#f1b46a] ${wobbling ? 'notif-jelly-wobble' : ''}`}>
+        <span className={`relative flex items-center justify-center text-sky-300 ${wobbling ? 'notif-jelly-wobble' : ''}`}>
           <Bell className="h-3.5 w-3.5" />
-          <span className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-amber-400" />
+          <span className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-indigo-500" />
         </span>
-        <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-400 px-1 text-[9px] font-bold tabular-nums text-[#25170c]">
+        <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-indigo-500 px-1 text-[9px] font-bold tabular-nums text-[#25170c]">
           {totalCount}
         </span>
       </button>
@@ -88,12 +88,12 @@ export default function NotificationBell({
         <div
           role="dialog"
           aria-label="Unread notifications"
-          className={`notification-popover absolute right-0 z-40 w-[min(88vw,320px)] overflow-hidden rounded-2xl border border-amber-300/30 p-1.5 shadow-[0_16px_36px_rgba(0,0,0,0.4)] ${
+          className={`notification-popover absolute right-0 z-40 w-[min(88vw,320px)] overflow-hidden rounded-2xl border border-indigo-400/30 p-1.5 shadow-[0_16px_36px_rgba(0,0,0,0.4)] ${
             embedded ? 'top-11' : 'mt-2'
           }`}
         >
           <div className="flex items-center justify-between px-2.5 py-2">
-            <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#c8874e]">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-violet-300">
               Notifications · {totalCount}
             </span>
             <button
@@ -122,10 +122,10 @@ export default function NotificationBell({
                         onCloseNotif();
                         onOpenRoom(room);
                       }}
-                      className="flex w-full flex-col gap-1.5 rounded-xl border border-white/[.06] bg-white/[.025] px-2.5 py-2 text-left transition-colors hover:border-amber-300/25 hover:bg-amber-200/[.09]"
+                      className="flex w-full flex-col gap-1.5 rounded-xl border border-white/[.06] bg-white/[.025] px-2.5 py-2 text-left transition-colors hover:border-indigo-400/25 hover:bg-amber-200/[.09]"
                     >
                       <div className="flex items-center gap-2">
-                        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-amber-300/20 bg-amber-300/[.08] text-[#efa64b]">
+                        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-indigo-400/20 bg-indigo-500/[.08] text-sky-300">
                           <RoomGlyph icon={room.icon} className="h-3.5 w-3.5" />
                         </span>
                         <span className="min-w-0 flex-1">
@@ -135,7 +135,7 @@ export default function NotificationBell({
                             {summary.senders.length === 1 ? 'member' : 'members'}
                           </span>
                         </span>
-                        <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-amber-400 px-1.5 text-[10px] font-bold tabular-nums text-[#25170c]">
+                        <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-indigo-500 px-1.5 text-[10px] font-bold tabular-nums text-[#25170c]">
                           {summary.unreadCount}
                         </span>
                       </div>
@@ -161,7 +161,7 @@ export default function NotificationBell({
                           )}
                         </div>
                         <p className="min-w-0 flex-1 truncate text-[10px] text-[#aba49b]">
-                          <span className="font-semibold text-[#e6bd8d]">{summary.latestSenderUsername}:</span>{' '}
+                          <span className="font-semibold text-sky-300">{summary.latestSenderUsername}:</span>{' '}
                           {summary.latestText}
                         </p>
                       </div>
@@ -204,7 +204,7 @@ export default function NotificationBell({
                       </span>
                       {sender.lastMessage && <span className="mt-0.5 block truncate text-[10px] text-[#8b867f]">{sender.lastMessage}</span>}
                     </span>
-                    <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-amber-400 px-1.5 text-[10px] font-bold tabular-nums text-[#25170c]">
+                    <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-indigo-500 px-1.5 text-[10px] font-bold tabular-nums text-[#25170c]">
                       {sender.unreadCount}
                     </span>
                   </button>
@@ -216,7 +216,7 @@ export default function NotificationBell({
             <button
               type="button"
               onClick={onClearAll}
-              className="notification-clear-btn flex h-8 w-full items-center justify-center rounded-xl border border-amber-200/20 text-[11px] font-semibold text-[#e6bd8d] transition-colors"
+              className="notification-clear-btn flex h-8 w-full items-center justify-center rounded-xl border border-amber-200/20 text-[11px] font-semibold text-sky-300 transition-colors"
             >
               Clear all
             </button>
