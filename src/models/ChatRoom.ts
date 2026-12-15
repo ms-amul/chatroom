@@ -39,10 +39,12 @@ const ChatRoomSchema = new mongoose.Schema({
     guesses: { type: [mongoose.Schema.Types.Mixed], default: [] },
   },
   notificationsEnabled: { type: Boolean, default: false },
+  expiresAt: { type: Date, default: null },
   deletedAt: { type: Date, default: null, index: true }
 }, { timestamps: true });
 ChatRoomSchema.index({ name: 1, visibility: 1 });
 ChatRoomSchema.index({ deletedAt: 1, members: 1 });
+ChatRoomSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 ChatRoomSchema.index({ isDefault: 1 }, { unique: true, partialFilterExpression: { isDefault: true } });
 ChatRoomSchema.index({ isStaff: 1 }, { unique: true, partialFilterExpression: { isStaff: true } });
 ChatRoomSchema.index({ isAdult: 1 }, { unique: true, partialFilterExpression: { isAdult: true } });

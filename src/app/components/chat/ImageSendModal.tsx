@@ -39,7 +39,7 @@ export default function ImageSendModal({
       >
         <header className="flex items-center justify-between border-b border-white/[0.07] px-5 py-3.5">
           <div className="min-w-0">
-            <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-violet-300">Ready to send</p>
+            <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-[var(--gz-accent-3)]">Ready to send</p>
             <h2 id="image-send-title" className="truncate text-sm font-semibold text-[#f0e9df]">
               {fileName || 'Selected image'}
             </h2>
@@ -60,14 +60,14 @@ export default function ImageSendModal({
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={previewUrl} alt="Selected image preview" className="mx-auto max-h-[48dvh] w-full object-contain" />
             {viewOnce && (
-              <span className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full border border-indigo-400/45 bg-[#1b140d] px-2.5 py-1 text-[10px] font-semibold text-sky-200 shadow-lg">
+              <span className="gz-accent-pill absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold shadow-lg">
                 <Flame className="h-3 w-3 text-[#f59e0b]" />
                 View once · 10s
               </span>
             )}
             {uploading && (
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/65 text-xs font-medium text-[#f5ebd9]">
-                <LoaderCircle className="h-6 w-6 animate-spin text-sky-300" />
+                <LoaderCircle className="h-6 w-6 animate-spin text-[var(--gz-accent-3)]" />
                 <span>Compressing & uploading…</span>
               </div>
             )}
@@ -81,16 +81,16 @@ export default function ImageSendModal({
             onClick={() => onToggleViewOnce(!viewOnce)}
             className={`mt-3.5 flex w-full items-center justify-between gap-3 rounded-2xl border px-3.5 py-2.5 text-left transition-colors disabled:opacity-60 ${
               viewOnce
-                ? 'border-indigo-400/45 bg-indigo-500/[0.1] text-[#f4e9da]'
-                : 'game-picker-tile border-white/[0.08] bg-[#161a20] text-[#cfc7bd] hover:border-white/[0.15]'
+                ? 'border-[var(--gz-accent-1)] bg-[var(--gz-accent-soft-2)] text-[var(--foreground)]'
+                : 'game-picker-tile border-[var(--gz-border)] bg-[var(--gz-surface-2)] text-[var(--gz-muted)] hover:border-[var(--gz-border-strong)]'
             }`}
           >
             <span className="flex min-w-0 items-center gap-2.5">
               <span
                 className={`grid h-8 w-8 shrink-0 place-items-center rounded-xl border ${
                   viewOnce
-                    ? 'border-indigo-400/40 bg-indigo-500/20 text-[#f5b55e]'
-                    : 'border-white/[0.08] bg-white/[0.03] text-[#8b867f]'
+                    ? 'border-[var(--gz-accent-border)] bg-[var(--gz-accent-soft)] text-[var(--gz-accent-3)]'
+                    : 'border-[var(--gz-border)] bg-[var(--gz-surface)] text-[var(--gz-muted)]'
                 }`}
               >
                 <Flame className="h-4 w-4" />
@@ -105,7 +105,7 @@ export default function ImageSendModal({
             <span
               aria-hidden="true"
               className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
-                viewOnce ? 'bg-indigo-500' : 'bg-white/[0.14]'
+                viewOnce ? 'bg-[var(--gz-accent-1)]' : 'bg-white/[0.14]'
               }`}
             >
               <span

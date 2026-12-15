@@ -156,20 +156,20 @@ export default function ChatComposer({
         {replyTarget && (
           <div
             key={replyTarget.id}
-            className="reply-banner reply-banner-in mb-2 flex items-center justify-between gap-2 rounded-xl border border-amber-300/25 bg-[#151920] px-3 py-1.5 text-xs"
+            className="reply-banner reply-banner-in mb-2 flex items-center justify-between gap-2 rounded-xl border border-[var(--gz-accent-border)] bg-[var(--gz-surface-2)] px-3 py-1.5 text-xs"
           >
-            <div className="flex min-w-0 flex-1 items-center gap-2 border-l-2 border-amber-400 pl-2">
-              <CornerUpLeft className="h-3.5 w-3.5 shrink-0 text-[#efa64b]" />
+            <div className="flex min-w-0 flex-1 items-center gap-2 border-l-2 border-[var(--gz-accent-1)] pl-2">
+              <CornerUpLeft className="h-3.5 w-3.5 shrink-0 text-[var(--gz-accent-3)]" />
               <div className="min-w-0 flex-1">
-                <p className="reply-banner-author truncate text-[10px] font-semibold text-[#e6bd8d]">Replying to @{replyTarget.senderUsername}</p>
-                <p className="reply-banner-text truncate text-[11px] text-[#9b948b]">{replyTarget.text}</p>
+                <p className="reply-banner-author truncate text-[10px] font-semibold text-[var(--gz-accent-3)]">Replying to @{replyTarget.senderUsername}</p>
+                <p className="reply-banner-text truncate text-[11px] text-[var(--gz-muted)]">{replyTarget.text}</p>
               </div>
             </div>
             <button
               type="button"
               onClick={onCancelReply}
               aria-label="Cancel reply"
-              className="rounded-lg p-1 text-[#8b867f] transition-colors hover:bg-white/[.06] hover:text-white"
+              className="rounded-lg p-1 text-[var(--gz-muted)] transition-colors hover:bg-[var(--gz-surface-hover)] hover:text-[var(--foreground)]"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -188,15 +188,15 @@ export default function ChatComposer({
         />
 
         {!showEffects && anonymousMode && onToggleAnonymousMode && (
-          <div className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-indigo-400/35 bg-gradient-to-r from-violet-500/15 via-indigo-500/15 to-blue-600/15 px-3 py-1.5 text-xs">
-            <span className="flex items-center gap-1.5 font-medium text-sky-200">
-              <Zap className="h-3.5 w-3.5 text-violet-400" />
+          <div className="gz-accent-soft mb-2 flex items-center justify-between gap-2 rounded-xl border px-3 py-1.5 text-xs">
+            <span className="flex items-center gap-1.5 font-medium text-[var(--gz-accent-3)]">
+              <Zap className="h-3.5 w-3.5 text-[var(--gz-accent-1)]" />
               Anonymous confession mode active
             </span>
             <button
               type="button"
               onClick={onToggleAnonymousMode}
-              className="rounded-lg bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-white transition-colors hover:bg-white/20"
+              className="rounded-lg bg-[var(--gz-surface-3)] px-2 py-0.5 text-[10px] font-semibold text-[var(--foreground)] transition-colors hover:bg-[var(--gz-accent-soft-2)]"
             >
               Exit
             </button>
@@ -215,7 +215,7 @@ export default function ChatComposer({
                   type="button"
                   disabled={disabled}
                   onClick={onToggleShareMenu}
-                  className="ios-glass-menu-tile grid h-9 w-9 shrink-0 place-items-center rounded-xl text-[#d4cdc4] hover:text-sky-300 disabled:cursor-not-allowed disabled:opacity-35"
+                  className="ios-glass-menu-tile grid h-9 w-9 shrink-0 place-items-center rounded-xl text-[var(--gz-muted)] hover:text-[var(--gz-accent-3)] disabled:cursor-not-allowed disabled:opacity-35"
                   aria-label="Share image, voice message, or YouTube video"
                   aria-expanded={shareMenuOpen}
                   title="Share media, voice, or YouTube"
@@ -236,7 +236,7 @@ export default function ChatComposer({
                       }}
                       className="ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs text-[#e7e1d9]"
                     >
-                      <ImagePlus className="h-4 w-4 text-sky-300" />
+                      <ImagePlus className="h-4 w-4 text-[var(--gz-accent-3)]" />
                       <span>
                         <span className="block font-medium">Image or GIF</span>
                         <span className="mt-0.5 block text-[9px] text-[#8b867f]">
@@ -300,7 +300,7 @@ export default function ChatComposer({
                       }}
                       className="ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs text-[#e7e1d9]"
                     >
-                      <Gamepad2 className="h-4 w-4 text-violet-300" />
+                      <Gamepad2 className="h-4 w-4 text-[var(--gz-accent-3)]" />
                       <span>
                         <span className="block font-medium">Play games</span>
                         <span className="mt-0.5 block text-[9px] text-[#8b867f]">
@@ -317,10 +317,10 @@ export default function ChatComposer({
                           onToggleAnonymousMode();
                         }}
                         className={`ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs text-[#e7e1d9] ${
-                          anonymousMode ? 'border-indigo-400/50 bg-indigo-500/15' : ''
+                          anonymousMode ? 'border-[var(--gz-accent-1)] bg-[var(--gz-accent-soft-2)]' : ''
                         }`}
                       >
-                        <Zap className="h-4 w-4 text-sky-300" />
+                        <Zap className="h-4 w-4 text-[var(--gz-accent-3)]" />
                         <span>
                           <span className="block font-medium">
                             {anonymousMode ? 'Exit anonymous mode' : 'Anonymous confession'}
@@ -417,7 +417,7 @@ export default function ChatComposer({
             <div className="flex min-h-[40px] min-w-0 flex-1 items-center gap-2 overflow-hidden pl-2 sm:min-h-[38px]" role="status" aria-live="polite">
               <span
                 className={`h-2 w-2 shrink-0 rounded-full ${
-                  recordingState === 'recording' ? 'bg-rose-500 animate-pulse' : 'bg-sky-400 animate-pulse'
+                  recordingState === 'recording' ? 'bg-rose-500 animate-pulse' : 'bg-[var(--gz-accent-3)] animate-pulse'
                 }`}
               />
               <span className="shrink-0 tabular-nums text-xs font-semibold text-[#eee9e2]">
@@ -434,7 +434,7 @@ export default function ChatComposer({
                 {RECORDER_WAVE_HEIGHTS.map((height, index) => (
                   <span
                     key={index}
-                    className={`w-[3px] shrink-0 rounded-full bg-gradient-to-t from-violet-500 via-indigo-400 to-sky-300 ${
+                    className={`gz-accent-bg w-[3px] shrink-0 rounded-full ${
                       recordingState === 'recording' ? 'recorder-bar' : 'opacity-40'
                     }`}
                     style={{
@@ -475,7 +475,7 @@ export default function ChatComposer({
               onClick={onOpenSidebar}
               aria-label="Open sidebar"
               title="Open chats and rooms"
-              className="composer-menu-btn inline-flex h-7 w-9 items-center justify-center rounded-lg border border-indigo-400/30 text-sky-300 transition-colors hover:border-sky-400/55 md:hidden"
+              className="composer-menu-btn inline-flex h-7 w-9 items-center justify-center rounded-lg border border-[var(--gz-accent-border)] text-[var(--gz-accent-3)] transition-colors hover:border-[var(--gz-accent-1)] md:hidden"
             >
               <Menu className="h-3.5 w-3.5 stroke-[2.2]" />
             </button>

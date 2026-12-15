@@ -89,24 +89,24 @@ export default function AuthPanel({ onAuthenticated }: AuthPanelProps) {
         : 'Sign in to GosZip';
 
   return (
-    <main className="relative flex min-h-[100dvh] items-center justify-center overflow-x-hidden bg-[#070811] px-4 pb-10 pt-16 text-[#eef1fb] sm:py-12">
+    <main className="relative flex min-h-[100dvh] items-center justify-center overflow-x-hidden bg-[var(--background)] px-4 pb-10 pt-16 text-[var(--foreground)] sm:py-12">
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_at_70%_14%,rgba(139,92,246,0.16),transparent_42%),radial-gradient(ellipse_at_20%_84%,rgba(59,130,246,0.14),transparent_40%)]"
+        className="pointer-events-none fixed inset-0 bg-[radial-gradient(ellipse_at_70%_14%,var(--gz-accent-soft),transparent_44%),radial-gradient(ellipse_at_20%_84%,var(--gz-accent-glow),transparent_42%)]"
       />
 
       <section className="relative z-10 w-full max-w-[430px]">
         <div className="mb-6 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-violet-600 to-blue-600 text-white shadow-[0_6px_20px_rgba(59,130,246,0.28)]">
+            <span className="gz-accent-bg flex h-10 w-10 items-center justify-center rounded-xl shadow-md">
               <MessageCircle className="h-5 w-5" />
             </span>
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-sky-300">GosZip</p>
-              <p className="text-xs text-[#95a0c4]">Ephemeral rooms &amp; live spaces</p>
+              <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--gz-accent-3)]">GosZip</p>
+              <p className="text-xs text-[var(--gz-muted)]">Ephemeral rooms &amp; live spaces</p>
             </div>
           </div>
-          <span className="inline-flex items-center gap-1 rounded-full border border-indigo-400/25 bg-indigo-500/10 px-2.5 py-1 text-[10px] font-medium text-sky-200">
+          <span className="gz-accent-pill inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-medium">
             <ShieldCheck className="h-3 w-3" />
             1d / 3d TTL
           </span>
@@ -114,14 +114,14 @@ export default function AuthPanel({ onAuthenticated }: AuthPanelProps) {
 
         <div className="ios-glass-panel rounded-3xl p-5 sm:p-7">
           {mode !== 'bootstrap' && (
-            <div className="mb-5 grid grid-cols-2 gap-1 rounded-2xl border border-indigo-400/20 bg-[#0b0e1b] p-1">
+            <div className="mb-5 grid grid-cols-2 gap-1 rounded-2xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] p-1">
               <button
                 type="button"
                 onClick={() => switchMode('login')}
                 className={`h-9 rounded-xl text-xs font-semibold transition-colors ${
                   mode === 'login'
-                    ? 'bg-gradient-to-r from-violet-600 to-blue-600 text-white shadow-sm'
-                    : 'text-[#95a0c4] hover:text-white'
+                    ? 'gz-accent-bg shadow-sm'
+                    : 'text-[var(--gz-muted)] hover:text-[var(--foreground)]'
                 }`}
               >
                 Sign in
@@ -133,8 +133,8 @@ export default function AuthPanel({ onAuthenticated }: AuthPanelProps) {
                 onClick={() => switchMode('signup')}
                 className={`h-9 rounded-xl text-xs font-semibold transition-colors ${
                   mode === 'signup'
-                    ? 'bg-gradient-to-r from-violet-600 to-blue-600 text-white shadow-sm'
-                    : 'text-[#95a0c4] hover:text-white'
+                    ? 'gz-accent-bg shadow-sm'
+                    : 'text-[var(--gz-muted)] hover:text-[var(--foreground)]'
                 }`}
               >
                 Create account
@@ -164,7 +164,7 @@ export default function AuthPanel({ onAuthenticated }: AuthPanelProps) {
                     type="password"
                     autoComplete="off"
                     placeholder="Enter ADMIN_SETUP_KEY"
-                    className="h-11 w-full rounded-xl border border-indigo-400/20 bg-[#131729] pl-10 pr-3.5 text-base text-[#eef1fb] outline-none placeholder:text-[#727ca0] focus:border-sky-400 sm:text-sm"
+                    className="gz-accent-ring h-11 w-full rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] pl-10 pr-3.5 text-base text-[var(--foreground)] outline-none placeholder:text-[var(--gz-muted)] sm:text-sm"
                   />
                 </span>
               </label>
@@ -185,7 +185,7 @@ export default function AuthPanel({ onAuthenticated }: AuthPanelProps) {
                   spellCheck={false}
                   autoComplete="username"
                   placeholder="3–24 letters, numbers, or _"
-                  className="h-11 w-full rounded-xl border border-indigo-400/20 bg-[#131729] pl-10 pr-3.5 text-base text-[#eef1fb] outline-none placeholder:text-[#727ca0] focus:border-sky-400 sm:text-sm"
+                  className="gz-accent-ring h-11 w-full rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] pl-10 pr-3.5 text-base text-[var(--foreground)] outline-none placeholder:text-[var(--gz-muted)] sm:text-sm"
                 />
               </span>
             </label>
@@ -201,7 +201,7 @@ export default function AuthPanel({ onAuthenticated }: AuthPanelProps) {
                     {([
                       { value: 'male', label: 'Male', dot: 'bg-sky-400' },
                       { value: 'female', label: 'Female', dot: 'bg-pink-400' },
-                      { value: 'trans', label: 'Other', dot: 'bg-violet-400' },
+                      { value: 'trans', label: 'Other', dot: 'bg-[var(--gz-accent-1)]' },
                     ] as const).map(option => (
                       <button
                         key={option.value}
@@ -210,8 +210,8 @@ export default function AuthPanel({ onAuthenticated }: AuthPanelProps) {
                         aria-pressed={gender === option.value}
                         className={`flex h-10 items-center justify-center gap-1.5 rounded-xl border px-2 text-xs font-medium transition-colors ${
                           gender === option.value
-                            ? 'border-sky-400/60 bg-indigo-500/20 text-sky-200'
-                            : 'border-indigo-400/20 bg-[#131729] text-[#95a0c4] hover:bg-indigo-500/10'
+                            ? 'border-[var(--gz-accent-1)] bg-[var(--gz-accent-soft-2)] text-[var(--gz-accent-3)]'
+                            : 'border-[var(--gz-border)] bg-[var(--gz-surface-2)] text-[var(--gz-muted)] hover:bg-[var(--gz-accent-soft)]'
                         }`}
                       >
                         <span className={`h-2 w-2 rounded-full ${option.dot}`} />
@@ -236,7 +236,7 @@ export default function AuthPanel({ onAuthenticated }: AuthPanelProps) {
                   type={showPassword ? 'text' : 'password'}
                   autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
                   placeholder={mode === 'signup' ? 'At least 8 characters' : 'Enter your password'}
-                  className="h-11 w-full rounded-xl border border-indigo-400/20 bg-[#131729] pl-10 pr-11 text-base text-[#eef1fb] outline-none placeholder:text-[#727ca0] focus:border-sky-400 sm:text-sm"
+                  className="gz-accent-ring h-11 w-full rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] pl-10 pr-11 text-base text-[var(--foreground)] outline-none placeholder:text-[var(--gz-muted)] sm:text-sm"
                 />
                 <button
                   type="button"
@@ -276,7 +276,7 @@ export default function AuthPanel({ onAuthenticated }: AuthPanelProps) {
               <button
                 type="button"
                 onClick={() => switchMode('bootstrap')}
-                className="text-xs text-[#8c96b8] underline decoration-indigo-400/30 underline-offset-4 hover:text-sky-300"
+                className="text-xs text-[var(--gz-muted)] underline decoration-[var(--gz-accent-border)] underline-offset-4 hover:text-[var(--gz-accent-3)]"
               >
                 Set up GosZip owner
               </button>
@@ -288,7 +288,7 @@ export default function AuthPanel({ onAuthenticated }: AuthPanelProps) {
               <button
                 type="button"
                 onClick={() => switchMode('login')}
-                className="text-xs font-medium text-sky-300 hover:underline"
+                className="text-xs font-medium text-[var(--gz-accent-3)] hover:underline"
               >
                 Back to sign in
               </button>

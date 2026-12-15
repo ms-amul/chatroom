@@ -71,7 +71,7 @@ export default function RoomSettingsModal({
       >
         <header className="mb-5 flex items-center justify-between">
           <div>
-            <p className="text-[9px] uppercase tracking-[.16em] text-indigo-300">Owner tools</p>
+            <p className="text-[9px] uppercase tracking-[.16em] text-[var(--gz-accent-3)]">Owner tools</p>
             <h2 id="room-settings-title" className="text-sm font-semibold">
               #{selectedRoom.name} settings
             </h2>
@@ -96,8 +96,8 @@ export default function RoomSettingsModal({
                   data-selected={roomSettingsIconDraft === icon}
                   className={`room-icon-btn grid h-10 place-items-center rounded-xl border transition-colors ${
                     roomSettingsIconDraft === icon
-                      ? 'border-indigo-400/45 bg-indigo-500/[.1] text-sky-200'
-                      : 'border-white/[.07] bg-white/[.02] text-[#8f887f] hover:bg-white/[.05]'
+                      ? 'border-[var(--gz-accent-1)] bg-[var(--gz-accent-soft-2)] text-[var(--gz-accent-3)]'
+                      : 'border-[var(--gz-border)] bg-[var(--gz-surface-2)] text-[var(--gz-muted)] hover:bg-[var(--gz-surface-hover)]'
                   }`}
                 >
                   <RoomGlyph icon={icon} />
@@ -166,14 +166,14 @@ export default function RoomSettingsModal({
                             checked={checked}
                             disabled={isPrivileged}
                             onChange={() => onToggleMember(contact.id)}
-                            className="accent-indigo-500"
+                            className="accent-[var(--gz-accent-1)]"
                           />
                           <UserAvatar username={contact.username} src={contact.profileImage} gender={contact.gender} size="xxs" />
                           <MemberBadges badges={contact.badges} role={contact.role} size="xs" />
                           <span className="truncate">{contact.username}</span>
                         </span>
                         {isPrivileged && (
-                          <span className="shrink-0 text-[9px] uppercase tracking-wider text-violet-300">
+                          <span className="shrink-0 text-[9px] uppercase tracking-wider text-[var(--gz-accent-3)]">
                             {contact.role === 'admin' ? 'Owner' : 'Queen'}
                           </span>
                         )}
@@ -197,7 +197,7 @@ export default function RoomSettingsModal({
                   type="checkbox"
                   checked={roomSettingsNotificationsDraft}
                   onChange={event => onNotificationsChange(event.target.checked)}
-                  className="h-4 w-4 shrink-0 accent-indigo-500"
+                  className="h-4 w-4 shrink-0 accent-[var(--gz-accent-1)]"
                 />
               </label>
               <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-white/[.07] bg-white/[.02] p-3 text-xs text-[#d4cdc4]">
@@ -211,7 +211,7 @@ export default function RoomSettingsModal({
                   type="checkbox"
                   checked={roomSettingsFilterDraft}
                   onChange={event => onFilterChange(event.target.checked)}
-                  className="h-4 w-4 shrink-0 accent-indigo-500"
+                  className="h-4 w-4 shrink-0 accent-[var(--gz-accent-1)]"
                 />
               </label>
             </>

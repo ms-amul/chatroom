@@ -63,14 +63,27 @@ const MODE_META: Record<
   },
 };
 
-function normalizeMode(raw?: string | null): LiveMode {
-  if (raw === 'video' || raw === 'voice' || raw === 'whiteboard' || raw === 'watch') return raw;
+function inferModeFromCode(roomCode?: string, fallback?: string | null): LiveMode {
+  if (roomCode) {
+    if (roomCode.startsWith('w-')) return 'watch';
+    if (roomCode.startsWith('v-')) return 'video';
+    if (roomCode.startsWith('a-')) return 'voice';
+    if (roomCode.startsWith('b-')) return 'whiteboard';
+  }
+  if (fallback === 'video' || fallback === 'voice' || fallback === 'whiteboard' || fallback === 'watch') return fallback;
   return 'watch';
 }
 
-function makeRoomCode() {
+const MODE_PREFIX: Record<LiveMode, string> = {
+  watch: 'w',
+  video: 'v',
+  voice: 'a',
+  whiteboard: 'b',
+};
+
+function makeRoomCode(mode: LiveMode) {
   const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
-  let out = 'gz-';
+  let out = `${MODE_PREFIX[mode]}-`;
   for (let i = 0; i < 6; i += 1) {
     out += chars[Math.floor(Math.random() * chars.length)];
   }
@@ -85,7 +98,7 @@ export default function LiveStudioClient({
   initialMode?: string;
 }) {
   const router = useRouter();
-  const mode = normalizeMode(initialMode);
+  const mode = inferModeFromCode(roomCode, initialMode);
   const [selectedLobbyMode, setSelectedLobbyMode] = useState<LiveMode>(mode);
   const [joinInput, setJoinInput] = useState('');
 
@@ -97,6 +110,7 @@ export default function LiveStudioClient({
 
   const [socket, setSocket] = useState<WebSocket | null>(null);
   const socketRef = useRef<WebSocket | null>(null);
+  const presenceClientIdRef = useRef<string>('');
   const [inviteOpen, setInviteOpen] = useState(false);
   const [inviteSearch, setInviteSearch] = useState('');
   const [invitedIds, setInvitedIds] = useState<Set<string>>(new Set());
@@ -133,21 +147,47 @@ export default function LiveStudioClient({
     };
   }, []);
 
-  // Load contacts for Invite Sidebar
+  // Load contacts & HTTP presence snapshot so online users always appear immediately
   useEffect(() => {
-    if (!token) return;
+    if (!token || !user?.id) return;
     let active = true;
-    fetch('/api/chat/users', { headers: { Authorization: `Bearer ${token}` } })
-      .then(r => r.json())
-      .then(data => {
-        if (!active || !Array.isArray(data.users)) return;
-        setContacts(data.users as Contact[]);
-      })
-      .catch(() => {});
+    if (!presenceClientIdRef.current) {
+      presenceClientIdRef.current = crypto.randomUUID();
+    }
+
+    const syncUsersAndPresence = async () => {
+      try {
+        const [usersRes, presenceRes] = await Promise.all([
+          fetch('/api/chat/users', { headers: { Authorization: `Bearer ${token}` } }),
+          fetch('/api/chat/presence', {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ clientId: presenceClientIdRef.current }),
+          }),
+        ]);
+        const [usersData, presenceData] = await Promise.all([usersRes.json(), presenceRes.json()]);
+        if (!active) return;
+        if (Array.isArray(usersData?.users)) {
+          setContacts(usersData.users as Contact[]);
+        }
+        if (Array.isArray(presenceData?.userIds)) {
+          setOnlineIds(new Set((presenceData.userIds as string[]).filter(id => id !== user.id)));
+        }
+      } catch {
+        // Ignore transient network errors.
+      }
+    };
+
+    void syncUsersAndPresence();
+    const timer = window.setInterval(() => {
+      void syncUsersAndPresence();
+    }, 20000);
+
     return () => {
       active = false;
+      window.clearInterval(timer);
     };
-  }, [token]);
+  }, [token, user?.id]);
 
   // Connect WebSocket for realtime signaling, presence & invites
   useEffect(() => {
@@ -191,7 +231,14 @@ export default function LiveStudioClient({
       }
     };
 
+    const heartbeat = window.setInterval(() => {
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: 'heartbeat' }));
+      }
+    }, 25000);
+
     ws.onclose = () => {
+      window.clearInterval(heartbeat);
       if (socketRef.current === ws) {
         socketRef.current = null;
         setSocket(null);
@@ -199,6 +246,7 @@ export default function LiveStudioClient({
     };
 
     return () => {
+      window.clearInterval(heartbeat);
       ws.close();
       socketRef.current = null;
       setSocket(null);
@@ -218,7 +266,7 @@ export default function LiveStudioClient({
 
   const handleShareRoom = useCallback(async () => {
     if (!roomCode) return;
-    const url = `${window.location.origin}/live/${encodeURIComponent(roomCode)}?mode=${mode}`;
+    const url = `${window.location.origin}/live/${encodeURIComponent(roomCode)}`;
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
       try {
         await navigator.share({
@@ -240,16 +288,39 @@ export default function LiveStudioClient({
     }
   }, [mode, roomCode]);
 
-  const handleInviteUser = (target: Contact) => {
-    if (!roomCode || !socket || socket.readyState !== WebSocket.OPEN) return;
-    socket.send(
-      JSON.stringify({
-        type: 'live:invite',
-        targetUserId: target.id,
-        roomCode,
-        mode,
-      })
-    );
+  const handleInviteUser = async (target: Contact) => {
+    if (!roomCode || !token) return;
+    const shareUrl = `${window.location.origin}/live/${encodeURIComponent(roomCode)}`;
+    if (socket && socket.readyState === WebSocket.OPEN) {
+      socket.send(
+        JSON.stringify({
+          type: 'live:invite',
+          targetUserId: target.id,
+          roomCode,
+          mode,
+        })
+      );
+    }
+    try {
+      const response = await fetch(`/api/chat/conversations/${target.id}`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: `Join my ${MODE_META[mode].label}: ${shareUrl}` }),
+      });
+      if (response.ok) {
+        setInvitedIds(cur => new Set(cur).add(target.id));
+        setInviteFeedback(`Invited ${target.username}`);
+        window.setTimeout(() => setInviteFeedback(''), 3000);
+      } else {
+        const data = (await response.json().catch(() => null)) as { error?: string } | null;
+        if (data?.error) {
+          setInviteFeedback(data.error);
+          window.setTimeout(() => setInviteFeedback(''), 3500);
+        }
+      }
+    } catch {
+      // WebSocket invite already sent if connected.
+    }
   };
 
   const filteredContacts = useMemo(() => {
@@ -286,8 +357,8 @@ export default function LiveStudioClient({
   // Lobby view when no roomCode is in the URL (/live)
   if (!roomCode) {
     const createRoom = (chosenMode: LiveMode) => {
-      const code = makeRoomCode();
-      router.push(`/live/${code}?mode=${chosenMode}`);
+      const code = makeRoomCode(chosenMode);
+      router.push(`/live/${code}`);
     };
 
     const handleJoinSubmit = (event: FormEvent) => {
@@ -298,7 +369,7 @@ export default function LiveStudioClient({
         if (raw.startsWith('http://') || raw.startsWith('https://')) {
           const parsed = new URL(raw);
           if (parsed.pathname.startsWith('/live/')) {
-            router.push(`${parsed.pathname}${parsed.search}`);
+            router.push(parsed.pathname);
             return;
           }
         }
@@ -307,7 +378,7 @@ export default function LiveStudioClient({
       }
       const cleanCode = raw.replace(/[^a-zA-Z0-9_-]/g, '');
       if (cleanCode.length >= 4) {
-        router.push(`/live/${cleanCode}?mode=${selectedLobbyMode}`);
+        router.push(`/live/${cleanCode}`);
       }
     };
 
@@ -325,7 +396,7 @@ export default function LiveStudioClient({
               </Link>
               <Link
                 href="/chat"
-                className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-indigo-400/25 bg-indigo-500/10 px-2.5 text-xs font-medium text-sky-300 hover:bg-indigo-500/20"
+                className="gz-accent-pill inline-flex h-8 items-center gap-1.5 rounded-xl px-2.5 text-xs font-medium"
               >
                 <MessageCircle className="h-3.5 w-3.5" /> Chat
               </Link>
@@ -351,11 +422,11 @@ export default function LiveStudioClient({
                   key={key}
                   onClick={() => setSelectedLobbyMode(key)}
                   className={`ios-glass-tile flex cursor-pointer flex-col justify-between gap-3 rounded-2xl p-4 ${
-                    active ? 'ring-1 ring-indigo-400/50' : ''
+                    active ? 'ring-1 ring-[var(--gz-accent-1)]' : ''
                   }`}
                 >
                   <div className="flex items-start gap-3">
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-indigo-400/25 bg-indigo-500/15 text-sky-300">
+                    <span className="gz-accent-soft grid h-9 w-9 shrink-0 place-items-center rounded-xl border">
                       <Icon className="h-4 w-4" />
                     </span>
                     <div>
@@ -383,12 +454,12 @@ export default function LiveStudioClient({
             className="ios-glass-panel mt-4 flex flex-col gap-2 rounded-2xl p-3 sm:flex-row sm:items-center"
           >
             <div className="flex min-w-0 flex-1 items-center gap-2">
-              <Link2 className="h-4 w-4 shrink-0 text-sky-300" />
+              <Link2 className="h-4 w-4 shrink-0 text-[var(--gz-accent-3)]" />
               <input
                 value={joinInput}
                 onChange={e => setJoinInput(e.target.value)}
                 placeholder="Paste live link or code (e.g. gz-a1b2c3)…"
-                className="no-inner-focus h-9 min-w-0 flex-1 rounded-xl border border-indigo-400/20 bg-[#131729] px-3 text-xs text-[#eceff8] outline-none placeholder:text-[#7a84a8] focus:border-indigo-400/55"
+                className="no-inner-focus gz-accent-ring h-9 min-w-0 flex-1 rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-3 text-xs text-[var(--foreground)] outline-none placeholder:text-[var(--gz-muted)]"
               />
             </div>
             <button
@@ -424,10 +495,10 @@ export default function LiveStudioClient({
   };
 
   return (
-    <main className="flex h-[100dvh] overflow-hidden bg-[#080912] text-[#eceff8]">
+    <main className="flex h-[100dvh] overflow-hidden bg-[var(--background)] text-[var(--foreground)]">
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Compact Top Bar */}
-        <div className="flex items-center justify-between gap-2 border-b border-white/[.08] bg-[#0c0f1d] px-2.5 py-1.5 sm:px-4">
+        <div className="flex items-center justify-between gap-2 border-b border-[var(--gz-border)] bg-[var(--gz-surface)] px-2.5 py-1.5 sm:px-4">
           <div className="flex items-center gap-1.5">
             <Link
               href="/live"
@@ -450,7 +521,7 @@ export default function LiveStudioClient({
             <button
               type="button"
               onClick={() => void handleShareRoom()}
-              className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-indigo-400/25 bg-indigo-500/15 px-2.5 text-[11px] font-semibold text-sky-300 hover:bg-indigo-500/25"
+              className="gz-accent-pill inline-flex h-8 items-center gap-1.5 rounded-xl px-2.5 text-[11px] font-semibold"
             >
               {copiedLink ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Share2 className="h-3.5 w-3.5" />}
               <span>{copiedLink ? 'Copied' : 'Share'}</span>
@@ -492,19 +563,19 @@ export default function LiveStudioClient({
 
       {/* Invite Sidebar (Persistent on lg, Slide-over on mobile) */}
       <aside
-        className={`fixed inset-y-0 right-0 z-50 flex w-[min(86vw,276px)] flex-col border-l border-white/[.08] bg-[#0c0f1d] transition-transform duration-200 lg:relative lg:translate-x-0 ${
+        className={`fixed inset-y-0 right-0 z-50 flex w-[min(86vw,276px)] flex-col border-l border-[var(--gz-border)] bg-[var(--gz-surface)] transition-transform duration-200 lg:relative lg:translate-x-0 ${
           inviteOpen ? 'translate-x-0' : 'translate-x-full'
         }`}
       >
-        <div className="flex items-center justify-between border-b border-white/[.08] px-4 py-3">
+        <div className="flex items-center justify-between border-b border-[var(--gz-border)] px-4 py-3">
           <div className="flex items-center gap-2">
-            <Users className="h-4 w-4 text-sky-300" />
+            <Users className="h-4 w-4 text-[var(--gz-accent-3)]" />
             <h2 className="text-xs font-semibold">Invite to {info.label}</h2>
           </div>
           <button
             type="button"
             onClick={() => setInviteOpen(false)}
-            className="rounded-lg p-1 text-[#95a0c4] hover:bg-white/[.06] lg:hidden"
+            className="rounded-lg p-1 text-[var(--gz-muted)] hover:bg-[var(--gz-surface-hover)] lg:hidden"
             aria-label="Close invite sidebar"
           >
             <X className="h-4 w-4" />
@@ -513,16 +584,16 @@ export default function LiveStudioClient({
 
         <div className="p-3">
           <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#7a84a8]" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--gz-muted)]" />
             <input
               value={inviteSearch}
               onChange={e => setInviteSearch(e.target.value)}
               placeholder="Search people…"
-              className="h-9 w-full rounded-xl border border-indigo-400/20 bg-[#131729] pl-8 pr-3 text-base text-[#eceff8] outline-none placeholder:text-[#7a84a8] focus:border-sky-400 sm:text-xs"
+              className="gz-accent-ring h-9 w-full rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] pl-8 pr-3 text-base text-[var(--foreground)] outline-none placeholder:text-[var(--gz-muted)] sm:text-xs"
             />
           </div>
           {inviteFeedback && (
-            <p className="mt-2 rounded-lg border border-indigo-400/25 bg-indigo-500/10 px-2.5 py-1.5 text-[11px] text-sky-200">
+            <p className="gz-accent-soft mt-2 rounded-lg border px-2.5 py-1.5 text-[11px]">
               {inviteFeedback}
             </p>
           )}
@@ -537,7 +608,7 @@ export default function LiveStudioClient({
               {onlineContacts.map(person => (
                 <div
                   key={person.id}
-                  className="flex items-center justify-between gap-2 rounded-xl border border-white/[.06] bg-[#131729] px-2.5 py-2"
+                  className="flex items-center justify-between gap-2 rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-2.5 py-2"
                 >
                   <div className="flex min-w-0 items-center gap-2">
                     <UserAvatar
@@ -548,7 +619,7 @@ export default function LiveStudioClient({
                     />
                     <div className="min-w-0">
                       <p className="truncate text-xs font-medium">{person.username}</p>
-                      <p className="text-[9px] text-[#8c96b8]">
+                      <p className="text-[9px] text-[var(--gz-muted)]">
                         {person.status === 'dnd' ? 'DND' : 'Free'}
                       </p>
                     </div>
@@ -556,7 +627,7 @@ export default function LiveStudioClient({
                   <button
                     type="button"
                     onClick={() => handleInviteUser(person)}
-                    className="shrink-0 rounded-lg border border-indigo-400/25 bg-indigo-500/15 px-2.5 py-1 text-[10px] font-semibold text-sky-300 hover:bg-indigo-500/25"
+                    className="gz-accent-pill shrink-0 rounded-lg px-2.5 py-1 text-[10px] font-semibold"
                   >
                     {invitedIds.has(person.id) ? 'Sent' : 'Invite'}
                   </button>
@@ -564,7 +635,7 @@ export default function LiveStudioClient({
               ))}
             </div>
           ) : (
-            <p className="rounded-xl border border-white/[.06] bg-[#131729] px-3 py-3 text-[11px] text-[#8c96b8]">
+            <p className="rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-3 py-3 text-[11px] text-[var(--gz-muted)]">
               No other users online right now.
             </p>
           )}

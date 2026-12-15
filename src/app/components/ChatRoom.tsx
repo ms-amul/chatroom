@@ -2965,14 +2965,14 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
 
       <section className="relative min-w-0 flex-1 flex flex-col">
         {liveInviteBanner && (
-          <div className="mx-3 mt-2 flex items-center justify-between gap-2 rounded-2xl border border-indigo-400/35 bg-[#101426] px-3.5 py-2 text-xs text-[#eef1fb] shadow-lg sm:mx-5">
+          <div className="mx-3 mt-2 flex items-center justify-between gap-2 rounded-2xl border border-[var(--gz-accent-border)] bg-[var(--gz-surface-2)] px-3.5 py-2 text-xs text-[var(--foreground)] shadow-lg sm:mx-5">
             <span>
-              <strong className="text-sky-300">{liveInviteBanner.fromUsername}</strong> invited you to a live{' '}
+              <strong className="text-[var(--gz-accent-3)]">{liveInviteBanner.fromUsername}</strong> invited you to a live{' '}
               <span className="font-semibold capitalize">{liveInviteBanner.mode}</span> room
             </span>
             <div className="flex items-center gap-1.5">
               <a
-                href={`/live/${encodeURIComponent(liveInviteBanner.roomCode)}?mode=${encodeURIComponent(liveInviteBanner.mode)}`}
+                href={`/live/${encodeURIComponent(liveInviteBanner.roomCode)}`}
                 className="ios-send-btn rounded-lg px-2.5 py-1 text-[11px] font-semibold text-white"
               >
                 Join

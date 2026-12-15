@@ -68,7 +68,7 @@ export default function RoomCreateModal({
       >
         <div className="mb-5 flex items-center justify-between">
           <div>
-            <p className="text-[9px] font-semibold uppercase tracking-[.18em] text-violet-300">Workspace</p>
+            <p className="text-[9px] font-semibold uppercase tracking-[.18em] text-[var(--gz-accent-3)]">Workspace</p>
             <h2 id="room-create-title" className="mt-1 text-sm font-semibold">
               Create a room
             </h2>
@@ -105,8 +105,8 @@ export default function RoomCreateModal({
                   data-selected={roomIconDraft === icon}
                   className={`room-icon-btn grid h-10 place-items-center rounded-xl border transition-colors ${
                     roomIconDraft === icon
-                      ? 'border-indigo-400/45 bg-indigo-500/[.1] text-sky-200'
-                      : 'border-white/[.07] bg-white/[.02] text-[#8f887f] hover:bg-white/[.05]'
+                      ? 'border-[var(--gz-accent-1)] bg-[var(--gz-accent-soft-2)] text-[var(--gz-accent-3)]'
+                      : 'border-[var(--gz-border)] bg-[var(--gz-surface-2)] text-[var(--gz-muted)] hover:bg-[var(--gz-surface-hover)]'
                   }`}
                 >
                   <RoomGlyph icon={icon} />
@@ -127,8 +127,8 @@ export default function RoomCreateModal({
                   onClick={() => onRoomTypeChange(id)}
                   className={`flex items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-medium transition-colors ${
                     roomTypeDraft === id
-                      ? 'border-sky-400/55 bg-gradient-to-r from-violet-600/25 to-blue-600/25 text-white'
-                      : 'border-white/[.08] bg-white/[.02] text-[#a79ab6] hover:bg-white/[.06]'
+                      ? 'border-[var(--gz-accent-1)] bg-[var(--gz-accent-soft-2)] text-[var(--foreground)]'
+                      : 'border-[var(--gz-border)] bg-[var(--gz-surface-2)] text-[var(--gz-muted)] hover:bg-[var(--gz-surface-hover)]'
                   }`}
                 >
                   <Icon className="h-3.5 w-3.5" />
@@ -142,7 +142,7 @@ export default function RoomCreateModal({
               type="checkbox"
               checked={roomFilterDraft}
               onChange={event => onRoomFilterChange(event.target.checked)}
-              className="accent-indigo-500"
+              className="accent-[var(--gz-accent-1)]"
             />
             Enable respectful language filter (blocks adult/abusive words)
           </label>
@@ -151,7 +151,7 @@ export default function RoomCreateModal({
               type="checkbox"
               checked={roomPrivateDraft}
               onChange={event => onRoomPrivateChange(event.target.checked)}
-              className="accent-indigo-500"
+              className="accent-[var(--gz-accent-1)]"
             />
             Private room with a password
           </label>
@@ -182,7 +182,7 @@ export default function RoomCreateModal({
               type="checkbox"
               checked={roomNotificationsDraft}
               onChange={event => onRoomNotificationsChange(event.target.checked)}
-              className="h-4 w-4 shrink-0 accent-indigo-500"
+              className="h-4 w-4 shrink-0 accent-[var(--gz-accent-1)]"
             />
           </label>
           <div className="grid gap-3 sm:grid-cols-2">

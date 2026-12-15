@@ -88,7 +88,7 @@ export default function RoomWorkspace({
             title="Room banner, icon, and settings"
             className="ios-glass-pill pointer-events-auto flex min-w-0 max-w-[calc(100%-5.75rem)] items-center gap-2.5 rounded-full py-1.5 pl-2 pr-4 text-left transition-transform hover:brightness-105 active:scale-[0.99]"
           >
-            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-indigo-400/25 bg-indigo-500/[.1] text-sky-300">
+            <span className="gz-accent-soft grid h-8 w-8 shrink-0 place-items-center rounded-full border">
               <RoomGlyph icon={selectedRoom.icon} className="h-3.5 w-3.5" />
             </span>
             <span className="min-w-0 flex-1">
@@ -111,7 +111,7 @@ export default function RoomWorkspace({
           </button>
         ) : (
           <div className="ios-glass-pill pointer-events-auto flex min-w-0 max-w-[calc(100%-5.75rem)] items-center gap-2.5 rounded-full py-1.5 pl-2 pr-4">
-            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-indigo-400/25 bg-indigo-500/[.1] text-sky-300">
+            <span className="gz-accent-soft grid h-8 w-8 shrink-0 place-items-center rounded-full border">
               <RoomGlyph icon={selectedRoom.icon} className="h-3.5 w-3.5" />
             </span>
             <div className="min-w-0 flex-1">
@@ -139,14 +139,14 @@ export default function RoomWorkspace({
               <button
                 type="button"
                 onClick={onOpenBirthdays}
-                className="grid h-8 w-8 place-items-center rounded-full text-[#cfc7bd] transition-colors hover:bg-indigo-500/[.14] hover:text-sky-200"
+                className="grid h-8 w-8 place-items-center rounded-full text-[var(--gz-muted)] transition-colors hover:bg-[var(--gz-accent-soft)] hover:text-[var(--gz-accent-3)]"
                 aria-label="Member birthdays"
                 title="Member birthdays"
               >
                 <Cake className="h-3.5 w-3.5" />
               </button>
             )}
-            {hasNotifications && selectedRoom.isDefault && <span aria-hidden="true" className="h-4 w-px bg-indigo-500/20" />}
+            {hasNotifications && selectedRoom.isDefault && <span aria-hidden="true" className="h-4 w-px bg-[var(--gz-border)]" />}
             {notificationBell}
           </div>
         )}
@@ -159,25 +159,25 @@ export default function RoomWorkspace({
       >
         <div className="mx-auto flex min-h-full max-w-3xl flex-col">
           {(selectedRoom.bannerText || selectedRoom.bannerImageUrl) && (
-            <section className="room-sticky-banner mb-4 shrink-0 overflow-hidden rounded-2xl border border-indigo-400/25 bg-[#101322] text-left">
+            <section className="room-sticky-banner mb-4 shrink-0 overflow-hidden rounded-2xl border border-[var(--gz-border)] bg-[var(--gz-surface)] text-left">
               {selectedRoom.bannerImageUrl && (
                 <img src={selectedRoom.bannerImageUrl} alt="Room banner" className="max-h-24 w-full object-cover sm:max-h-28" />
               )}
-              {selectedRoom.bannerText && <p className="px-4 py-2.5 text-xs leading-5 text-[#e2e8f8]">{selectedRoom.bannerText}</p>}
+              {selectedRoom.bannerText && <p className="px-4 py-2.5 text-xs leading-5 text-[var(--foreground)]">{selectedRoom.bannerText}</p>}
             </section>
           )}
 
           <div className="flex flex-1 flex-col justify-end">
             {selectedRoom.isDefault && (
-              <section className="mb-5 rounded-2xl border border-indigo-400/25 bg-gradient-to-br from-violet-500/[0.1] via-indigo-500/[0.06] to-blue-500/[0.08] p-3.5 text-left">
+              <section className="mb-5 rounded-2xl border border-[var(--gz-accent-border)] bg-[var(--gz-accent-soft)] p-3.5 text-left">
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-2.5">
-                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-indigo-400/30 bg-indigo-500/15 text-sky-300">
+                    <span className="gz-accent-soft grid h-8 w-8 shrink-0 place-items-center rounded-xl border">
                       <Cake className="h-4 w-4" />
                     </span>
                     <div className="min-w-0">
-                      <p className="text-[11px] font-semibold text-[#eef1fb]">Birthday wall</p>
-                      <p className="mt-0.5 truncate text-[10px] text-[#95a0c4]">
+                      <p className="text-[11px] font-semibold text-[var(--foreground)]">Birthday wall</p>
+                      <p className="mt-0.5 truncate text-[10px] text-[var(--gz-muted)]">
                         {upcomingBirthdays.some(item => item.days === 0)
                           ? upcomingBirthdays
                               .filter(item => item.days === 0)
@@ -191,7 +191,7 @@ export default function RoomWorkspace({
                   </div>
                   <button
                     onClick={onOpenBirthdays}
-                    className="shrink-0 rounded-lg border border-indigo-400/30 bg-indigo-500/15 px-2.5 py-1.5 text-[10px] font-semibold text-sky-300 transition-colors hover:bg-indigo-500/25"
+                    className="gz-accent-pill shrink-0 rounded-lg px-2.5 py-1.5 text-[10px] font-semibold transition-colors"
                   >
                     View
                   </button>
@@ -204,7 +204,7 @@ export default function RoomWorkspace({
                         <button
                           key={item.contact.id}
                           onClick={() => onOpenConversation(item.contact)}
-                          className="rounded-full border border-indigo-400/25 bg-indigo-500/10 px-2.5 py-1 text-[9px] font-medium text-sky-200 hover:bg-indigo-500/20"
+                          className="gz-accent-pill rounded-full px-2.5 py-1 text-[9px] font-medium"
                         >
                           {item.contact.username} · Say happy birthday
                         </button>
@@ -216,11 +216,11 @@ export default function RoomWorkspace({
 
             {!hasOverlayChat && historyLoading ? (
               <div className="my-auto flex justify-center">
-                <LoaderCircle className="h-5 w-5 animate-spin text-sky-400" />
+                <LoaderCircle className="h-5 w-5 animate-spin text-[var(--gz-accent-3)]" />
               </div>
             ) : messages.length === 0 ? (
               <div className="my-auto text-center">
-                <span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-white/[0.08] bg-white/[0.025] text-sky-300">
+                <span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] text-[var(--gz-accent-3)]">
                   <MessageCircle className="h-6 w-6" />
                 </span>
                 <h3 className="text-sm font-semibold text-[#e7e1d9]">Welcome to {selectedRoom.name}</h3>

@@ -423,10 +423,10 @@ export default function AdminPage() {
           </div>
         </section>
 
-        <section className="mt-6 rounded-xl border border-indigo-400/20 bg-[#101317] p-4 sm:p-5">
+        <section className="mt-6 rounded-xl border border-[var(--gz-accent-border)] bg-[var(--gz-surface)] p-4 sm:p-5">
           <div className="flex items-center gap-2">
-            <Bell className="h-4 w-4 text-sky-300" />
-            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-violet-300">Announcements</p>
+            <Bell className="h-4 w-4 text-[var(--gz-accent-3)]" />
+            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--gz-accent-3)]">Announcements</p>
           </div>
           <h2 className="mt-1 text-sm font-semibold text-[#f0e9df]">Broadcast push notification</h2>
           <p className="mt-1 text-[11px] leading-5 text-[#8e8982]">
@@ -458,7 +458,7 @@ export default function AdminPage() {
               <button
                 type="submit"
                 disabled={broadcastSending || !broadcastBody.trim()}
-                className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-gradient-to-br from-amber-300 to-orange-500 px-4 text-xs font-semibold text-[#28180d] transition-all hover:brightness-110 disabled:opacity-45"
+                className="gz-accent-btn inline-flex h-10 items-center justify-center gap-2 rounded-xl px-4 text-xs font-semibold transition-all disabled:opacity-45"
               >
                 {broadcastSending ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                 Send broadcast
@@ -516,8 +516,8 @@ export default function AdminPage() {
                   <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
-                        <HardDrive className="h-4 w-4 text-sky-300" />
-                        <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-violet-300">
+                        <HardDrive className="h-4 w-4 text-[var(--gz-accent-3)]" />
+                        <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--gz-accent-3)]">
                           Media storage · {providerLabel}
                         </p>
                       </div>

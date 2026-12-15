@@ -80,6 +80,7 @@ export async function GET(request: NextRequest) {
     const rooms = await ChatRoom.find({
       deletedAt: null,
       roomType: { $nin: ['video', 'voice', 'watch'] },
+      $or: [{ expiresAt: null }, { expiresAt: { $gt: new Date() } }],
     })
       .select('+passwordHash')
       .sort({ isDefault: -1, isStaff: -1, name: 1 })
@@ -111,7 +112,8 @@ export async function POST(request: NextRequest) {
       profanityFilterEnabled: parsed.data.profanityFilterEnabled,
       passwordHash,
       ...(passwordHash ? { passwordUpdatedAt: now, passwordPasses: [{ userId: adminId, grantedAt: now }] } : {}),
-      invitedMembers: [], members: [adminId], createdBy: adminId
+      invitedMembers: [], members: [adminId], createdBy: adminId,
+      expiresAt: new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000)
     });
     return NextResponse.json({ success: true, room: serializeRoom(room, adminId.toString(), true, new Set([adminId.toString()])) }, { status: 201 });
   } catch (error) {

@@ -35,9 +35,9 @@ export default function RoomPasswordModal({
       >
         <div className="mb-4 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <LockKeyhole className="h-4 w-4 text-sky-300" />
+            <LockKeyhole className="h-4 w-4 text-[var(--gz-accent-3)]" />
             <div>
-              <p className="text-[9px] uppercase tracking-[.16em] text-[#a58d72]">Private room</p>
+              <p className="text-[9px] uppercase tracking-[.16em] text-[var(--gz-accent-3)]">Private room</p>
               <h2 id="room-password-title" className="text-sm font-semibold">
                 Enter room password
               </h2>

@@ -579,24 +579,24 @@ export default function LiveRoomWorkspace({
   ];
 
   return (
-    <section className="relative flex flex-1 flex-col overflow-hidden bg-[#080912]">
+    <section className="relative flex flex-1 flex-col overflow-hidden bg-[var(--background)]">
       {/* Compact Header */}
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[.08] bg-[#0c0f1d] px-2.5 py-1.5 sm:px-4">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--gz-border)] bg-[var(--gz-surface)] px-2.5 py-1.5 sm:px-4">
         <div className="flex min-w-0 items-center gap-2">
           <button
             type="button"
             onClick={onOpenSidebar}
-            className="grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-white/10 bg-white/[.04] text-[#d8cfe2] md:hidden"
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] text-[var(--gz-muted)] md:hidden"
             aria-label="Open invite sidebar"
           >
             <Menu className="h-3.5 w-3.5" />
           </button>
-          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-indigo-500/15 text-sky-300">
+          <span className="gz-accent-soft grid h-8 w-8 shrink-0 place-items-center rounded-xl border">
             {isWatchParty ? <Tv className="h-3.5 w-3.5" /> : isVoiceOnly ? <Volume2 className="h-3.5 w-3.5" /> : <Video className="h-3.5 w-3.5" />}
           </span>
           <div className="min-w-0">
-            <h2 className="truncate text-xs font-semibold text-[#eceff8] sm:text-sm">{room.name}</h2>
-            <p className="truncate text-[10px] text-[#95a0c4]">
+            <h2 className="truncate text-xs font-semibold text-[var(--foreground)] sm:text-sm">{room.name}</h2>
+            <p className="truncate text-[10px] text-[var(--gz-muted)]">
               {totalParticipants} online{watchStatusNote ? ` · ${watchStatusNote}` : ''}
             </p>
           </div>
@@ -604,7 +604,7 @@ export default function LiveRoomWorkspace({
 
         <div className="flex items-center gap-1.5">
           {!isVoiceOnly && (
-            <div className="flex items-center gap-0.5 rounded-xl border border-white/10 bg-[#131729] p-0.5" role="group" aria-label="Video aspect ratio">
+            <div className="flex items-center gap-0.5 rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] p-0.5" role="group" aria-label="Video aspect ratio">
               {(['16:9', '4:3', '1:1', '9:16'] as const).map(ratio => (
                 <button
                   key={ratio}
@@ -613,7 +613,7 @@ export default function LiveRoomWorkspace({
                   className={`rounded-lg px-1.5 py-1 text-[10px] font-semibold transition-colors ${
                     aspectRatio === ratio
                       ? 'ios-send-btn text-white'
-                      : 'text-[#95a0c4] hover:text-white'
+                      : 'text-[var(--gz-muted)] hover:text-[var(--foreground)]'
                   }`}
                 >
                   {ratio}
@@ -627,12 +627,12 @@ export default function LiveRoomWorkspace({
             onClick={() => setWhiteboardOpen(current => !current)}
             className={`inline-flex h-8 items-center gap-1 rounded-xl border px-2 text-[11px] font-semibold transition-colors ${
               whiteboardOpen
-                ? 'border-indigo-400/50 bg-indigo-500/20 text-sky-200'
-                : 'border-white/10 bg-white/[.04] text-[#d8cfe2] hover:bg-white/[.08]'
+                ? 'border-[var(--gz-accent-1)] bg-[var(--gz-accent-soft-2)] text-[var(--gz-accent-3)]'
+                : 'border-[var(--gz-border)] bg-[var(--gz-surface-2)] text-[var(--gz-muted)] hover:bg-[var(--gz-surface-hover)]'
             }`}
             title="Toggle Whiteboard"
           >
-            <PenTool className="h-3.5 w-3.5 text-sky-300" />
+            <PenTool className="h-3.5 w-3.5 text-[var(--gz-accent-3)]" />
             <span className="hidden sm:inline">Board</span>
           </button>
 
@@ -662,9 +662,9 @@ export default function LiveRoomWorkspace({
           {bubbles.map(bubble => (
             <div
               key={bubble.id}
-              className="live-ephemeral-bubble rounded-2xl border border-indigo-400/40 bg-[#111528]/95 px-3 py-1.5 text-xs text-white shadow-lg"
+              className="live-ephemeral-bubble rounded-2xl border border-[var(--gz-accent-border)] bg-[var(--gz-surface)] px-3 py-1.5 text-xs text-[var(--foreground)] shadow-lg"
             >
-              <span className="mr-1.5 text-[10px] font-semibold text-sky-300">{bubble.senderUsername}:</span>
+              <span className="mr-1.5 text-[10px] font-semibold text-[var(--gz-accent-3)]">{bubble.senderUsername}:</span>
               <span>{bubble.text}</span>
             </div>
           ))}
@@ -680,14 +680,14 @@ export default function LiveRoomWorkspace({
         {isWatchParty ? (
           <div className="grid items-start gap-3 lg:grid-cols-[1fr_240px]">
             {/* 16:9 Stage: Screen Share / Whiteboard / Synced YouTube */}
-            <div className="flex flex-col overflow-hidden rounded-2xl border border-indigo-400/20 bg-[#0c0f1d]">
-              <div className="flex items-center gap-1.5 border-b border-white/[.08] px-2.5 py-2">
+            <div className="flex flex-col overflow-hidden rounded-2xl border border-[var(--gz-border)] bg-[var(--gz-surface)]">
+              <div className="flex items-center gap-1.5 border-b border-[var(--gz-border)] px-2.5 py-2">
                 <form onSubmit={handleLoadYoutube} className="flex min-w-0 flex-1 items-center gap-1.5">
                   <input
                     value={youtubeUrlInput}
                     onChange={e => setYoutubeUrlInput(e.target.value)}
                     placeholder="Paste YouTube link…"
-                    className="no-inner-focus h-8 min-w-0 flex-1 rounded-lg border border-white/10 bg-[#131729] px-2.5 text-xs text-[#eceff8] outline-none placeholder:text-[#7a84a8] focus:border-indigo-400/55"
+                    className="no-inner-focus gz-accent-ring h-8 min-w-0 flex-1 rounded-lg border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-2.5 text-xs text-[var(--foreground)] outline-none placeholder:text-[var(--gz-muted)]"
                   />
                   <button
                     type="submit"
@@ -820,9 +820,9 @@ export default function LiveRoomWorkspace({
                 return (
                   <div
                     key={tile.key}
-                    className="flex flex-col items-center gap-3 rounded-3xl border border-indigo-400/25 bg-gradient-to-b from-[#15182e] to-[#0f1221] p-5 text-center"
+                    className="flex flex-col items-center gap-3 rounded-3xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] p-5 text-center"
                   >
-                    <div className={`rounded-full p-1 ${tile.audio ? 'ring-2 ring-sky-400/75' : 'opacity-65'}`}>
+                    <div className={`rounded-full p-1 ${tile.audio ? 'ring-2 ring-[var(--gz-accent-1)]' : 'opacity-65'}`}>
                       <UserAvatar
                         username={tile.username}
                         src={tile.isSelf ? user.profileImage : contact?.profileImage}
@@ -863,14 +863,14 @@ export default function LiveRoomWorkspace({
                   key={tile.key}
                   className={`relative overflow-hidden rounded-3xl border ${
                     isTwoPersonSpotlight
-                      ? 'border-indigo-400/40 bg-[#12162b] shadow-[0_0_32px_rgba(59,130,246,0.18)]'
-                      : 'border-white/10 bg-[#14101e]'
+                      ? 'border-[var(--gz-accent-border)] bg-[var(--gz-surface-2)] shadow-[0_0_24px_var(--gz-accent-glow)]'
+                      : 'border-[var(--gz-border)] bg-[var(--gz-surface)]'
                   } ${ASPECT_CLASSES[aspectRatio]}`}
                 >
                   {tile.video && tile.stream ? (
                     <VideoStreamView stream={tile.stream} muted={tile.isSelf} mirror={tile.isSelf} />
                   ) : (
-                    <div className="grid h-full w-full place-items-center bg-gradient-to-br from-[#1d122c] to-[#100c18]">
+                    <div className="grid h-full w-full place-items-center bg-[var(--gz-surface-2)]">
                       <UserAvatar
                         username={tile.username}
                         src={tile.isSelf ? user.profileImage : contact?.profileImage}
@@ -881,12 +881,12 @@ export default function LiveRoomWorkspace({
                   )}
                   <div className="absolute inset-x-3 bottom-3 flex items-center justify-between rounded-xl bg-black/65 px-3 py-1.5 text-xs text-white">
                     <span className="flex items-center gap-1.5 truncate font-medium">
-                      <Users className="h-3 w-3 text-sky-300" />
+                      <Users className="h-3 w-3 text-[var(--gz-accent-3)]" />
                       {tile.username}
                     </span>
                     <span className="flex items-center gap-1.5">
                       {!tile.audio && <MicOff className="h-3.5 w-3.5 text-rose-400" />}
-                      {!tile.video && <CameraOff className="h-3.5 w-3.5 text-purple-300" />}
+                      {!tile.video && <CameraOff className="h-3.5 w-3.5 text-[var(--gz-accent-3)]" />}
                     </span>
                   </div>
                 </div>
@@ -897,7 +897,7 @@ export default function LiveRoomWorkspace({
       </div>
 
       {/* Compact Live Controls & Ephemeral Bubble Input */}
-      <footer className="flex items-center justify-between gap-2 border-t border-white/[.08] bg-[#0c0f1d] px-2.5 py-2 sm:px-4">
+      <footer className="flex items-center justify-between gap-2 border-t border-[var(--gz-border)] bg-[var(--gz-surface)] px-2.5 py-2 sm:px-4">
         <div className="flex shrink-0 items-center gap-1.5">
           <button
             type="button"
@@ -921,8 +921,8 @@ export default function LiveRoomWorkspace({
                 aria-label={camOn ? 'Turn camera off' : 'Turn camera on'}
                 className={`inline-flex h-8 items-center gap-1 rounded-xl border px-2.5 text-[11px] font-semibold transition-colors ${
                   camOn
-                    ? 'border-white/15 bg-white/[.06] text-[#eceff8]'
-                    : 'border-indigo-400/35 bg-indigo-500/15 text-sky-200'
+                    ? 'border-[var(--gz-border-strong)] bg-[var(--gz-surface-2)] text-[var(--foreground)]'
+                    : 'border-[var(--gz-accent-border)] bg-[var(--gz-accent-soft)] text-[var(--gz-accent-3)]'
                 }`}
               >
                 {camOn ? <Camera className="h-3.5 w-3.5" /> : <CameraOff className="h-3.5 w-3.5" />}
@@ -935,8 +935,8 @@ export default function LiveRoomWorkspace({
                 aria-label={screenOn ? 'Stop screen share' : 'Share screen'}
                 className={`inline-flex h-8 items-center gap-1 rounded-xl border px-2.5 text-[11px] font-semibold transition-colors ${
                   screenOn
-                    ? 'border-indigo-400/55 bg-indigo-500/25 text-sky-200'
-                    : 'border-white/15 bg-white/[.06] text-[#d8cfe2]'
+                    ? 'border-[var(--gz-accent-1)] bg-[var(--gz-accent-soft-2)] text-[var(--gz-accent-3)]'
+                    : 'border-[var(--gz-border-strong)] bg-[var(--gz-surface-2)] text-[var(--gz-muted)]'
                 }`}
               >
                 <MonitorUp className="h-3.5 w-3.5" />
@@ -954,7 +954,7 @@ export default function LiveRoomWorkspace({
                 key={emoji}
                 type="button"
                 onClick={() => sendBubble(emoji, emoji)}
-                className="grid h-8 w-8 place-items-center rounded-xl border border-white/10 bg-white/[.04] text-xs transition-colors hover:border-indigo-400/45 hover:bg-indigo-500/15"
+                className="grid h-8 w-8 place-items-center rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] text-xs transition-colors hover:border-[var(--gz-accent-border)] hover:bg-[var(--gz-accent-soft)]"
                 title={`Send ${emoji} reaction`}
               >
                 {emoji}
@@ -967,14 +967,14 @@ export default function LiveRoomWorkspace({
               e.preventDefault();
               sendBubble(bubbleDraft);
             }}
-            className="flex h-8 min-w-0 max-w-[260px] flex-1 items-center gap-1.5 rounded-xl border border-indigo-400/25 bg-[#131729] px-2.5 transition-colors focus-within:border-indigo-400/60"
+            className="gz-accent-ring flex h-8 min-w-0 max-w-[260px] flex-1 items-center gap-1.5 rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-2.5 transition-colors"
           >
             <input
               value={bubbleDraft}
               onChange={e => setBubbleDraft(e.target.value)}
               placeholder="Say something…"
               maxLength={120}
-              className="no-inner-focus min-w-0 flex-1 bg-transparent text-xs text-[#eceff8] outline-none placeholder:text-[#7a84a8]"
+              className="no-inner-focus min-w-0 flex-1 !bg-transparent text-xs text-[var(--foreground)] outline-none placeholder:text-[var(--gz-muted)]"
             />
             <button
               type="submit"

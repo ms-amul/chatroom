@@ -1,8 +1,10 @@
 'use client';
 
 import { useEffect, useId, useState } from 'react';
-import { Check, ImagePlus, X } from 'lucide-react';
+import { Check, ChevronDown, ChevronUp, ImagePlus, X } from 'lucide-react';
 import UserAvatar from '@/app/components/UserAvatar';
+
+const COLLAPSED_AVATAR_COUNT = 6;
 
 let cachedPfps: string[] | null = null;
 let pfpRequest: Promise<string[]> | null = null;
@@ -33,7 +35,18 @@ interface ProfileImagePickerProps {
 export default function ProfileImagePicker({ username, value, onChange, showPreview = true }: ProfileImagePickerProps) {
   const inputId = useId();
   const [pfps, setPfps] = useState<string[]>(() => cachedPfps || []);
+  const [expanded, setExpanded] = useState(false);
   const isPresetSelected = value.startsWith('/pfp/');
+  const hasMore = pfps.length > COLLAPSED_AVATAR_COUNT;
+  const visiblePfps = expanded || !hasMore
+    ? pfps
+    : (() => {
+        const base = pfps.slice(0, COLLAPSED_AVATAR_COUNT);
+        if (isPresetSelected && !base.includes(value) && pfps.includes(value)) {
+          return [...base.slice(0, COLLAPSED_AVATAR_COUNT - 1), value];
+        }
+        return base;
+      })();
 
   useEffect(() => {
     let active = true;
@@ -64,8 +77,8 @@ export default function ProfileImagePicker({ username, value, onChange, showPrev
 
       {pfps.length > 0 && (
         <>
-          <div role="group" aria-label="Choose a built-in profile avatar" className="grid grid-cols-5 gap-2 sm:grid-cols-6">
-            {pfps.map((src, index) => {
+          <div role="group" aria-label="Choose a built-in profile avatar" className="grid grid-cols-6 gap-2">
+            {visiblePfps.map((src, index) => {
               const selected = value === src;
               return (
                 <button
@@ -75,10 +88,10 @@ export default function ProfileImagePicker({ username, value, onChange, showPrev
                   aria-pressed={selected}
                   aria-label={`Choose avatar ${index + 1}`}
                   title={`Avatar ${index + 1}`}
-                  className={`group relative mx-auto flex h-11 w-11 items-center justify-center rounded-full p-0.5 transition-transform hover:scale-105 ${
+                  className={`group relative mx-auto flex h-11 w-11 items-center justify-center rounded-full p-0.5 transition-colors ${
                     selected
-                      ? 'pfp-picker-selected ring-2 ring-amber-400 ring-offset-2 ring-offset-[#101317]'
-                      : 'ring-1 ring-white/[0.12] hover:ring-amber-300/45'
+                      ? 'pfp-picker-selected ring-2 ring-[var(--gz-accent-1)] ring-offset-2 ring-offset-[var(--gz-surface)]'
+                      : 'ring-1 ring-[var(--gz-border)] hover:ring-[var(--gz-accent-border)]'
                   }`}
                 >
                   <img
@@ -89,7 +102,7 @@ export default function ProfileImagePicker({ username, value, onChange, showPrev
                     className="h-full w-full rounded-full object-cover"
                   />
                   {selected && (
-                    <span className="absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-indigo-500 text-[#261609] shadow-sm">
+                    <span className="absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-[var(--gz-accent-1)] text-white shadow-sm">
                       <Check className="h-2.5 w-2.5 stroke-[3]" />
                     </span>
                   )}
@@ -97,6 +110,27 @@ export default function ProfileImagePicker({ username, value, onChange, showPrev
               );
             })}
           </div>
+
+          {hasMore && (
+            <button
+              type="button"
+              onClick={() => setExpanded(current => !current)}
+              aria-expanded={expanded}
+              className="gz-accent-pill inline-flex w-full items-center justify-center gap-1.5 rounded-xl py-1.5 text-[11px] font-medium transition-colors"
+            >
+              {expanded ? (
+                <>
+                  <ChevronUp className="h-3.5 w-3.5" />
+                  Show fewer avatars
+                </>
+              ) : (
+                <>
+                  <ChevronDown className="h-3.5 w-3.5" />
+                  Show all {pfps.length} avatars
+                </>
+              )}
+            </button>
+          )}
 
           <div className="flex items-center gap-3 text-[10px] uppercase tracking-[0.14em] text-[#77736d]">
             <span className="flex-1 border-t border-white/[0.08]" />

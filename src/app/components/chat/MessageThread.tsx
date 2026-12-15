@@ -104,9 +104,25 @@ export default function MessageThread({
   };
 
   const renderMessageText = (text: string) => {
-    const parts = text.split(/(@[A-Za-z0-9_]{3,24}\b)/g);
+    const parts = text.split(/(https?:\/\/[^\s<>()]+|\/live\/[A-Za-z0-9_-]+|@[A-Za-z0-9_]{3,24}\b)/g);
     if (parts.length === 1) return text;
     return parts.map((part, index) => {
+      if (part.startsWith('http://') || part.startsWith('https://') || part.startsWith('/live/')) {
+        const isInternal = part.startsWith('/live/') || (typeof window !== 'undefined' && part.startsWith(window.location.origin));
+        const href = isInternal && part.startsWith('http') ? part.slice(window.location.origin.length) || '/' : part;
+        return (
+          <a
+            key={index}
+            href={href}
+            target={isInternal ? undefined : '_blank'}
+            rel={isInternal ? undefined : 'noopener noreferrer'}
+            onClick={event => event.stopPropagation()}
+            className="break-all text-[var(--gz-accent-3)] underline decoration-[var(--gz-accent-border)] underline-offset-2 hover:brightness-110"
+          >
+            {part}
+          </a>
+        );
+      }
       if (!part.startsWith('@')) return <span key={index}>{part}</span>;
       const handle = part.slice(1).toLowerCase();
       const isMe = user.username.toLowerCase() === handle;
@@ -116,7 +132,8 @@ export default function MessageThread({
         <button
           key={index}
           type="button"
-          onClick={() => {
+          onClick={event => {
+            event.stopPropagation();
             if (matched) onOpenProfile(matched.id);
           }}
           className={`mention-tag ${isMe ? 'mention-tag-self' : ''} ${matched ? 'cursor-pointer hover:brightness-110' : 'cursor-default'}`}
@@ -149,7 +166,12 @@ export default function MessageThread({
                 ? 'Shared image'
                 : 'Attachment';
         const actionControls = isSelected ? (
-          <div className="reply-actions reply-actions-in flex shrink-0 items-center gap-0.5 rounded-full border border-white/[.08] bg-[#14181d]/90 px-1 py-0.5 shadow-md">
+          <div
+            onClick={event => event.stopPropagation()}
+            className={`reply-actions reply-actions-in absolute -top-3.5 z-20 flex shrink-0 items-center gap-0.5 rounded-full border border-[var(--gz-border-strong)] bg-[var(--gz-surface)] px-1 py-0.5 shadow-lg ${
+              mine ? 'right-1.5' : 'left-1.5'
+            }`}
+          >
             <button
               type="button"
               onClick={() =>
@@ -161,7 +183,7 @@ export default function MessageThread({
               }
               aria-label="Reply to message"
               title="Reply"
-              className="rounded-full p-1 text-[#b7afa4] transition-colors hover:bg-white/[.08] hover:text-[#f1b46a]"
+              className="rounded-full p-1 text-[var(--gz-muted)] transition-colors hover:bg-[var(--gz-accent-soft)] hover:text-[var(--gz-accent-3)]"
             >
               <CornerUpLeft className="h-3.5 w-3.5" />
             </button>
@@ -172,7 +194,7 @@ export default function MessageThread({
                 onClick={() => onDeleteMessage(message)}
                 aria-label="Delete message"
                 title="Delete message"
-                className="rounded-full p-1 text-[#b7afa4] transition-colors hover:bg-rose-400/[.14] hover:text-rose-300 disabled:opacity-40"
+                className="rounded-full p-1 text-[var(--gz-muted)] transition-colors hover:bg-rose-400/[.14] hover:text-rose-300 disabled:opacity-40"
               >
                 {deletingMessageId === message.id ? (
                   <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
@@ -204,11 +226,11 @@ export default function MessageThread({
             {inRoom && !mine && (
               isAnonymous ? (
                 <div
-                  className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-indigo-400/40 bg-gradient-to-br from-violet-500/25 to-blue-600/30 text-sky-200"
+                  className="gz-accent-soft grid h-10 w-10 shrink-0 place-items-center rounded-full border"
                   title="Anonymous confession"
                   aria-label="Anonymous sender"
                 >
-                  <Zap className="h-4 w-4 text-sky-300" />
+                  <Zap className="h-4 w-4 text-[var(--gz-accent-3)]" />
                 </div>
               ) : (
                 <button
@@ -221,14 +243,14 @@ export default function MessageThread({
                     username={message.senderUsername}
                     src={senderContact?.profileImage}
                     gender={senderContact?.gender}
-                    size="sm"
+                    size="md"
                     thinRing={inRoom}
                   />
                 </button>
               )
             )}
-            {mine && actionControls}
-            <div className={`flex min-w-0 max-w-[80%] flex-col sm:max-w-[66%] ${mine ? 'items-end' : 'items-start'}`}>
+            <div className={`relative flex min-w-0 max-w-[80%] flex-col sm:max-w-[66%] ${mine ? 'items-end' : 'items-start'}`}>
+              {actionControls}
               {inRoom && (
                 <div className={`mb-1 flex min-w-0 items-center gap-1.5 px-0.5 ${mine ? 'justify-end' : 'justify-start'}`}>
                   {!isAnonymous && (
@@ -239,8 +261,8 @@ export default function MessageThread({
                     />
                   )}
                   {isAnonymous ? (
-                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold tracking-wide text-sky-300">
-                      <Zap className="h-2.5 w-2.5 text-violet-400" />
+                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold tracking-wide text-[var(--gz-accent-3)]">
+                      <Zap className="h-2.5 w-2.5 text-[var(--gz-accent-1)]" />
                       {displaySenderName}
                     </span>
                   ) : (
@@ -249,7 +271,7 @@ export default function MessageThread({
                       onClick={() => onTagUser(message.senderUsername)}
                       title={`Tag @${message.senderUsername}`}
                       className={`inline-flex min-w-0 max-w-[150px] items-center text-[10.5px] font-semibold leading-none sm:max-w-[220px] ${
-                        mine ? 'sent-message-name hover:underline' : 'text-sky-300 hover:underline'
+                        mine ? 'sent-message-name hover:underline' : 'text-[var(--gz-accent-3)] hover:underline'
                       }`}
                     >
                       <span className="truncate">{displaySenderName}</span>
@@ -270,13 +292,13 @@ export default function MessageThread({
                   mine
                     ? 'sent-message-bubble rounded-br-sm'
                     : isAnonymous
-                      ? 'received-message-bubble rounded-bl-sm border border-indigo-400/30 bg-gradient-to-br from-[#191433] to-[#111936] text-[#eef1fb]'
-                      : 'received-message-bubble rounded-bl-sm border border-white/[0.08] bg-[#131729] text-[#eef1fb]'
+                      ? 'received-message-bubble rounded-bl-sm border border-[var(--gz-accent-border)] bg-[var(--gz-surface-2)] text-[var(--foreground)]'
+                      : 'received-message-bubble rounded-bl-sm border border-[var(--gz-border)] bg-[var(--gz-surface-2)] text-[var(--foreground)]'
                 } ${
                   isJumpHighlighted
-                    ? 'ring-2 ring-sky-400/80 shadow-[0_0_18px_rgba(56,189,248,0.28)]'
+                    ? 'ring-2 ring-[var(--gz-accent-3)]'
                     : isReplyingToThis
-                      ? 'ring-1 ring-violet-400/60 shadow-[0_0_16px_rgba(139,92,246,0.24)]'
+                      ? 'ring-1 ring-[var(--gz-accent-1)]'
                       : isSelected
                         ? 'ring-1 ring-white/[0.2]'
                         : ''
@@ -292,14 +314,14 @@ export default function MessageThread({
                       jumpToMessage(message.replyTo!.id);
                     }}
                     title="Scroll to replied message"
-                    className="mb-1.5 block w-full cursor-pointer rounded-r-lg border-l-2 border-amber-400/75 bg-black/[0.14] px-2 py-1 text-left text-[11px] leading-4 transition-colors hover:bg-black/[0.24]"
+                    className="mb-1.5 block w-full cursor-pointer rounded-r-lg border-l-2 border-[var(--gz-accent-1)] bg-black/[0.14] px-2 py-1 text-left text-[11px] leading-4 transition-colors hover:bg-black/[0.24]"
                   >
-                    <p className="truncate text-[10px] font-semibold text-[#e6bd8d]">@{message.replyTo.senderUsername}</p>
+                    <p className="truncate text-[10px] font-semibold text-[var(--gz-accent-3)]">@{message.replyTo.senderUsername}</p>
                     <p className="truncate opacity-80">{message.replyTo.text}</p>
                   </button>
                 ) : (
-                  <div className="mb-1.5 rounded-r-lg border-l-2 border-amber-400/45 bg-black/[0.1] px-2 py-1 text-[11px] leading-4 opacity-70">
-                    <p className="truncate text-[10px] font-semibold text-[#e6bd8d]">@{message.replyTo.senderUsername}</p>
+                  <div className="mb-1.5 rounded-r-lg border-l-2 border-[var(--gz-accent-border)] bg-black/[0.1] px-2 py-1 text-[11px] leading-4 opacity-70">
+                    <p className="truncate text-[10px] font-semibold text-[var(--gz-accent-3)]">@{message.replyTo.senderUsername}</p>
                     <p className="truncate">{message.replyTo.text}</p>
                   </div>
                 ))}
@@ -465,7 +487,6 @@ export default function MessageThread({
               </div>
               </div>
             </div>
-            {!mine && actionControls}
           </div>
         );
       })}

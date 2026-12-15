@@ -132,7 +132,7 @@ export default function GiphyPickerModal({ token, onSelectGif, onClose }: GiphyP
       >
         <header className="flex shrink-0 items-center justify-between border-b border-white/[.08] px-5 py-4">
           <div>
-            <p className="flex items-center gap-1.5 text-[9px] font-semibold uppercase tracking-[.17em] text-sky-300">
+            <p className="flex items-center gap-1.5 text-[9px] font-semibold uppercase tracking-[.17em] text-[var(--gz-accent-3)]">
               <Sparkles className="h-3 w-3" />
               GIPHY
             </p>
@@ -169,7 +169,7 @@ export default function GiphyPickerModal({ token, onSelectGif, onClose }: GiphyP
                 else setActiveTag('');
               }}
               placeholder="Search GIFs (reactions, memes, moods…)"
-              className="h-10 w-full rounded-xl border border-white/[.08] bg-[#171b20] pl-10 pr-9 text-base outline-none transition-colors placeholder:text-[#8b867f] focus:border-indigo-400/45 sm:text-sm"
+              className="gz-accent-ring h-10 w-full rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] pl-10 pr-9 text-base outline-none transition-colors placeholder:text-[var(--gz-muted)] sm:text-sm"
             />
             {query && (
               <button
@@ -196,8 +196,8 @@ export default function GiphyPickerModal({ token, onSelectGif, onClose }: GiphyP
                   onClick={() => handleTagClick(tag)}
                   className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
                     selected
-                      ? 'border-indigo-400/50 bg-indigo-500/15 text-sky-300'
-                      : 'border-white/[.08] bg-white/[.03] text-[#aaa39a] hover:bg-white/[.07] hover:text-[#eee9e2]'
+                      ? 'border-[var(--gz-accent-1)] bg-[var(--gz-accent-soft-2)] text-[var(--gz-accent-3)]'
+                      : 'border-[var(--gz-border)] bg-[var(--gz-surface-2)] text-[var(--gz-muted)] hover:bg-[var(--gz-surface-hover)] hover:text-[var(--foreground)]'
                   }`}
                 >
                   {tag}
@@ -256,7 +256,7 @@ export default function GiphyPickerModal({ token, onSelectGif, onClose }: GiphyP
                       />
                       {isSending && (
                         <div className="absolute inset-0 grid place-items-center bg-black/55">
-                          <LoaderCircle className="h-5 w-5 animate-spin text-sky-300" />
+                          <LoaderCircle className="h-5 w-5 animate-spin text-[var(--gz-accent-3)]" />
                         </div>
                       )}
                     </button>

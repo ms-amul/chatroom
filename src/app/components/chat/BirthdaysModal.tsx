@@ -27,9 +27,9 @@ export default function BirthdaysModal({ upcomingBirthdays, onSelectContact, onC
       >
         <header className="sticky top-0 z-10 flex items-center justify-between border-b border-white/[.07] bg-[#101317] px-5 py-4">
           <div className="flex items-center gap-2">
-            <Cake className="h-4 w-4 text-sky-300" />
+            <Cake className="h-4 w-4 text-[var(--gz-accent-3)]" />
             <div>
-              <p className="text-[9px] uppercase tracking-[.16em] text-indigo-300">Community</p>
+              <p className="text-[9px] uppercase tracking-[.16em] text-[var(--gz-accent-3)]">Community</p>
               <h2 id="birthday-title" className="text-sm font-semibold">
                 Member birthdays
               </h2>
@@ -61,7 +61,7 @@ export default function BirthdaysModal({ upcomingBirthdays, onSelectContact, onC
                     {days === 0 ? 'Birthday today · Send a message' : days === 1 ? 'Birthday tomorrow' : `Birthday in ${days} days`}
                   </span>
                 </span>
-                <time className="text-[11px] font-medium text-sky-300">
+                <time className="text-[11px] font-medium text-[var(--gz-accent-3)]">
                   {next.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
                 </time>
               </button>

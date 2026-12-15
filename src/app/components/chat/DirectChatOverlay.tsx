@@ -135,13 +135,13 @@ export default function DirectChatOverlay({
           <button
             type="button"
             onClick={onMinimize}
-            className="grid h-8 w-8 place-items-center rounded-full text-[#cfc7bd] transition-colors hover:bg-indigo-500/[.14] hover:text-sky-200"
+            className="grid h-8 w-8 place-items-center rounded-full text-[var(--gz-muted)] transition-colors hover:bg-[var(--gz-accent-soft)] hover:text-[var(--gz-accent-3)]"
             aria-label="Minimize chat"
             title="Minimize chat to dock"
           >
             <Minimize2 className="h-3.5 w-3.5" />
           </button>
-          {hasNotifications && <span aria-hidden="true" className="h-4 w-px bg-indigo-500/20" />}
+          {hasNotifications && <span aria-hidden="true" className="h-4 w-px bg-[var(--gz-border)]" />}
           {notificationBell}
         </div>
       </header>
@@ -155,11 +155,11 @@ export default function DirectChatOverlay({
           <div className="flex flex-1 flex-col justify-end">
             {historyLoading ? (
               <div className="my-auto flex justify-center">
-                <LoaderCircle className="h-5 w-5 animate-spin text-[#d38a42]" />
+                <LoaderCircle className="h-5 w-5 animate-spin text-[var(--gz-accent-3)]" />
               </div>
             ) : messages.length === 0 ? (
               <div className="my-auto text-center">
-                <span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-white/[0.08] bg-white/[0.025] text-sky-300">
+                <span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] text-[var(--gz-accent-3)]">
                   <MessageCircle className="h-6 w-6" />
                 </span>
                 <h3 className="text-sm font-semibold text-[#e7e1d9]">Your chat with {selectedContact.username}</h3>
