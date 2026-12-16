@@ -79,9 +79,10 @@ export default function LiveSnakesLadders({
   onUpdateState: (next: LiveSnakesState) => void;
   onRestart: () => void;
 }) {
-  const order = state.playerOrder;
+  const order = Array.isArray(state.playerOrder) ? state.playerOrder : [];
+  const positions = state.positions || {};
   const activePlayerId = order[state.turnIndex] || '';
-  const isMyTurn = !state.winnerId && state.started && activePlayerId === currentUserId;
+  const isMyTurn = !state.winnerId && Boolean(state.started) && activePlayerId === currentUserId;
 
   const rollDice = () => {
     if (!isMyTurn) return;
@@ -282,7 +283,7 @@ export default function LiveSnakesLadders({
 
           {/* Player Tokens */}
           {order.map((pid, idx) => {
-            const pos = state.positions[pid] ?? 1;
+            const pos = positions[pid] ?? 1;
             const pt = cellCenter(pos);
             const offset = (idx - (order.length - 1) / 2) * 1.7;
             return (

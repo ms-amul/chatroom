@@ -161,7 +161,7 @@ function UnoCardView({
   disabled?: boolean;
   onClick?: () => void;
 }) {
-  const pal = UNO_PALETTE[card.color];
+  const pal = UNO_PALETTE[card?.color] || UNO_PALETTE.wild;
   const cls = `card-deal-in relative flex shrink-0 select-none items-center justify-center overflow-hidden rounded-2xl border-2 transition-all duration-150 ${
     pal.shell
   } ${large ? 'h-28 w-20 sm:h-32 sm:w-22' : 'h-20 w-14 sm:h-24 sm:w-16'} ${
@@ -210,16 +210,22 @@ export default function LiveFullUno({
 }) {
   const [wildChoiceIdx, setWildChoiceIdx] = useState<number | null>(null);
 
-  const order = state.playerOrder;
+  const order = Array.isArray(state.playerOrder) ? state.playerOrder : [];
+  const hands = state.hands || {};
+  const playerNames = state.playerNames || {};
+  const unoShouted = state.unoShouted || {};
+  const topCard = state.topCard || { color: 'red' as const, value: '1' };
+  const activeColor = state.activeColor || 'red';
   const activePlayerId = order[state.turnIndex] || '';
-  const isMyTurn = !state.winnerId && state.started && activePlayerId === currentUserId;
-  const myHand = state.hands[currentUserId] || [];
+  const isMyTurn = !state.winnerId && Boolean(state.started) && activePlayerId === currentUserId;
+  const myHand = hands[currentUserId] || [];
 
   const canPlayCard = (card: LiveUnoCard) =>
-    card.color === 'wild' || card.color === state.activeColor || card.value === state.topCard.value;
+    card.color === 'wild' || card.color === activeColor || card.value === topCard.value;
 
   const advanceTurn = (fromIdx: number, dir: 1 | -1, steps = 1) => {
     const len = order.length;
+    if (len === 0) return 0;
     return (((fromIdx + dir * steps) % len) + len) % len;
   };
 
@@ -235,21 +241,22 @@ export default function LiveFullUno({
 
     const nextHand = [...myHand];
     nextHand.splice(idx, 1);
-    const nextHands = { ...state.hands, [currentUserId]: nextHand };
+    const nextHands = { ...hands, [currentUserId]: nextHand };
     const nextColor: UnoColor = card.color === 'wild' ? chosenColor! : card.color;
     let nextDir = state.direction;
     let steps = 1;
-    let note = `${state.playerNames[currentUserId]} played ${card.color === 'wild' ? `${nextColor.toUpperCase()} ` : ''}${card.value}`;
+    const myName = playerNames[currentUserId] || 'Player';
+    let note = `${myName} played ${card.color === 'wild' ? `${nextColor.toUpperCase()} ` : ''}${card.value}`;
     let toast: GameToastEvent | null = null;
 
-    const nextUno = { ...state.unoShouted };
+    const nextUno = { ...unoShouted };
     let nextExposedId: string | null = null;
     if (nextHand.length === 1 && !nextUno[currentUserId]) {
       nextExposedId = currentUserId;
       toast = {
         id: nextUnoToastId(),
         mood: 'oops',
-        title: `${state.playerNames[currentUserId]} has 1 card left!`,
+        title: `${myName} has 1 card left!`,
         subtitle: 'Tap UNO! before someone catches you!',
         fallbackEmoji: '🫣',
       };
@@ -266,16 +273,16 @@ export default function LiveFullUno({
         activeColor: nextColor,
         unoShouted: nextUno,
         unoExposedId: null,
-        lastNote: `${state.playerNames[currentUserId]} won Full UNO!`,
+        lastNote: `${myName} won Full UNO!`,
         toast: {
           id: nextUnoToastId(),
           mood: 'win',
-          title: `${state.playerNames[currentUserId]} wins UNO!`,
+          title: `${myName} wins UNO!`,
           subtitle: 'Out of cards — clean sweep 🏆',
           fallbackEmoji: '🏆',
         },
         winnerId: currentUserId,
-        winnerName: state.playerNames[currentUserId] || 'Player',
+        winnerName: myName,
       });
       return;
     }
@@ -284,7 +291,7 @@ export default function LiveFullUno({
       playGameSound('card');
       if (order.length === 2) {
         steps = 2;
-        note = `${state.playerNames[currentUserId]} reversed back to themselves!`;
+        note = `${myName} reversed back to themselves!`;
       } else {
         nextDir = (state.direction * -1) as 1 | -1;
       }
@@ -292,17 +299,18 @@ export default function LiveFullUno({
         id: nextUnoToastId(),
         mood: 'hype',
         title: 'Direction Reversed!',
-        subtitle: `${state.playerNames[currentUserId]} flipped the table ↻`,
+        subtitle: `${myName} flipped the table ↻`,
         fallbackEmoji: '🔄',
       };
     } else if (card.value === 'Skip') {
       playGameSound('card');
       const skippedId = order[advanceTurn(state.turnIndex, nextDir, 1)];
+      const skippedName = playerNames[skippedId] || 'Player';
       steps = 2;
       toast = {
         id: nextUnoToastId(),
         mood: 'tease',
-        title: `${state.playerNames[skippedId]} got skipped!`,
+        title: `${skippedName} got skipped!`,
         subtitle: 'Better luck next turn 😅',
         fallbackEmoji: '🚫',
       };
@@ -310,17 +318,18 @@ export default function LiveFullUno({
       playGameSound('uno');
       const victimIdx = advanceTurn(state.turnIndex, nextDir, 1);
       const victimId = order[victimIdx];
+      const victimName = playerNames[victimId] || 'Player';
       const count = card.value === '+4' ? 4 : 2;
       nextHands[victimId] = [
         ...(nextHands[victimId] || []),
         ...Array.from({ length: count }, randomUnoCard),
       ];
       steps = 2;
-      note = `${state.playerNames[currentUserId]} hit ${state.playerNames[victimId]} with ${card.value}!`;
+      note = `${myName} hit ${victimName} with ${card.value}!`;
       toast = {
         id: nextUnoToastId(),
         mood: 'tease',
-        title: `${state.playerNames[victimId]} took ${card.value}!`,
+        title: `${victimName} took ${card.value}!`,
         subtitle: card.value === '+4' ? 'Brutal Wild +4 💀' : 'Stack those cards 😂',
         fallbackEmoji: '💥',
       };
@@ -346,10 +355,10 @@ export default function LiveFullUno({
     if (!isMyTurn) return;
     playGameSound('card');
     const nextHands = {
-      ...state.hands,
+      ...hands,
       [currentUserId]: [...myHand, randomUnoCard()],
     };
-    const nextUno = { ...state.unoShouted };
+    const nextUno = { ...unoShouted };
     delete nextUno[currentUserId];
     onUpdateState({
       ...state,
@@ -357,22 +366,23 @@ export default function LiveFullUno({
       turnIndex: advanceTurn(state.turnIndex, state.direction, 1),
       unoShouted: nextUno,
       unoExposedId: state.unoExposedId === currentUserId ? null : state.unoExposedId,
-      lastNote: `${state.playerNames[currentUserId]} drew a card`,
+      lastNote: `${playerNames[currentUserId] || 'Player'} drew a card`,
       toast: null,
     });
   };
 
   const shoutUno = () => {
     playGameSound('uno');
+    const myName = playerNames[currentUserId] || 'Player';
     onUpdateState({
       ...state,
-      unoShouted: { ...state.unoShouted, [currentUserId]: true },
+      unoShouted: { ...unoShouted, [currentUserId]: true },
       unoExposedId: state.unoExposedId === currentUserId ? null : state.unoExposedId,
-      lastNote: `${state.playerNames[currentUserId]} shouted UNO!!`,
+      lastNote: `${myName} shouted UNO!!`,
       toast: {
         id: nextUnoToastId(),
         mood: 'hype',
-        title: `${state.playerNames[currentUserId]} yelled UNO!`,
+        title: `${myName} yelled UNO!`,
         subtitle: 'Safe! 1 card remaining 🔥',
         fallbackEmoji: '🔥',
       },
@@ -382,17 +392,19 @@ export default function LiveFullUno({
   const catchUnoFailure = (targetId: string) => {
     if (state.unoExposedId !== targetId) return;
     playGameSound('slide');
-    const targetHand = [...(state.hands[targetId] || []), randomUnoCard(), randomUnoCard()];
+    const targetHand = [...(hands[targetId] || []), randomUnoCard(), randomUnoCard()];
+    const myName = playerNames[currentUserId] || 'Player';
+    const targetName = playerNames[targetId] || 'Player';
     onUpdateState({
       ...state,
-      hands: { ...state.hands, [targetId]: targetHand },
+      hands: { ...hands, [targetId]: targetHand },
       unoExposedId: null,
-      lastNote: `${state.playerNames[currentUserId]} caught ${state.playerNames[targetId]}! +2 penalty`,
+      lastNote: `${myName} caught ${targetName}! +2 penalty`,
       toast: {
         id: nextUnoToastId(),
         mood: 'tease',
-        title: `CAUGHT! ${state.playerNames[targetId]} +2`,
-        subtitle: `Forgot to yell UNO — ${state.playerNames[currentUserId]} snitched 😂`,
+        title: `CAUGHT! ${targetName} +2`,
+        subtitle: `Forgot to yell UNO — ${myName} snitched 😂`,
         fallbackEmoji: '🚨',
       },
     });
@@ -418,7 +430,7 @@ export default function LiveFullUno({
           .filter(id => id !== currentUserId)
           .map(pid => {
             const active = activePlayerId === pid && !state.winnerId;
-            const count = (state.hands[pid] || []).length;
+            const count = (hands[pid] || []).length;
             const catchable = state.unoExposedId === pid && count === 1;
             return (
               <div
@@ -429,7 +441,7 @@ export default function LiveFullUno({
                     : 'border-[var(--gz-border)] bg-[var(--gz-surface-2)]'
                 }`}
               >
-                <span className="max-w-[90px] truncate font-semibold text-[var(--foreground)]">{state.playerNames[pid]}</span>
+                <span className="max-w-[90px] truncate font-semibold text-[var(--foreground)]">{playerNames[pid] || 'Player'}</span>
                 <span className="rounded-full bg-black/25 px-1.5 py-0.5 text-[10px] font-bold text-[var(--gz-accent-3)]">
                   {count}
                 </span>
@@ -464,8 +476,8 @@ export default function LiveFullUno({
         ) : (
           <>
             <div className="flex items-center gap-2 rounded-full border border-[var(--gz-border)] bg-[var(--gz-surface)] px-3 py-1 text-xs">
-              <span className={`h-2.5 w-2.5 rounded-full ${COLOR_DOT[state.activeColor]}`} />
-              <span className="font-semibold capitalize text-[var(--foreground)]">{state.activeColor}</span>
+              <span className={`h-2.5 w-2.5 rounded-full ${COLOR_DOT[activeColor] || COLOR_DOT.red}`} />
+              <span className="font-semibold capitalize text-[var(--foreground)]">{activeColor}</span>
               <span className="text-[var(--gz-muted)]">· {state.direction === 1 ? 'Clockwise ↻' : 'Counter ↺'}</span>
             </div>
 
@@ -482,7 +494,7 @@ export default function LiveFullUno({
                 <span className="mt-0.5 text-[9px] uppercase tracking-wider">Draw</span>
               </button>
 
-              <UnoCardView key={`${state.topCard.color}-${state.topCard.value}-${state.lastNote}`} card={state.topCard} large />
+              <UnoCardView key={`${topCard.color}-${topCard.value}-${state.lastNote}`} card={topCard} large />
             </div>
 
             <p className="text-center text-[11px] font-medium text-[var(--gz-muted)]">{state.lastNote}</p>
@@ -519,18 +531,18 @@ export default function LiveFullUno({
           </span>
           <button
             type="button"
-            disabled={myHand.length > 2 || Boolean(state.unoShouted[currentUserId])}
+            disabled={myHand.length > 2 || Boolean(unoShouted[currentUserId])}
             onClick={shoutUno}
             className={`inline-flex items-center gap-1 rounded-xl px-3 py-1 text-[11px] font-extrabold transition-all ${
-              myHand.length <= 2 && !state.unoShouted[currentUserId]
+              myHand.length <= 2 && !unoShouted[currentUserId]
                 ? 'animate-bounce bg-rose-500 text-white shadow-lg'
-                : state.unoShouted[currentUserId]
+                : unoShouted[currentUserId]
                   ? 'border border-emerald-400/50 bg-emerald-500/20 text-emerald-300'
                   : 'border border-[var(--gz-border)] bg-[var(--gz-surface)] text-[var(--gz-muted)] opacity-45'
             }`}
           >
             <BellRing className="h-3.5 w-3.5" />
-            {state.unoShouted[currentUserId] ? 'UNO Safe!' : 'UNO!'}
+            {unoShouted[currentUserId] ? 'UNO Safe!' : 'UNO!'}
           </button>
         </div>
         <div className="flex gap-2 overflow-x-auto pb-1 pt-2">

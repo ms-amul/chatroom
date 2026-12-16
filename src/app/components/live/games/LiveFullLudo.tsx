@@ -117,11 +117,13 @@ export default function LiveFullLudo({
   onUpdateState: (next: LiveLudoState) => void;
   onRestart: () => void;
 }) {
-  const order = state.playerOrder;
+  const order = Array.isArray(state.playerOrder) ? state.playerOrder : [];
+  const tokens = state.tokens || {};
+  const playerNames = state.playerNames || {};
   const activePlayerId = order[state.turnIndex] || '';
-  const isMyTurn = !state.winnerId && state.started && activePlayerId === currentUserId;
+  const isMyTurn = !state.winnerId && Boolean(state.started) && activePlayerId === currentUserId;
   const mySeat = order.indexOf(currentUserId);
-  const myTokens = state.tokens[currentUserId] || [-1, -1, -1, -1];
+  const myTokens = tokens[currentUserId] || [-1, -1, -1, -1];
 
   const canTokenMove = (step: number, roll: number) => {
     if (step === -1) return roll === 6;
@@ -274,7 +276,7 @@ export default function LiveFullLudo({
             }`}
           >
             <span className={`h-2.5 w-2.5 rounded-full ${SEAT_COLORS[idx].bg}`} />
-            <span>{state.playerNames[pid]}</span>
+            <span>{playerNames[pid] || 'Player'}</span>
           </span>
         ))}
       </div>
@@ -346,7 +348,7 @@ export default function LiveFullLudo({
 
         <div className="absolute inset-0">
           {order.map((pid, seatIdx) => {
-            const pTokens = state.tokens[pid] || [-1, -1, -1, -1];
+            const pTokens = tokens[pid] || [-1, -1, -1, -1];
             return pTokens.map((step, tIdx) => {
               const { x, y } = tokenCoords(seatIdx, tIdx, step);
               const isMine = pid === currentUserId;
@@ -362,7 +364,7 @@ export default function LiveFullLudo({
                     top: `${y}%`,
                     backgroundColor: SEAT_COLORS[seatIdx].hex,
                   }}
-                  aria-label={`${state.playerNames[pid]} token ${tIdx + 1}`}
+                  aria-label={`${playerNames[pid] || 'Player'} token ${tIdx + 1}`}
                   className={`absolute grid h-5 w-5 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-2 border-white text-[9px] font-extrabold text-white shadow-md transition-all sm:h-6 sm:w-6 ${
                     movable ? 'z-20 scale-125 animate-bounce cursor-pointer ring-2 ring-white' : 'z-10'
                   }`}

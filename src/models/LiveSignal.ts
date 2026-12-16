@@ -62,7 +62,7 @@ const LiveSignalEventSchema = new Schema<ILiveSignalEvent>(
     createdAt: { type: Date, default: Date.now },
     expiresAt: { type: Date, required: true },
   },
-  { versionKey: false }
+  { versionKey: false, minimize: false }
 );
 
 LiveSignalEventSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
