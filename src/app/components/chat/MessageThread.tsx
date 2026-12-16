@@ -223,7 +223,7 @@ export default function MessageThread({
             <div
               key={message.id}
               data-message-id={message.id}
-              className="scroll-mt-24 mx-auto my-2 flex w-full max-w-[356px] flex-col items-center px-1"
+              className="scroll-mt-24 mx-auto my-2 flex w-full max-w-[min(100%,348px)] flex-col items-center px-1"
             >
               <div className="mb-1 flex items-center gap-2 text-[10px] text-[var(--gz-muted)]">
                 <span className="font-semibold text-[var(--gz-accent-3)]">{displaySenderName}</span>

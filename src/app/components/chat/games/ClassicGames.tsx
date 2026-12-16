@@ -40,7 +40,7 @@ export default function ClassicGames({ game, currentUserId, busy, sendMove }: Ga
                 event.stopPropagation();
                 void sendMove({ cell: idx });
               }}
-              className={`game-ttt-cell grid h-14 place-items-center rounded-xl border text-lg font-bold transition-colors ${
+              className={`game-ttt-cell grid h-12 sm:h-14 place-items-center rounded-xl border text-base sm:text-lg font-bold transition-colors ${
                 cell === 'X'
                   ? 'border-[var(--gz-accent-border)] bg-[var(--gz-accent-soft-2)] text-[var(--gz-accent-3)]'
                   : cell === 'O'
@@ -125,7 +125,7 @@ export default function ClassicGames({ game, currentUserId, busy, sendMove }: Ga
                   event.stopPropagation();
                   void sendMove({ number: num });
                 }}
-                className={`grid h-9 place-items-center rounded-lg border text-[11px] font-semibold tabular-nums transition-colors ${
+                className={`grid h-8 sm:h-9 place-items-center rounded-lg border text-[10px] sm:text-[11px] font-semibold tabular-nums transition-colors ${
                   isLatest
                     ? 'border-[var(--gz-accent-1)] bg-[var(--gz-accent-1)] text-white'
                     : marked

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { Award, Handshake, ShieldAlert, Trophy, X } from 'lucide-react';
 
 export type GameOutcome = 'win' | 'lose' | 'draw';
@@ -27,12 +28,12 @@ export default function GameResultOverlay({ outcome, winnerName, onClose }: Game
       ? 'Evenly matched — neck and neck'
       : `${winnerName || 'Opponent'} won this round`;
 
-  return (
+  const overlay = (
     <div
       role="status"
       aria-live="polite"
       onClick={onClose}
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/45 p-4"
+      className="fixed inset-0 z-[95] flex items-center justify-center bg-black/45 p-4"
     >
       <div
         onClick={event => event.stopPropagation()}
@@ -81,4 +82,6 @@ export default function GameResultOverlay({ outcome, winnerName, onClose }: Game
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(overlay, document.body) : overlay;
 }

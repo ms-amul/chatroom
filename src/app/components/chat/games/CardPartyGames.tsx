@@ -47,9 +47,9 @@ function UnoCard({
   onClick?: () => void;
 }) {
   const style = UNO_STYLES[color];
-  const baseClass = `card-deal-in relative flex shrink-0 select-none items-center justify-center rounded-xl border-2 font-black transition-all ${style.bg} ${style.border} ${
-    compact ? 'h-14 w-10 text-sm' : 'h-20 w-14 text-lg sm:h-24 sm:w-16 sm:text-xl'
-  } ${playable ? `${style.ring} cursor-pointer hover:-translate-y-1.5` : onClick ? 'opacity-45' : ''}`;
+  const baseClass = `card-deal-in relative flex shrink-0 select-none items-center justify-center overflow-hidden rounded-xl border-2 font-black transition-all ${style.bg} ${style.border} ${
+    compact ? 'h-12 w-9 text-xs sm:h-14 sm:w-10 sm:text-sm' : 'h-16 w-12 text-base sm:h-20 sm:w-14 sm:text-lg'
+  } ${playable ? `${style.ring} cursor-pointer hover:-translate-y-1` : onClick ? 'opacity-45' : ''}`;
 
   const inner = (
     <>
@@ -289,7 +289,7 @@ export default function CardPartyGames({ game, currentUserId, busy, sendMove }: 
                   onClick={() => void sendMove({ unoDraw: true })}
                   title="Draw a card"
                   className={`flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-[var(--gz-accent-border)] bg-[var(--gz-surface-2)] font-bold text-[var(--gz-accent-3)] transition-transform ${
-                    isFullscreen ? 'h-24 w-16 text-xs' : 'h-14 w-10 text-[10px]'
+                    isFullscreen ? 'h-16 w-12 text-xs sm:h-20 sm:w-14' : 'h-12 w-9 text-[9px] sm:h-14 sm:w-10 sm:text-[10px]'
                   } ${myTurn ? 'cursor-pointer hover:-translate-y-1 hover:bg-[var(--gz-accent-soft)]' : 'opacity-45'}`}
                 >
                   <span>+1</span>
