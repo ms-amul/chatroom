@@ -27,17 +27,28 @@ export async function GET(request: NextRequest) {
     await connectDB();
     const now = new Date();
     const nextExpiry = new Date(now.getTime() + PEER_TTL_MS);
+    const userId = user._id.toString();
 
     await LiveRoomPeer.updateOne(
-      { roomId, userId: user._id.toString() },
-      { $set: { expiresAt: nextExpiry, updatedAt: now } }
+      { roomId, userId },
+      {
+        $set: { expiresAt: nextExpiry, updatedAt: now, username: user.username },
+        $setOnInsert: {
+          roomId,
+          userId,
+          socketId,
+          audio: true,
+          video: false,
+          screen: false,
+        },
+      },
+      { upsert: true }
     );
 
     const sinceDate = sinceParam && !Number.isNaN(Date.parse(sinceParam))
       ? new Date(sinceParam)
       : new Date(now.getTime() - 15_000);
 
-    const userId = user._id.toString();
     const [peers, events] = await Promise.all([
       LiveRoomPeer.find({
         roomId,

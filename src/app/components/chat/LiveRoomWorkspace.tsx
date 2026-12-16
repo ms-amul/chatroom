@@ -41,7 +41,10 @@ const RTC_ICE_SERVERS: RTCConfiguration = {
   iceServers: [
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' },
+    { urls: 'stun:stun2.l.google.com:19302' },
+    { urls: 'stun:stun3.l.google.com:19302' },
   ],
+  iceCandidatePoolSize: 4,
 };
 
 export interface LivePeerInfo {
@@ -193,6 +196,7 @@ export default function LiveRoomWorkspace({
 
   const pcMapRef = useRef<Map<string, RTCPeerConnection>>(new Map());
   const pendingNegotiateRef = useRef<Set<string>>(new Set());
+  const iceQueueRef = useRef<Map<string, RTCIceCandidateInit[]>>(new Map());
   const localStreamRef = useRef<MediaStream | null>(null);
   const screenStreamRef = useRef<MediaStream | null>(null);
   const selfSocketIdRef = useRef<string | null>(null);
@@ -438,18 +442,20 @@ export default function LiveRoomWorkspace({
       const pc = new RTCPeerConnection(RTC_ICE_SERVERS);
       pcMapRef.current.set(remoteUserId, pc);
 
+      // Pre-allocate sendrecv transceivers so audio & video m= lines are always
+      // negotiated from the initial offer even if local media resolves later or cam is off.
+      const audioTransceiver = pc.addTransceiver('audio', { direction: 'sendrecv' });
+      const videoTransceiver = pc.addTransceiver('video', { direction: 'sendrecv' });
+
       const stream = localStreamRef.current;
-      if (stream) {
-        stream.getTracks().forEach(track => pc.addTrack(track, stream));
-      }
+      const localAudio = stream?.getAudioTracks()[0] || null;
       const screen = screenStreamRef.current;
-      if (screen) {
-        const screenTrack = screen.getVideoTracks()[0];
-        if (screenTrack) {
-          const videoSender = pc.getSenders().find(s => s.track?.kind === 'video');
-          if (videoSender) void videoSender.replaceTrack(screenTrack);
-          else pc.addTrack(screenTrack, screen);
-        }
+      const activeVideo = screen?.getVideoTracks()[0] || stream?.getVideoTracks()[0] || null;
+      if (localAudio) {
+        void audioTransceiver.sender.replaceTrack(localAudio);
+      }
+      if (activeVideo) {
+        void videoTransceiver.sender.replaceTrack(activeVideo);
       }
 
       pc.onicecandidate = event => {
@@ -570,12 +576,26 @@ export default function LiveRoomWorkspace({
     (fromUserId: string, signal: { type: 'offer' | 'answer' | 'ice'; sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit }) => {
       const pc = createPeerConnection(fromUserId, false);
       void (async () => {
+        const flushIceQueue = async () => {
+          const queued = iceQueueRef.current.get(fromUserId);
+          if (!queued?.length) return;
+          iceQueueRef.current.delete(fromUserId);
+          for (const candidate of queued) {
+            try {
+              await pc.addIceCandidate(new RTCIceCandidate(candidate));
+            } catch {
+              // Ignore stale ICE candidates.
+            }
+          }
+        };
+
         try {
           if (signal.type === 'offer' && signal.sdp) {
             if (pc.signalingState !== 'stable') {
               await pc.setLocalDescription({ type: 'rollback' });
             }
             await pc.setRemoteDescription(new RTCSessionDescription(signal.sdp));
+            await flushIceQueue();
             const answer = await pc.createAnswer();
             await pc.setLocalDescription(answer);
             sendWs({
@@ -587,9 +607,16 @@ export default function LiveRoomWorkspace({
           } else if (signal.type === 'answer' && signal.sdp) {
             if (pc.signalingState === 'have-local-offer') {
               await pc.setRemoteDescription(new RTCSessionDescription(signal.sdp));
+              await flushIceQueue();
             }
           } else if (signal.type === 'ice' && signal.candidate) {
-            await pc.addIceCandidate(new RTCIceCandidate(signal.candidate));
+            if (!pc.remoteDescription) {
+              const queue = iceQueueRef.current.get(fromUserId) ?? [];
+              queue.push(signal.candidate);
+              iceQueueRef.current.set(fromUserId, queue);
+            } else {
+              await pc.addIceCandidate(new RTCIceCandidate(signal.candidate));
+            }
           }
         } catch {
           // Ignore transient ICE/SDP races.
@@ -690,14 +717,20 @@ export default function LiveRoomWorkspace({
       }
     }, 900);
 
-    return () => {
-      active = false;
-      window.clearInterval(pollTimer);
+    const onPageHide = () => {
       void fetch('/api/live/signal', {
         method: 'POST',
+        keepalive: true,
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'leave', roomId: room.id, socketId: clientId }),
       });
+    };
+    window.addEventListener('pagehide', onPageHide);
+
+    return () => {
+      active = false;
+      window.clearInterval(pollTimer);
+      window.removeEventListener('pagehide', onPageHide);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [room.id, token]);
@@ -958,7 +991,9 @@ export default function LiveRoomWorkspace({
     loadYoutubeId(id);
   };
 
-  const activeScreenPeer = peers.find(p => p.screen && remoteStreams[p.userId]);
+  const activeScreenPeer = peers.find(
+    p => p.screen && remoteStreams[p.userId]?.getVideoTracks().some(t => t.readyState === 'live')
+  );
   const totalParticipants = 1 + peers.length;
   const isTwoPersonSpotlight = room.roomType === 'video' && totalParticipants === 2 && !whiteboardOpen;
 
