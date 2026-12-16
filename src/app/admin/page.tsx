@@ -1,11 +1,36 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Activity, ArrowLeft, Bell, HardDrive, LoaderCircle, MessageSquareText, Search, Send, ShieldCheck, Trash2, UserRound, UsersRound, X } from 'lucide-react';
+import {
+  Activity,
+  ArrowLeft,
+  Bell,
+  Clock,
+  Dices,
+  ExternalLink,
+  Gamepad2,
+  HardDrive,
+  Layers,
+  LoaderCircle,
+  MessageSquareLock,
+  MessageSquareText,
+  Palette,
+  RefreshCw,
+  Search,
+  Send,
+  ShieldCheck,
+  Sparkles,
+  Trash2,
+  Trophy,
+  UserRound,
+  UsersRound,
+  X,
+} from 'lucide-react';
 import MemberBadges from '@/app/components/MemberBadges';
 import UserAvatar from '@/app/components/UserAvatar';
+import type { AdminGameEntry, AdminGameSource, AdminGameStatus, AdminGamesSummary } from '@/lib/adminGames';
 import { BADGE_LABELS, MEMBER_BADGES, hasAdminAccess, type MemberBadge } from '@/lib/badges';
 
 interface AdminUser {
@@ -24,11 +49,27 @@ interface AdminStats {
   users: number;
   activeUsers: number;
   messagesToday: number;
+  directMessagesToday?: number;
+  roomMessagesToday?: number;
   newUsersToday: number;
   wallMessages?: number;
+  directMessages?: number;
+  totalRooms?: number;
+  staleChatRooms?: number;
+  gamesSummary?: AdminGamesSummary;
 }
-interface ActivityDay { date: string; newUsers: number; messages: number }
-interface CountryCount { country: string; users: number }
+
+interface ActivityDay {
+  date: string;
+  newUsers: number;
+  messages: number;
+}
+
+interface CountryCount {
+  country: string;
+  users: number;
+}
+
 interface AdminStorage {
   provider: 'uploadthing' | 'r2' | 'mongo';
   usedBytes: number;
@@ -47,30 +88,13 @@ interface AdminStorage {
   }>;
 }
 
+type AdminTab = 'overview' | 'games' | 'moderation' | 'accounts';
+
 function formatStorageSize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
   return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
-}
-
-function ActivityChart({ activity }: { activity: ActivityDay[] }) {
-  const width = 760, height = 190, padX = 14, padY = 16;
-  const max = Math.max(1, ...activity.flatMap(day => [day.newUsers, day.messages]));
-  const points = (key: 'newUsers' | 'messages') => activity.map((day, index) => {
-    const x = padX + index * (width - padX * 2) / Math.max(1, activity.length - 1);
-    const y = height - padY - day[key] / max * (height - padY * 2);
-    return `${x},${y}`;
-  }).join(' ');
-  return <div className="w-full overflow-hidden">
-    <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Daily new accounts and chat messages over the last seven days" className="h-48 w-full overflow-visible">
-      {[0, 1, 2, 3].map(index => <line key={index} x1={padX} x2={width - padX} y1={padY + index * (height - padY * 2) / 3} y2={padY + index * (height - padY * 2) / 3} stroke="rgba(255,255,255,.07)" strokeDasharray="3 6" />)}
-      <polyline points={points('messages')} fill="none" stroke="#e7a957" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-      <polyline points={points('newUsers')} fill="none" stroke="#84b8c4" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-      {activity.map((day, index) => <g key={day.date}><title>{new Date(`${day.date}T00:00:00Z`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' })}: {day.messages} messages, {day.newUsers} new members</title><circle cx={padX + index * (width - padX * 2) / Math.max(1, activity.length - 1)} cy={height - padY - day.messages / max * (height - padY * 2)} r="2.5" fill="#e7a957" /><circle cx={padX + index * (width - padX * 2) / Math.max(1, activity.length - 1)} cy={height - padY - day.newUsers / max * (height - padY * 2)} r="2.5" fill="#84b8c4" /></g>)}
-    </svg>
-    <div className="mt-1 flex justify-between px-1 text-[9px] text-[#817c75]"><span>{activity[0]?.date && new Date(`${activity[0].date}T00:00:00Z`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' })}</span><span>Last seven days</span><span>{activity.at(-1)?.date && new Date(`${activity.at(-1)?.date}T00:00:00Z`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' })}</span></div>
-  </div>;
 }
 
 function timeAgo(value: string | null) {
@@ -83,19 +107,139 @@ function timeAgo(value: string | null) {
   return `${Math.floor(hours / 24)}d ago`;
 }
 
+function ActivityChart({ activity }: { activity: ActivityDay[] }) {
+  const width = 760;
+  const height = 185;
+  const padX = 14;
+  const padY = 16;
+  const max = Math.max(1, ...activity.flatMap(day => [day.newUsers, day.messages]));
+  const points = (key: 'newUsers' | 'messages') =>
+    activity
+      .map((day, index) => {
+        const x = padX + (index * (width - padX * 2)) / Math.max(1, activity.length - 1);
+        const y = height - padY - (day[key] / max) * (height - padY * 2);
+        return `${x},${y}`;
+      })
+      .join(' ');
+
+  return (
+    <div className="w-full overflow-hidden">
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        role="img"
+        aria-label="Daily new accounts and chat messages over the last seven days"
+        className="h-44 w-full overflow-visible"
+      >
+        {[0, 1, 2, 3].map(index => (
+          <line
+            key={index}
+            x1={padX}
+            x2={width - padX}
+            y1={padY + (index * (height - padY * 2)) / 3}
+            y2={padY + (index * (height - padY * 2)) / 3}
+            stroke="rgba(255,255,255,.07)"
+            strokeDasharray="3 6"
+          />
+        ))}
+        <polyline points={points('messages')} fill="none" stroke="#38bdf8" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+        <polyline points={points('newUsers')} fill="none" stroke="#a78bfa" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+        {activity.map((day, index) => {
+          const x = padX + (index * (width - padX * 2)) / Math.max(1, activity.length - 1);
+          return (
+            <g key={day.date}>
+              <title>
+                {new Date(`${day.date}T00:00:00Z`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' })}:{' '}
+                {day.messages} messages, {day.newUsers} new members
+              </title>
+              <circle cx={x} cy={height - padY - (day.messages / max) * (height - padY * 2)} r="2.8" fill="#38bdf8" />
+              <circle cx={x} cy={height - padY - (day.newUsers / max) * (height - padY * 2)} r="2.8" fill="#a78bfa" />
+            </g>
+          );
+        })}
+      </svg>
+      <div className="mt-1 flex justify-between px-1 text-[10px] text-[#817c75]">
+        <span>
+          {activity[0]?.date &&
+            new Date(`${activity[0].date}T00:00:00Z`).toLocaleDateString(undefined, {
+              month: 'short',
+              day: 'numeric',
+              timeZone: 'UTC',
+            })}
+        </span>
+        <span>Last 7 days</span>
+        <span>
+          {activity.at(-1)?.date &&
+            new Date(`${activity.at(-1)?.date}T00:00:00Z`).toLocaleDateString(undefined, {
+              month: 'short',
+              day: 'numeric',
+              timeZone: 'UTC',
+            })}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function GameKindIcon({ source, kind }: { source: AdminGameSource; kind: string }) {
+  if (source === 'scribble') return <Palette className="h-4 w-4 text-violet-300" />;
+  if (kind === 'uno') return <Layers className="h-4 w-4 text-rose-400" />;
+  if (kind === 'ludo' || kind === 'dice' || kind === 'snakes') return <Dices className="h-4 w-4 text-emerald-400" />;
+  if (source === 'live') return <Sparkles className="h-4 w-4 text-sky-400" />;
+  return <Gamepad2 className="h-4 w-4 text-[var(--gz-accent-3)]" />;
+}
+
+const SOURCE_LABELS: Record<AdminGameSource, string> = {
+  live: 'Live Room',
+  scribble: 'Scribble',
+  dm: 'Personal DM',
+  room_msg: 'Chat Room',
+};
+
+const STATUS_BADGES: Record<AdminGameStatus, { label: string; cls: string; dot: string }> = {
+  running: {
+    label: 'Running',
+    cls: 'border-emerald-400/35 bg-emerald-500/15 text-emerald-300',
+    dot: 'bg-emerald-400 animate-pulse',
+  },
+  stale: {
+    label: 'Stale',
+    cls: 'border-amber-400/35 bg-amber-500/15 text-amber-300',
+    dot: 'bg-amber-400',
+  },
+  done: {
+    label: 'Done',
+    cls: 'border-white/15 bg-white/[0.06] text-[#9b958d]',
+    dot: 'bg-[#9b958d]',
+  },
+};
+
 export default function AdminPage() {
   const router = useRouter();
   const [adminId, setAdminId] = useState('');
+  const [activeTab, setActiveTab] = useState<AdminTab>('overview');
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [activity, setActivity] = useState<ActivityDay[]>([]);
   const [locations, setLocations] = useState<CountryCount[]>([]);
+  const [games, setGames] = useState<AdminGameEntry[]>([]);
+  const [gamesSummary, setGamesSummary] = useState<AdminGamesSummary | null>(null);
+  const [gameStatusFilter, setGameStatusFilter] = useState<'all' | AdminGameStatus>('all');
+  const [gameSourceFilter, setGameSourceFilter] = useState<'all' | 'live' | 'scribble' | 'chat'>('all');
+  const [gameSearch, setGameSearch] = useState('');
+  const [gameBusyKey, setGameBusyKey] = useState<string | null>(null);
+  const [bulkGamesConfirm, setBulkGamesConfirm] = useState<'stale' | 'done' | 'all' | null>(null);
+  const [gamesNotice, setGamesNotice] = useState('');
+
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
   const [clearingWall, setClearingWall] = useState(false);
   const [wallNotice, setWallNotice] = useState('');
+  const [clearDmConfirmOpen, setClearDmConfirmOpen] = useState(false);
+  const [clearingDm, setClearingDm] = useState(false);
+  const [dmNotice, setDmNotice] = useState('');
   const [storage, setStorage] = useState<AdminStorage | null>(null);
   const [purgeStorageOpen, setPurgeStorageOpen] = useState(false);
   const [purgingStorage, setPurgingStorage] = useState(false);
@@ -104,33 +248,56 @@ export default function AdminPage() {
   const [broadcastBody, setBroadcastBody] = useState('');
   const [broadcastSending, setBroadcastSending] = useState(false);
   const [broadcastNotice, setBroadcastNotice] = useState('');
-  const [chatReturnHref, setChatReturnHref] = useState('/?tab=rooms');
+  const [chatReturnHref, setChatReturnHref] = useState('/chat?tab=rooms');
   const [error, setError] = useState('');
   const token = typeof window !== 'undefined' ? localStorage.getItem('chatroom-token') : null;
 
   const filteredUsers = useMemo(() => {
     const query = search.trim().toLowerCase();
-    return users.filter(user => user.username.includes(query));
+    return users.filter(user => user.username.toLowerCase().includes(query));
   }, [search, users]);
 
-  const loadAdminData = async (authToken: string) => {
-    const [usersResponse, overviewResponse, storageResponse] = await Promise.all([
+  const filteredGames = useMemo(() => {
+    const query = gameSearch.trim().toLowerCase();
+    return games.filter(item => {
+      if (gameStatusFilter !== 'all' && item.status !== gameStatusFilter) return false;
+      if (gameSourceFilter === 'live' && item.source !== 'live') return false;
+      if (gameSourceFilter === 'scribble' && item.source !== 'scribble') return false;
+      if (gameSourceFilter === 'chat' && item.source !== 'dm' && item.source !== 'room_msg') return false;
+      if (query) {
+        const hay = `${item.title} ${item.subtitle} ${item.players.join(' ')} ${item.winnerName || ''}`.toLowerCase();
+        if (!hay.includes(query)) return false;
+      }
+      return true;
+    });
+  }, [gameSearch, gameSourceFilter, gameStatusFilter, games]);
+
+  const loadAdminData = useCallback(async (authToken: string) => {
+    const [usersResponse, overviewResponse, storageResponse, gamesResponse] = await Promise.all([
       fetch('/api/admin/users', { headers: { Authorization: `Bearer ${authToken}` } }),
       fetch('/api/admin/overview', { headers: { Authorization: `Bearer ${authToken}` } }),
       fetch('/api/admin/storage', { headers: { Authorization: `Bearer ${authToken}` } }),
+      fetch('/api/admin/games', { headers: { Authorization: `Bearer ${authToken}` } }),
     ]);
-    const [usersData, overviewData, storageData] = await Promise.all([
+    const [usersData, overviewData, storageData, gamesData] = await Promise.all([
       usersResponse.json(),
       overviewResponse.json(),
       storageResponse.json(),
+      gamesResponse.json(),
     ]);
-    if (!usersResponse.ok || !overviewResponse.ok) throw new Error(usersData.error || overviewData.error || 'Unable to load admin panel.');
+    if (!usersResponse.ok || !overviewResponse.ok) {
+      throw new Error(usersData.error || overviewData.error || 'Unable to load admin panel.');
+    }
     setUsers(usersData.users);
     setStats(overviewData.stats);
     setActivity(overviewData.activity || []);
     setLocations(overviewData.locations || []);
     if (storageResponse.ok && storageData.success) setStorage(storageData.storage);
-  };
+    if (gamesResponse.ok && gamesData.success) {
+      setGames(gamesData.games || []);
+      setGamesSummary(gamesData.summary || null);
+    }
+  }, []);
 
   useEffect(() => {
     const resolveChatReturnHref = () => {
@@ -178,7 +345,20 @@ export default function AdminPage() {
     return () => {
       window.removeEventListener('popstate', onPopState);
     };
-  }, [router]);
+  }, [loadAdminData, router]);
+
+  const handleRefresh = async () => {
+    if (!token || refreshing) return;
+    setRefreshing(true);
+    setError('');
+    try {
+      await loadAdminData(token);
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : 'Unable to refresh.');
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   const updateRole = async (person: AdminUser) => {
     const role = person.role === 'admin' ? 'user' : 'admin';
@@ -188,11 +368,11 @@ export default function AdminPage() {
       const response = await fetch(`/api/admin/users/${person.id}`, {
         method: 'PATCH',
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ role })
+        body: JSON.stringify({ role }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Unable to update role.');
-      setUsers(current => current.map(user => user.id === person.id ? { ...user, role } : user));
+      setUsers(current => current.map(user => (user.id === person.id ? { ...user, role } : user)));
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'Network error.');
     } finally {
@@ -207,11 +387,11 @@ export default function AdminPage() {
       const response = await fetch(`/api/admin/users/${person.id}`, {
         method: 'PATCH',
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ badges })
+        body: JSON.stringify({ badges }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Unable to update badges.');
-      setUsers(current => current.map(user => user.id === person.id ? { ...user, badges: data.user.badges } : user));
+      setUsers(current => current.map(user => (user.id === person.id ? { ...user, badges: data.user.badges } : user)));
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'Network error.');
     } finally {
@@ -231,7 +411,7 @@ export default function AdminPage() {
     try {
       const response = await fetch(`/api/admin/users/${person.id}`, {
         method: 'DELETE',
-        headers: { Authorization: `Bearer ${token}` }
+        headers: { Authorization: `Bearer ${token}` },
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Unable to delete user.');
@@ -244,6 +424,52 @@ export default function AdminPage() {
     }
   };
 
+  const deleteGameItem = async (item: AdminGameEntry) => {
+    const key = `${item.source}:${item.id}`;
+    setGameBusyKey(key);
+    setError('');
+    setGamesNotice('');
+    try {
+      const response = await fetch(
+        `/api/admin/games?source=${encodeURIComponent(item.source)}&id=${encodeURIComponent(item.id)}`,
+        { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } }
+      );
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.error || 'Unable to delete game.');
+      setGames(data.games || []);
+      setGamesSummary(data.summary || null);
+      setStats(cur => (cur ? { ...cur, gamesSummary: data.summary } : cur));
+      setGamesNotice(`Removed ${item.title}.`);
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : 'Network error.');
+    } finally {
+      setGameBusyKey(null);
+    }
+  };
+
+  const bulkDeleteGames = async (scope: 'stale' | 'done' | 'all') => {
+    setGameBusyKey(`scope:${scope}`);
+    setError('');
+    setGamesNotice('');
+    try {
+      const response = await fetch(`/api/admin/games?scope=${encodeURIComponent(scope)}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.error || 'Unable to clean up games.');
+      setBulkGamesConfirm(null);
+      setGames(data.games || []);
+      setGamesSummary(data.summary || null);
+      setStats(cur => (cur ? { ...cur, gamesSummary: data.summary } : cur));
+      setGamesNotice(`Cleaned up ${data.deletedCount ?? 0} ${scope === 'all' ? '' : `${scope} `}game item(s).`);
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : 'Network error.');
+    } finally {
+      setGameBusyKey(null);
+    }
+  };
+
   const clearAllWallChats = async () => {
     setClearingWall(true);
     setError('');
@@ -251,7 +477,7 @@ export default function AdminPage() {
     try {
       const response = await fetch('/api/admin/wall-messages', {
         method: 'DELETE',
-        headers: { Authorization: `Bearer ${token}` }
+        headers: { Authorization: `Bearer ${token}` },
       });
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.error || 'Unable to clear wall messages.');
@@ -262,6 +488,27 @@ export default function AdminPage() {
       setError(requestError instanceof Error ? requestError.message : 'Network error.');
     } finally {
       setClearingWall(false);
+    }
+  };
+
+  const clearAllDirectChats = async () => {
+    setClearingDm(true);
+    setError('');
+    setDmNotice('');
+    try {
+      const response = await fetch('/api/admin/direct-messages', {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.error || 'Unable to clear personal chats.');
+      setClearDmConfirmOpen(false);
+      setDmNotice(`Cleared ${data.deletedCount ?? 0} personal direct message${data.deletedCount === 1 ? '' : 's'}.`);
+      await loadAdminData(token || '');
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : 'Network error.');
+    } finally {
+      setClearingDm(false);
     }
   };
 
@@ -320,12 +567,22 @@ export default function AdminPage() {
     }
   };
 
-  if (loading) return <main className="grid min-h-[100dvh] place-items-center bg-[#090b0e]"><LoaderCircle className="h-6 w-6 animate-spin text-sky-300" /></main>;
+  if (loading) {
+    return (
+      <main className="grid min-h-[100dvh] place-items-center bg-[#070811]">
+        <LoaderCircle className="h-6 w-6 animate-spin text-[var(--gz-accent-3)]" />
+      </main>
+    );
+  }
+
+  const summary = gamesSummary ?? stats?.gamesSummary;
+  const storagePct = storage ? Math.min(100, Math.round((storage.usedBytes / Math.max(1, storage.limitBytes)) * 1000) / 10) : 0;
 
   return (
-    <main className="min-h-[100dvh] bg-[#090b0e] px-4 py-6 text-[#eee9e2] sm:px-7 sm:py-9">
+    <main className="min-h-[100dvh] bg-[#070811] px-3.5 py-5 text-[#eceff8] sm:px-7 sm:py-8">
       <div className="mx-auto max-w-6xl">
-        <header className="mb-7 flex items-center justify-between gap-4">
+        {/* Header */}
+        <header className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <Link
               href={chatReturnHref}
@@ -338,288 +595,728 @@ export default function AdminPage() {
               }}
               aria-label="Back to chat"
               title="Back to chat"
-              className="rounded-lg border border-white/[0.08] p-2 text-[#aaa39a] transition-colors hover:bg-white/[0.04] hover:text-white"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-white/[0.1] bg-[#101321] text-[#b4bad0] transition-colors hover:border-[var(--gz-accent-border)] hover:text-white"
             >
               <ArrowLeft className="h-4 w-4" />
             </Link>
             <div>
-              <div className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-sky-300" /><p className="text-[10px] font-semibold uppercase tracking-[0.17em] text-violet-300">Goszip</p></div>
-              <h1 className="mt-1 text-xl font-semibold tracking-tight sm:text-2xl">Owner console</h1>
-            </div>
-          </div>
-          <p className="hidden text-xs text-[#8e8982] sm:block">Signed in as {users.find(user => user.id === adminId)?.username || 'owner'}</p>
-        </header>
-
-        <section className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {[
-            { label: 'Accounts', value: stats?.users, icon: UsersRound },
-            { label: 'Online recently', value: stats?.activeUsers, icon: Activity },
-            { label: 'Messages today', value: stats?.messagesToday, icon: MessageSquareText },
-            { label: 'Joined today', value: stats?.newUsersToday, icon: UserRound }
-          ].map(item => (
-            <article key={item.label} className="rounded-xl border border-white/[0.08] bg-[#101317] p-4 sm:p-5">
-              <div className="flex items-center justify-between gap-2 text-xs text-[#96918a]"><span>{item.label}</span><item.icon className="h-4 w-4 text-[#db9953]" /></div>
-              <p className="mt-3 text-2xl font-semibold tabular-nums text-[#f0e9df]">{item.value ?? '—'}</p>
-            </article>
-          ))}
-        </section>
-
-        <section className="mb-6 grid gap-4 lg:grid-cols-[minmax(0,1.8fr)_minmax(240px,0.8fr)]">
-          <article className="min-w-0 rounded-xl border border-white/[0.08] bg-[#101317] p-4 sm:p-5">
-            <div className="mb-3 flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-sm font-semibold">Community activity</h2><p className="mt-1 text-[10px] text-[#817c75]">Daily message volume and new members</p></div><div className="flex gap-3 text-[9px] text-[#aaa39a]"><span className="flex items-center gap-1.5"><i className="h-1.5 w-1.5 rounded-full bg-[#e7a957]" />Messages</span><span className="flex items-center gap-1.5"><i className="h-1.5 w-1.5 rounded-full bg-[#84b8c4]" />New members</span></div></div>
-            {activity.length ? <ActivityChart activity={activity} /> : <p className="grid h-48 place-items-center text-xs text-[#817c75]">Activity will appear as members join and chat.</p>}
-          </article>
-          <article className="rounded-xl border border-white/[0.08] bg-[#101317] p-4 sm:p-5">
-            <div className="mb-4"><h2 className="text-sm font-semibold">Member locations</h2><p className="mt-1 text-[10px] text-[#817c75]">Country from the latest sign-in IP</p></div>
-            {locations.length ? <div className="space-y-3">{locations.map(location => <div key={location.country}><div className="mb-1 flex justify-between gap-3 text-[10px]"><span className="truncate text-[#c8c1b8]">{location.country}</span><span className="tabular-nums text-[#817c75]">{location.users}</span></div><div className="h-1 overflow-hidden rounded-full bg-white/[0.06]"><div className="h-full rounded-full bg-gradient-to-r from-violet-500 to-blue-500" style={{ width: `${Math.max(3, location.users / Math.max(1, locations[0].users) * 100)}%` }} /></div></div>)}</div> : <p className="py-8 text-center text-xs text-[#817c75]">Location data appears after members sign in.</p>}
-          </article>
-        </section>
-
-        <section className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#101317]">
-          <div className="flex flex-col gap-3 border-b border-white/[0.07] p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-            <div>
-              <h2 className="text-sm font-semibold">Accounts</h2>
-              <p className="mt-1 text-[11px] text-[#8e8982]">Manage access and remove accounts with their chat history.</p>
-            </div>
-            <label className="relative block w-full sm:max-w-[270px]">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#77736d]" />
-              <input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search accounts" className="h-10 w-full rounded-lg border border-white/[0.07] bg-[#171b20] pl-9 pr-3 text-sm outline-none placeholder:text-[#77736d] focus:border-blue-400/45" />
-            </label>
-          </div>
-          {error && <p role="alert" className="mx-4 mt-4 rounded-lg border border-rose-400/20 bg-rose-400/[0.08] px-3 py-2 text-xs text-rose-200">{error}</p>}
-          <div className="grid gap-2.5 p-3 sm:grid-cols-2 sm:p-4">
-            {filteredUsers.length === 0 ? <p className="col-span-full px-5 py-10 text-center text-sm text-[#8e8982]">No accounts found.</p> : filteredUsers.map(person => (
-              <article key={person.id} className="min-w-0 rounded-xl border border-white/[0.07] bg-white/[0.02] p-3.5">
-                <div className="flex min-w-0 items-center gap-3">
-                  <UserAvatar username={person.username} src={person.profileImage} gender={person.gender} size="sm" />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                      <MemberBadges badges={person.badges} role={person.role} />
-                      <p className="min-w-0 break-words text-sm font-semibold">{person.username}</p>
-                      {!hasAdminAccess(person) && <span className="rounded-md bg-white/[0.06] px-1.5 py-0.5 text-[9px] font-semibold uppercase text-[#9b958d]">Member</span>}
-                    </div>
-                    <p className="mt-1 text-[10px] text-[#817c75]">Joined {new Date(person.createdAt).toLocaleDateString()} <span className="px-1 text-[#625e58]">·</span> Active {timeAgo(person.lastActive)}</p>
-                  </div>
-                </div>
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-3">
-                  <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                    {person.badges.slice(0, 1).map(badge => <button key={badge} type="button" disabled={busyId === person.id} onClick={() => void saveBadges(person, [])} title={`Remove ${BADGE_LABELS[badge as MemberBadge] || badge}`} className="group flex items-center gap-1 rounded-full transition-opacity hover:opacity-70 disabled:opacity-40"><MemberBadges badges={[badge]} variant="pill" /><X className="h-2.5 w-2.5 text-[#817c75]" /></button>)}
-                    <select aria-label={`Grant a badge to ${person.username}`} value="" disabled={busyId === person.id} onChange={event => grantBadge(person, event.target.value)} className="h-7 rounded-lg border border-white/[0.08] bg-[#171b20] px-2 text-[10px] text-[#c5bfb7] outline-none focus:border-blue-400/40 disabled:opacity-40">
-                      <option value="">Grant badge</option>
-                      {MEMBER_BADGES.filter(badge => person.badges[0] !== badge).map(badge => <option key={badge} value={badge}>{BADGE_LABELS[badge]}</option>)}
-                    </select>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <button disabled={busyId === person.id || person.id === adminId} onClick={() => updateRole(person)} className="rounded-lg border border-white/[0.09] px-2.5 py-1.5 text-[10px] font-medium text-[#c5bfb7] transition-colors hover:bg-white/[0.04] disabled:opacity-40">
-                      {busyId === person.id ? 'Saving…' : person.role === 'admin' ? 'Remove owner' : 'Make owner'}
-                    </button>
-                    <button disabled={busyId === person.id || person.id === adminId} onClick={() => deleteUser(person)} aria-label={`Delete ${person.username}`} title="Delete account" className="rounded-lg border border-rose-400/15 p-1.5 text-rose-300 transition-colors hover:bg-rose-400/[0.08] disabled:opacity-40">
-                      {busyId === person.id ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
-                    </button>
-                  </div>
-                </div>
-              </article>
-            ))}
-          </div>
-        </section>
-
-        <section className="mt-6 rounded-xl border border-[var(--gz-accent-border)] bg-[var(--gz-surface)] p-4 sm:p-5">
-          <div className="flex items-center gap-2">
-            <Bell className="h-4 w-4 text-[var(--gz-accent-3)]" />
-            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--gz-accent-3)]">Announcements</p>
-          </div>
-          <h2 className="mt-1 text-sm font-semibold text-[#f0e9df]">Broadcast push notification</h2>
-          <p className="mt-1 text-[11px] leading-5 text-[#8e8982]">
-            Send an instant push notification and in-app banner to all connected members.
-          </p>
-          <form onSubmit={sendBroadcast} className="mt-4 space-y-3">
-            <input
-              value={broadcastTitle}
-              onChange={event => setBroadcastTitle(event.target.value)}
-              maxLength={80}
-              placeholder="Title (optional, defaults to Goszip Announcement)"
-              className="h-10 w-full rounded-lg border border-white/[0.08] bg-[#171b20] px-3 text-sm outline-none placeholder:text-[#77736d] focus:border-blue-400/45"
-            />
-            <textarea
-              required
-              rows={2}
-              maxLength={240}
-              value={broadcastBody}
-              onChange={event => setBroadcastBody(event.target.value)}
-              placeholder="Write your announcement message (up to 240 characters)…"
-              className="w-full resize-none rounded-lg border border-white/[0.08] bg-[#171b20] p-3 text-sm outline-none placeholder:text-[#77736d] focus:border-blue-400/45"
-            />
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              {broadcastNotice ? (
-                <p role="status" className="text-xs font-medium text-emerald-300">{broadcastNotice}</p>
-              ) : (
-                <span className="text-[11px] text-[#77736d]">{broadcastBody.length}/240</span>
-              )}
-              <button
-                type="submit"
-                disabled={broadcastSending || !broadcastBody.trim()}
-                className="gz-accent-btn inline-flex h-10 items-center justify-center gap-2 rounded-xl px-4 text-xs font-semibold transition-all disabled:opacity-45"
-              >
-                {broadcastSending ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                Send broadcast
-              </button>
-            </div>
-          </form>
-        </section>
-
-        <section className="mt-6 rounded-xl border border-rose-400/20 bg-[#101317] p-4 sm:p-5">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-rose-300" />
-                <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-rose-300">Admin powers</p>
+              <div className="flex items-center gap-1.5">
+                <ShieldCheck className="h-3.5 w-3.5 text-[var(--gz-accent-3)]" />
+                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--gz-accent-3)]">Goszip Control</p>
               </div>
-              <h2 className="mt-1 text-sm font-semibold text-[#f0e9df]">Clear all wall chats</h2>
-              <p className="mt-1 text-[11px] leading-5 text-[#8e8982]">
-                Permanently delete every message across the Lounge and all chat rooms ({stats?.wallMessages ?? 0} active). Personal direct messages are untouched.
-              </p>
-              {wallNotice && <p role="status" className="mt-2 text-xs font-medium text-emerald-300">{wallNotice}</p>}
+              <h1 className="text-lg font-bold tracking-tight sm:text-xl">Owner Tracker Console</h1>
             </div>
+          </div>
+
+          <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => setClearConfirmOpen(true)}
-              disabled={clearingWall}
-              className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-rose-400/25 bg-rose-400/[0.1] px-4 text-xs font-semibold text-rose-200 transition-colors hover:bg-rose-400/[0.18] disabled:opacity-45"
+              onClick={() => void handleRefresh()}
+              disabled={refreshing}
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[var(--gz-accent-border)] bg-[var(--gz-accent-soft)] px-3 text-xs font-semibold text-white transition-colors hover:border-[var(--gz-accent-1)] disabled:opacity-50"
             >
-              {clearingWall ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
-              Delete all wall chats
+              <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+              <span>{refreshing ? 'Syncing…' : 'Refresh'}</span>
             </button>
+            <span className="hidden rounded-xl border border-white/[0.08] bg-[#101321] px-3 py-1.5 text-xs text-[#9ea5be] sm:inline-block">
+              {users.find(user => user.id === adminId)?.username || 'Owner'}
+            </span>
           </div>
+        </header>
+
+        {error && (
+          <p role="alert" className="mb-4 rounded-xl border border-rose-400/25 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-200">
+            {error}
+          </p>
+        )}
+
+        {/* Unified KPI Tracker Strip */}
+        <section className="mb-5 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+          <article className="rounded-2xl border border-white/[0.08] bg-[#0e1120] p-3.5 sm:p-4">
+            <div className="flex items-center justify-between text-[11px] text-[#98a0ba]">
+              <span>Members</span>
+              <UsersRound className="h-4 w-4 text-violet-400" />
+            </div>
+            <p className="mt-2 text-2xl font-bold tabular-nums">{stats?.users ?? '—'}</p>
+            <p className="mt-1 text-[11px] text-[#7f87a3]">
+              <span className="text-emerald-400 font-semibold">{stats?.activeUsers ?? 0} online</span> · +{stats?.newUsersToday ?? 0} today
+            </p>
+          </article>
+
+          <article className="rounded-2xl border border-white/[0.08] bg-[#0e1120] p-3.5 sm:p-4">
+            <div className="flex items-center justify-between text-[11px] text-[#98a0ba]">
+              <span>Messages</span>
+              <MessageSquareText className="h-4 w-4 text-sky-400" />
+            </div>
+            <p className="mt-2 text-2xl font-bold tabular-nums">{stats?.messagesToday ?? '—'}</p>
+            <p className="mt-1 truncate text-[11px] text-[#7f87a3]">
+              {stats?.wallMessages ?? 0} wall · {stats?.directMessages ?? 0} active DMs
+            </p>
+          </article>
+
+          <article
+            onClick={() => setActiveTab('games')}
+            className="cursor-pointer rounded-2xl border border-[var(--gz-accent-border)] bg-[#101428] p-3.5 transition-colors hover:border-[var(--gz-accent-1)] sm:p-4"
+          >
+            <div className="flex items-center justify-between text-[11px] text-[#b4bad0]">
+              <span>Games Created</span>
+              <Gamepad2 className="h-4 w-4 text-[var(--gz-accent-3)]" />
+            </div>
+            <p className="mt-2 text-2xl font-bold tabular-nums">{summary?.total ?? 0}</p>
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10px] font-semibold">
+              <span className="rounded-md bg-emerald-500/15 px-1.5 py-0.5 text-emerald-300">{summary?.running ?? 0} live</span>
+              <span className="rounded-md bg-amber-500/15 px-1.5 py-0.5 text-amber-300">{summary?.stale ?? 0} stale</span>
+              <span className="rounded-md bg-white/[0.07] px-1.5 py-0.5 text-[#9ea5be]">{summary?.done ?? 0} done</span>
+            </div>
+          </article>
+
+          <article className="rounded-2xl border border-white/[0.08] bg-[#0e1120] p-3.5 sm:p-4">
+            <div className="flex items-center justify-between text-[11px] text-[#98a0ba]">
+              <span>Rooms & Storage</span>
+              <HardDrive className="h-4 w-4 text-indigo-400" />
+            </div>
+            <p className="mt-2 text-2xl font-bold tabular-nums">{stats?.totalRooms ?? '—'}</p>
+            <p className="mt-1 truncate text-[11px] text-[#7f87a3]">
+              <span className="text-amber-300">{stats?.staleChatRooms ?? 0} stale rooms</span> · {storagePct}% media
+            </p>
+          </article>
         </section>
 
-        {storage && (
-          <section className="mt-6 rounded-xl border border-white/[0.08] bg-[#101317] p-4 sm:p-5">
-            {(() => {
-              const limit = Math.max(1, storage.limitBytes);
-              const rawPct = Math.min(100, Math.round((storage.usedBytes / limit) * 1000) / 10);
-              const barPct = storage.usedBytes > 0 ? Math.max(1.5, rawPct) : 0;
-              const providerLabel =
-                storage.provider === 'uploadthing'
-                  ? 'UploadThing · Free 2 GB tier'
-                  : storage.provider === 'r2'
-                    ? 'Cloudflare R2'
-                    : 'MongoDB TTL fallback';
-              const barTone =
-                rawPct >= 85
-                  ? 'from-rose-400 to-orange-500'
-                  : rawPct >= 65
-                    ? 'from-violet-500 to-blue-500'
-                    : 'from-emerald-400 to-amber-300';
+        {/* Console View Tabs */}
+        <nav aria-label="Admin sections" className="mb-5 flex flex-wrap gap-1.5 rounded-2xl border border-white/[0.08] bg-[#0d101d] p-1.5">
+          {[
+            { id: 'overview' as const, label: 'Overview', icon: Activity },
+            { id: 'games' as const, label: `Games Tracker (${summary?.total ?? games.length})`, icon: Gamepad2 },
+            { id: 'moderation' as const, label: 'Cleanup & Storage', icon: ShieldCheck },
+            { id: 'accounts' as const, label: `Accounts (${users.length})`, icon: UserRound },
+          ].map(tab => {
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-colors sm:flex-none ${
+                  active
+                    ? 'bg-gradient-to-r from-[var(--gz-accent-1)] to-[var(--gz-accent-2)] text-white shadow'
+                    : 'text-[#9ea5be] hover:bg-white/[0.05] hover:text-white'
+                }`}
+              >
+                <tab.icon className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">{tab.label}</span>
+              </button>
+            );
+          })}
+        </nav>
 
-              return (
-                <>
-                  <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <HardDrive className="h-4 w-4 text-[var(--gz-accent-3)]" />
-                        <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--gz-accent-3)]">
-                          Media storage · {providerLabel}
+        {/* TAB 1: OVERVIEW */}
+        {activeTab === 'overview' && (
+          <div className="space-y-4">
+            <section className="grid gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(240px,0.9fr)]">
+              <article className="min-w-0 rounded-2xl border border-white/[0.08] bg-[#0e1120] p-4 sm:p-5">
+                <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h2 className="text-sm font-semibold">Community Activity</h2>
+                    <p className="mt-0.5 text-[11px] text-[#7f87a3]">7-day daily messages and signups</p>
+                  </div>
+                  <div className="flex gap-3 text-[10px] text-[#9ea5be]">
+                    <span className="flex items-center gap-1.5">
+                      <i className="h-2 w-2 rounded-full bg-[#38bdf8]" /> Messages
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <i className="h-2 w-2 rounded-full bg-[#a78bfa]" /> New members
+                    </span>
+                  </div>
+                </div>
+                {activity.length ? (
+                  <ActivityChart activity={activity} />
+                ) : (
+                  <p className="grid h-44 place-items-center text-xs text-[#7f87a3]">Activity appears as members chat.</p>
+                )}
+              </article>
+
+              <article className="rounded-2xl border border-white/[0.08] bg-[#0e1120] p-4 sm:p-5">
+                <div className="mb-3.5">
+                  <h2 className="text-sm font-semibold">Member Locations</h2>
+                  <p className="mt-0.5 text-[11px] text-[#7f87a3]">Latest sign-in country breakdown</p>
+                </div>
+                {locations.length ? (
+                  <div className="space-y-2.5">
+                    {locations.map(location => (
+                      <div key={location.country}>
+                        <div className="mb-1 flex justify-between gap-3 text-[11px]">
+                          <span className="truncate text-[#d5daeb]">{location.country}</span>
+                          <span className="tabular-nums text-[#7f87a3]">{location.users}</span>
+                        </div>
+                        <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
+                          <div
+                            className="h-full rounded-full bg-gradient-to-r from-[var(--gz-accent-1)] to-[var(--gz-accent-2)]"
+                            style={{ width: `${Math.max(4, (location.users / Math.max(1, locations[0].users)) * 100)}%` }}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="py-8 text-center text-xs text-[#7f87a3]">Location data appears after members sign in.</p>
+                )}
+              </article>
+            </section>
+
+            {/* Quick System Health Breakdown */}
+            <section className="grid gap-3 sm:grid-cols-3">
+              <article className="rounded-2xl border border-white/[0.08] bg-[#0e1120] p-4">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-300">Running & Live</p>
+                <p className="mt-1.5 text-xl font-bold">{summary?.running ?? 0} active games</p>
+                <p className="mt-1 text-xs text-[#8b92ab]">
+                  {summary?.livePeers ?? 0} connected player(s) across {summary?.liveCount ?? 0} live rooms & {summary?.scribbleCount ?? 0} scribble rooms.
+                </p>
+              </article>
+              <article className="rounded-2xl border border-white/[0.08] bg-[#0e1120] p-4">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-amber-300">Stale & Idle</p>
+                <p className="mt-1.5 text-xl font-bold">
+                  {(summary?.stale ?? 0) + (stats?.staleChatRooms ?? 0)} stale items
+                </p>
+                <p className="mt-1 text-xs text-[#8b92ab]">
+                  {summary?.stale ?? 0} idle/orphaned games · {stats?.staleChatRooms ?? 0} custom chat rooms inactive &gt;24h.
+                </p>
+              </article>
+              <article className="rounded-2xl border border-white/[0.08] bg-[#0e1120] p-4">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--gz-accent-3)]">Completed & Chat Games</p>
+                <p className="mt-1.5 text-xl font-bold">{summary?.done ?? 0} finished</p>
+                <p className="mt-1 text-xs text-[#8b92ab]">
+                  {summary?.chatCount ?? 0} DM/Room embedded games · {stats?.directMessagesToday ?? 0} DMs sent today.
+                </p>
+              </article>
+            </section>
+          </div>
+        )}
+
+        {/* TAB 2: GAMES & LIVE ROOMS TRACKER */}
+        {activeTab === 'games' && (
+          <section className="space-y-4">
+            <div className="rounded-2xl border border-white/[0.08] bg-[#0e1120] p-4">
+              <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                {/* Status Filter Pills */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {[
+                    { id: 'all' as const, label: `All (${summary?.total ?? games.length})` },
+                    { id: 'running' as const, label: `Running (${summary?.running ?? 0})` },
+                    { id: 'stale' as const, label: `Stale (${summary?.stale ?? 0})` },
+                    { id: 'done' as const, label: `Done (${summary?.done ?? 0})` },
+                  ].map(pill => (
+                    <button
+                      key={pill.id}
+                      type="button"
+                      onClick={() => setGameStatusFilter(pill.id)}
+                      className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                        gameStatusFilter === pill.id
+                          ? 'border-[var(--gz-accent-1)] bg-[var(--gz-accent-soft)] text-white'
+                          : 'border-white/[0.08] bg-[#14182b] text-[#9ea5be] hover:text-white'
+                      }`}
+                    >
+                      {pill.label}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Bulk Cleanup Controls */}
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={Boolean(gameBusyKey) || (summary?.stale ?? 0) === 0}
+                    onClick={() => setBulkGamesConfirm('stale')}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/25 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-200 transition-colors hover:bg-amber-500/20 disabled:opacity-40"
+                  >
+                    <Clock className="h-3.5 w-3.5" /> Purge Stale ({summary?.stale ?? 0})
+                  </button>
+                  <button
+                    type="button"
+                    disabled={Boolean(gameBusyKey) || (summary?.done ?? 0) === 0}
+                    onClick={() => setBulkGamesConfirm('done')}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.06] px-3 py-1.5 text-xs font-semibold text-[#d5daeb] transition-colors hover:bg-white/[0.12] disabled:opacity-40"
+                  >
+                    <Trophy className="h-3.5 w-3.5" /> Clear Done ({summary?.done ?? 0})
+                  </button>
+                  <button
+                    type="button"
+                    disabled={Boolean(gameBusyKey) || games.length === 0}
+                    onClick={() => setBulkGamesConfirm('all')}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-rose-400/25 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-200 transition-colors hover:bg-rose-500/20 disabled:opacity-40"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" /> Delete All
+                  </button>
+                </div>
+              </div>
+
+              {/* Source Filter + Search */}
+              <div className="mt-3 flex flex-col gap-2.5 border-t border-white/[0.06] pt-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    { id: 'all' as const, label: 'All sources' },
+                    { id: 'live' as const, label: `Live Rooms (${summary?.liveCount ?? 0})` },
+                    { id: 'scribble' as const, label: `Scribble (${summary?.scribbleCount ?? 0})` },
+                    { id: 'chat' as const, label: `Chat Games (${summary?.chatCount ?? 0})` },
+                  ].map(src => (
+                    <button
+                      key={src.id}
+                      type="button"
+                      onClick={() => setGameSourceFilter(src.id)}
+                      className={`rounded-lg px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                        gameSourceFilter === src.id
+                          ? 'bg-white/[0.12] text-white'
+                          : 'text-[#8b92ab] hover:bg-white/[0.04] hover:text-white'
+                      }`}
+                    >
+                      {src.label}
+                    </button>
+                  ))}
+                </div>
+
+                <label className="relative block w-full sm:max-w-[260px]">
+                  <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#7f87a3]" />
+                  <input
+                    value={gameSearch}
+                    onChange={e => setGameSearch(e.target.value)}
+                    placeholder="Filter by game, player, winner…"
+                    className="h-9 w-full rounded-xl border border-white/[0.08] bg-[#14182b] pl-8 pr-3 text-xs outline-none placeholder:text-[#7f87a3] focus:border-[var(--gz-accent-1)]"
+                  />
+                </label>
+              </div>
+
+              {gamesNotice && (
+                <p role="status" className="mt-3 text-xs font-medium text-emerald-300">
+                  {gamesNotice}
+                </p>
+              )}
+            </div>
+
+            {filteredGames.length === 0 ? (
+              <div className="rounded-2xl border border-white/[0.08] bg-[#0e1120] px-5 py-12 text-center">
+                <Gamepad2 className="mx-auto h-8 w-8 text-[#636b87]" />
+                <p className="mt-2.5 text-sm font-medium text-[#b4bad0]">No matching games or live rooms right now.</p>
+                <p className="mt-1 text-xs text-[#7f87a3]">Active Live games, Scribble rooms, and DM/Room games appear here automatically.</p>
+              </div>
+            ) : (
+              <div className="grid gap-2.5 md:grid-cols-2">
+                {filteredGames.map(item => {
+                  const key = `${item.source}:${item.id}`;
+                  const badge = STATUS_BADGES[item.status];
+                  const isBusy = gameBusyKey === key;
+                  return (
+                    <article
+                      key={key}
+                      className="flex flex-col justify-between gap-3 rounded-2xl border border-white/[0.08] bg-[#0e1120] p-3.5 transition-colors hover:border-[var(--gz-accent-border)]"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex min-w-0 items-start gap-2.5">
+                          <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-white/[0.08] bg-[#14182b]">
+                            <GameKindIcon source={item.source} kind={item.kind} />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <h3 className="truncate text-sm font-semibold text-white">{item.title}</h3>
+                              <span className="rounded-md border border-white/[0.08] bg-white/[0.04] px-1.5 py-0.5 text-[10px] font-medium text-[#9ea5be]">
+                                {SOURCE_LABELS[item.source]}
+                              </span>
+                            </div>
+                            <p className="mt-0.5 truncate text-[11px] text-[#8b92ab]">{item.subtitle}</p>
+                          </div>
+                        </div>
+
+                        <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-bold ${badge.cls}`}>
+                          <span className={`h-1.5 w-1.5 rounded-full ${badge.dot}`} />
+                          {badge.label}
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-2.5 text-[11px]">
+                        <div className="min-w-0 flex-1 text-[#9ea5be]">
+                          <span className="truncate block">
+                            {item.players.length > 0 ? item.players.join(', ') : `${item.playerCount} player(s)`}
+                            {item.winnerName && <span className="ml-2 font-semibold text-emerald-300">· 🏆 {item.winnerName}</span>}
+                          </span>
+                          <span className="text-[10px] text-[#6d7592]">Updated {timeAgo(item.updatedAt)}</span>
+                        </div>
+
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          {item.href && (
+                            <Link
+                              href={item.href}
+                              title="Open game room"
+                              aria-label={`Open ${item.title}`}
+                              className="inline-flex h-8 items-center gap-1 rounded-lg border border-white/[0.09] bg-[#14182b] px-2.5 text-[11px] font-medium text-[#d5daeb] hover:border-[var(--gz-accent-border)] hover:text-white"
+                            >
+                              <ExternalLink className="h-3 w-3" />
+                              Open
+                            </Link>
+                          )}
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => void deleteGameItem(item)}
+                            title={`Delete ${item.title}`}
+                            aria-label={`Delete ${item.title}`}
+                            className="inline-flex h-8 items-center gap-1 rounded-lg border border-rose-400/20 bg-rose-500/10 px-2.5 text-[11px] font-semibold text-rose-200 transition-colors hover:bg-rose-500/20 disabled:opacity-45"
+                          >
+                            {isBusy ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+                            Delete
+                          </button>
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* TAB 3: MODERATION, BROADCAST, CLEAR CHATS & STORAGE */}
+        {activeTab === 'moderation' && (
+          <div className="space-y-4">
+            {/* Broadcast Announcement */}
+            <section className="rounded-2xl border border-[var(--gz-accent-border)] bg-[#0e1120] p-4 sm:p-5">
+              <div className="flex items-center gap-2">
+                <Bell className="h-4 w-4 text-[var(--gz-accent-3)]" />
+                <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--gz-accent-3)]">Announcements</p>
+              </div>
+              <h2 className="mt-1 text-sm font-semibold">Broadcast push notification</h2>
+              <p className="mt-0.5 text-[11px] text-[#8b92ab]">Send an instant push alert and banner to all active members.</p>
+              <form onSubmit={sendBroadcast} className="mt-3.5 space-y-2.5">
+                <input
+                  value={broadcastTitle}
+                  onChange={event => setBroadcastTitle(event.target.value)}
+                  maxLength={80}
+                  placeholder="Title (optional, defaults to Goszip Announcement)"
+                  className="h-10 w-full rounded-xl border border-white/[0.08] bg-[#14182b] px-3 text-sm outline-none placeholder:text-[#7f87a3] focus:border-[var(--gz-accent-1)]"
+                />
+                <textarea
+                  required
+                  rows={2}
+                  maxLength={240}
+                  value={broadcastBody}
+                  onChange={event => setBroadcastBody(event.target.value)}
+                  placeholder="Write announcement (up to 240 characters)…"
+                  className="w-full resize-none rounded-xl border border-white/[0.08] bg-[#14182b] p-3 text-sm outline-none placeholder:text-[#7f87a3] focus:border-[var(--gz-accent-1)]"
+                />
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  {broadcastNotice ? (
+                    <p role="status" className="text-xs font-medium text-emerald-300">
+                      {broadcastNotice}
+                    </p>
+                  ) : (
+                    <span className="text-[11px] text-[#7f87a3]">{broadcastBody.length}/240</span>
+                  )}
+                  <button
+                    type="submit"
+                    disabled={broadcastSending || !broadcastBody.trim()}
+                    className="ios-send-btn inline-flex h-9 items-center justify-center gap-2 rounded-xl px-4 text-xs font-semibold text-white disabled:opacity-45"
+                  >
+                    {broadcastSending ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+                    Send broadcast
+                  </button>
+                </div>
+              </form>
+            </section>
+
+            {/* Chat Cleanup Controls (Wall Chats + Personal DMs) */}
+            <section className="grid gap-4 md:grid-cols-2">
+              <article className="flex flex-col justify-between gap-4 rounded-2xl border border-rose-400/20 bg-[#0e1120] p-4 sm:p-5">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <MessageSquareText className="h-4 w-4 text-rose-300" />
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-rose-300">Room Moderation</p>
+                  </div>
+                  <h2 className="mt-1 text-sm font-semibold">Clear all wall chats</h2>
+                  <p className="mt-1 text-[11px] leading-5 text-[#8b92ab]">
+                    Delete every message across Lounge and all chat rooms ({stats?.wallMessages ?? 0} active) along with room media.
+                  </p>
+                  {wallNotice && (
+                    <p role="status" className="mt-2 text-xs font-medium text-emerald-300">
+                      {wallNotice}
+                    </p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setClearConfirmOpen(true)}
+                  disabled={clearingWall}
+                  className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-xl border border-rose-400/25 bg-rose-500/10 px-4 text-xs font-semibold text-rose-200 transition-colors hover:bg-rose-500/20 disabled:opacity-45"
+                >
+                  {clearingWall ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+                  Delete all wall chats
+                </button>
+              </article>
+
+              <article className="flex flex-col justify-between gap-4 rounded-2xl border border-rose-400/20 bg-[#0e1120] p-4 sm:p-5">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <MessageSquareLock className="h-4 w-4 text-rose-300" />
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-rose-300">Personal DM Cleanup</p>
+                  </div>
+                  <h2 className="mt-1 text-sm font-semibold">Clear all personal chats</h2>
+                  <p className="mt-1 text-[11px] leading-5 text-[#8b92ab]">
+                    Permanently purge all 1-to-1 direct messages and DM media across every user ({stats?.directMessages ?? 0} active).
+                  </p>
+                  {dmNotice && (
+                    <p role="status" className="mt-2 text-xs font-medium text-emerald-300">
+                      {dmNotice}
+                    </p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setClearDmConfirmOpen(true)}
+                  disabled={clearingDm}
+                  className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-xl border border-rose-400/25 bg-rose-500/10 px-4 text-xs font-semibold text-rose-200 transition-colors hover:bg-rose-500/20 disabled:opacity-45"
+                >
+                  {clearingDm ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+                  Clear all personal chats
+                </button>
+              </article>
+            </section>
+
+            {/* Media Storage */}
+            {storage && (
+              <section className="rounded-2xl border border-white/[0.08] bg-[#0e1120] p-4 sm:p-5">
+                {(() => {
+                  const limit = Math.max(1, storage.limitBytes);
+                  const rawPct = Math.min(100, Math.round((storage.usedBytes / limit) * 1000) / 10);
+                  const barPct = storage.usedBytes > 0 ? Math.max(1.5, rawPct) : 0;
+                  const providerLabel =
+                    storage.provider === 'uploadthing'
+                      ? 'UploadThing · Free 2 GB tier'
+                      : storage.provider === 'r2'
+                        ? 'Cloudflare R2'
+                        : 'MongoDB TTL fallback';
+                  const barTone =
+                    rawPct >= 85
+                      ? 'from-rose-400 to-orange-500'
+                      : rawPct >= 65
+                        ? 'from-violet-500 to-blue-500'
+                        : 'from-[var(--gz-accent-1)] to-emerald-400';
+
+                  return (
+                    <>
+                      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2">
+                            <HardDrive className="h-4 w-4 text-[var(--gz-accent-3)]" />
+                            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--gz-accent-3)]">
+                              Media storage · {providerLabel}
+                            </p>
+                          </div>
+                          <h2 className="mt-1 text-sm font-semibold">
+                            {formatStorageSize(storage.usedBytes)} used of {formatStorageSize(storage.limitBytes)} ({rawPct}%)
+                          </h2>
+                          <p className="mt-1 text-[11px] leading-5 text-[#8b92ab]">
+                            {storage.filesCount} file{storage.filesCount === 1 ? '' : 's'} ({storage.roomFilesCount} room ·{' '}
+                            {storage.dmFilesCount} DM). Auto-prunes before {formatStorageSize(storage.capBytes)}.
+                          </p>
+                          {storageNotice && (
+                            <p role="status" className="mt-2 text-xs font-medium text-emerald-300">
+                              {storageNotice}
+                            </p>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setPurgeStorageOpen(true)}
+                          disabled={purgingStorage}
+                          className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-xl border border-rose-400/25 bg-rose-500/10 px-3.5 text-xs font-semibold text-rose-200 transition-colors hover:bg-rose-500/20 disabled:opacity-45"
+                        >
+                          {purgingStorage ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+                          Delete all stored files
+                        </button>
+                      </div>
+
+                      <div className="mt-3.5">
+                        <div className="h-2.5 w-full overflow-hidden rounded-full border border-white/[0.06] bg-[#14182b]">
+                          <div
+                            role="progressbar"
+                            aria-label="Media storage used"
+                            aria-valuenow={Math.round(rawPct)}
+                            aria-valuemin={0}
+                            aria-valuemax={100}
+                            className={`h-full rounded-full bg-gradient-to-r transition-[width] duration-300 ${barTone}`}
+                            style={{ width: `${barPct}%` }}
+                          />
+                        </div>
+                        <div className="mt-1.5 flex items-center justify-between text-[10px] text-[#7f87a3]">
+                          <span>0 B</span>
+                          <span>Auto-prune cap: {formatStorageSize(storage.capBytes)}</span>
+                          <span>{formatStorageSize(storage.limitBytes)}</span>
+                        </div>
+                      </div>
+
+                      {storage.apps && storage.apps.length > 0 && (
+                        <div className="mt-4 grid gap-2.5 border-t border-white/[0.06] pt-4 sm:grid-cols-2">
+                          {storage.apps.map(app => {
+                            const appPct = Math.min(100, Math.round((app.usedBytes / Math.max(1, app.limitBytes)) * 1000) / 10);
+                            return (
+                              <div key={app.appId} className="rounded-xl border border-white/[0.07] bg-white/[0.02] p-3">
+                                <div className="flex items-center justify-between gap-2">
+                                  <div className="min-w-0">
+                                    <p className="truncate text-xs font-semibold">{app.label}</p>
+                                    <p className="mt-0.5 text-[10px] text-[#8b92ab]">
+                                      {formatStorageSize(app.usedBytes)} · {app.filesUploaded} file{app.filesUploaded === 1 ? '' : 's'}
+                                    </p>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    disabled={purgingStorage}
+                                    onClick={() => void purgeAllStorageFiles(app.appId)}
+                                    className="shrink-0 rounded-lg border border-rose-400/25 bg-rose-500/10 px-2.5 py-1 text-[10px] font-medium text-rose-200 hover:bg-rose-500/20 disabled:opacity-45"
+                                  >
+                                    Clean up
+                                  </button>
+                                </div>
+                                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#14182b]">
+                                  <div
+                                    className="h-full rounded-full bg-gradient-to-r from-[var(--gz-accent-1)] to-[var(--gz-accent-2)]"
+                                    style={{ width: `${app.usedBytes > 0 ? Math.max(2, appPct) : 0}%` }}
+                                  />
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </>
+                  );
+                })()}
+              </section>
+            )}
+          </div>
+        )}
+
+        {/* TAB 4: ACCOUNTS */}
+        {activeTab === 'accounts' && (
+          <section className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0e1120]">
+            <div className="flex flex-col gap-3 border-b border-white/[0.07] p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+              <div>
+                <h2 className="text-sm font-semibold">Accounts</h2>
+                <p className="mt-0.5 text-[11px] text-[#8b92ab]">Manage badges, owner access, and remove accounts with history.</p>
+              </div>
+              <label className="relative block w-full sm:max-w-[270px]">
+                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7f87a3]" />
+                <input
+                  value={search}
+                  onChange={event => setSearch(event.target.value)}
+                  placeholder="Search accounts"
+                  className="h-9 w-full rounded-xl border border-white/[0.08] bg-[#14182b] pl-9 pr-3 text-sm outline-none placeholder:text-[#7f87a3] focus:border-[var(--gz-accent-1)]"
+                />
+              </label>
+            </div>
+            <div className="grid gap-2.5 p-3 sm:grid-cols-2 sm:p-4">
+              {filteredUsers.length === 0 ? (
+                <p className="col-span-full px-5 py-10 text-center text-sm text-[#8b92ab]">No accounts found.</p>
+              ) : (
+                filteredUsers.map(person => (
+                  <article key={person.id} className="min-w-0 rounded-2xl border border-white/[0.07] bg-white/[0.02] p-3.5">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <UserAvatar username={person.username} src={person.profileImage} gender={person.gender} size="sm" />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                          <MemberBadges badges={person.badges} role={person.role} />
+                          <p className="min-w-0 break-words text-sm font-semibold">{person.username}</p>
+                          {!hasAdminAccess(person) && (
+                            <span className="rounded-md bg-white/[0.06] px-1.5 py-0.5 text-[9px] font-semibold uppercase text-[#9ea5be]">Member</span>
+                          )}
+                        </div>
+                        <p className="mt-1 text-[10px] text-[#7f87a3]">
+                          Joined {new Date(person.createdAt).toLocaleDateString()} <span className="px-1 text-[#5a617a]">·</span> Active{' '}
+                          {timeAgo(person.lastActive)}
                         </p>
                       </div>
-                      <h2 className="mt-1 text-sm font-semibold text-[#f0e9df]">
-                        {formatStorageSize(storage.usedBytes)} used of {formatStorageSize(storage.limitBytes)} ({rawPct}%)
-                      </h2>
-                      <p className="mt-1 text-[11px] leading-5 text-[#8e8982]">
-                        {storage.filesCount} file{storage.filesCount === 1 ? '' : 's'} stored ({storage.roomFilesCount} room ·{' '}
-                        {storage.dmFilesCount} DM). Auto-deletes expired files and oldest media before reaching{' '}
-                        {formatStorageSize(storage.capBytes)}.
-                      </p>
-                      {storageNotice && <p role="status" className="mt-2 text-xs font-medium text-emerald-300">{storageNotice}</p>}
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setPurgeStorageOpen(true)}
-                      disabled={purgingStorage}
-                      className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-rose-400/25 bg-rose-400/[0.1] px-4 text-xs font-semibold text-rose-200 transition-colors hover:bg-rose-400/[0.18] disabled:opacity-45"
-                    >
-                      {purgingStorage ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
-                      Delete all stored files
-                    </button>
-                  </div>
-
-                  <div className="mt-4">
-                    <div className="h-2.5 w-full overflow-hidden rounded-full border border-white/[0.06] bg-[#171b20]">
-                      <div
-                        role="progressbar"
-                        aria-label="Media storage used"
-                        aria-valuenow={Math.round(rawPct)}
-                        aria-valuemin={0}
-                        aria-valuemax={100}
-                        className={`h-full rounded-full bg-gradient-to-r transition-[width] duration-300 ${barTone}`}
-                        style={{ width: `${barPct}%` }}
-                      />
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-3">
+                      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                        {person.badges.slice(0, 1).map(badge => (
+                          <button
+                            key={badge}
+                            type="button"
+                            disabled={busyId === person.id}
+                            onClick={() => void saveBadges(person, [])}
+                            title={`Remove ${BADGE_LABELS[badge as MemberBadge] || badge}`}
+                            className="group flex items-center gap-1 rounded-full transition-opacity hover:opacity-70 disabled:opacity-40"
+                          >
+                            <MemberBadges badges={[badge]} variant="pill" />
+                            <X className="h-2.5 w-2.5 text-[#7f87a3]" />
+                          </button>
+                        ))}
+                        <select
+                          aria-label={`Grant a badge to ${person.username}`}
+                          value=""
+                          disabled={busyId === person.id}
+                          onChange={event => grantBadge(person, event.target.value)}
+                          className="h-7 rounded-lg border border-white/[0.08] bg-[#14182b] px-2 text-[10px] text-[#c5cbe0] outline-none focus:border-[var(--gz-accent-1)] disabled:opacity-40"
+                        >
+                          <option value="">Grant badge</option>
+                          {MEMBER_BADGES.filter(badge => person.badges[0] !== badge).map(badge => (
+                            <option key={badge} value={badge}>
+                              {BADGE_LABELS[badge]}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          disabled={busyId === person.id || person.id === adminId}
+                          onClick={() => updateRole(person)}
+                          className="rounded-lg border border-white/[0.09] px-2.5 py-1.5 text-[10px] font-medium text-[#c5cbe0] transition-colors hover:bg-white/[0.04] disabled:opacity-40"
+                        >
+                          {busyId === person.id ? 'Saving…' : person.role === 'admin' ? 'Remove owner' : 'Make owner'}
+                        </button>
+                        <button
+                          disabled={busyId === person.id || person.id === adminId}
+                          onClick={() => deleteUser(person)}
+                          aria-label={`Delete ${person.username}`}
+                          title="Delete account"
+                          className="rounded-lg border border-rose-400/20 p-1.5 text-rose-300 transition-colors hover:bg-rose-500/15 disabled:opacity-40"
+                        >
+                          {busyId === person.id ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                        </button>
+                      </div>
                     </div>
-                    <div className="mt-1.5 flex items-center justify-between text-[10px] text-[#817c75]">
-                      <span>0 B</span>
-                      <span>Auto-prune cap: {formatStorageSize(storage.capBytes)}</span>
-                      <span>{formatStorageSize(storage.limitBytes)}</span>
-                    </div>
-                  </div>
-                  {storage.apps && storage.apps.length > 0 && (
-                    <div className="mt-4 grid gap-2.5 border-t border-white/[0.06] pt-4 sm:grid-cols-2">
-                      {storage.apps.map(app => {
-                        const appPct = Math.min(100, Math.round((app.usedBytes / Math.max(1, app.limitBytes)) * 1000) / 10);
-                        return (
-                          <div key={app.appId} className="rounded-xl border border-white/[0.07] bg-white/[0.02] p-3">
-                            <div className="flex items-center justify-between gap-2">
-                              <div className="min-w-0">
-                                <p className="truncate text-xs font-semibold text-[#f0e9df]">{app.label}</p>
-                                <p className="mt-0.5 text-[10px] text-[#8e8982]">
-                                  {formatStorageSize(app.usedBytes)} · {app.filesUploaded} file{app.filesUploaded === 1 ? '' : 's'}
-                                </p>
-                              </div>
-                              <button
-                                type="button"
-                                disabled={purgingStorage}
-                                onClick={() => void purgeAllStorageFiles(app.appId)}
-                                className="shrink-0 rounded-lg border border-rose-400/25 bg-rose-400/[0.08] px-2.5 py-1 text-[10px] font-medium text-rose-200 hover:bg-rose-400/[0.16] disabled:opacity-45"
-                              >
-                                Clean up
-                              </button>
-                            </div>
-                            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#171b20]">
-                              <div
-                                className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-amber-300"
-                                style={{ width: `${app.usedBytes > 0 ? Math.max(2, appPct) : 0}%` }}
-                              />
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </>
-              );
-            })()}
+                  </article>
+                ))
+              )}
+            </div>
           </section>
         )}
       </div>
 
+      {/* Confirm Clear Wall Chats */}
       {clearConfirmOpen && (
         <div
-          className="profile-overlay fixed inset-0 z-50 grid place-items-center bg-black/75 p-4"
+          className="fixed inset-0 z-50 grid place-items-center bg-black/75 p-4"
           role="presentation"
-          onMouseDown={event => { if (event.target === event.currentTarget && !clearingWall) setClearConfirmOpen(false); }}
+          onMouseDown={event => {
+            if (event.target === event.currentTarget && !clearingWall) setClearConfirmOpen(false);
+          }}
         >
-          <section role="alertdialog" aria-modal="true" aria-labelledby="clear-wall-title" aria-describedby="clear-wall-description" className="profile-panel w-full max-w-sm rounded-2xl border border-white/[.1] bg-[#101317] p-5 shadow-2xl">
-            <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl border border-rose-400/20 bg-rose-400/[0.08] text-rose-300">
+          <section
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="clear-wall-title"
+            aria-describedby="clear-wall-description"
+            className="w-full max-w-sm rounded-2xl border border-white/[.1] bg-[#101321] p-5 shadow-2xl"
+          >
+            <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl border border-rose-400/25 bg-rose-500/10 text-rose-300">
               <Trash2 className="h-4 w-4" />
             </div>
-            <h2 id="clear-wall-title" className="text-base font-semibold text-[#f0e9df]">Delete all wall chats?</h2>
-            <p id="clear-wall-description" className="mt-2 text-xs leading-5 text-[#9a948b]">
-              This will permanently clear all {stats?.wallMessages ?? 0} message{stats?.wallMessages === 1 ? '' : 's'} from the Lounge and every chat room. This cannot be undone.
+            <h2 id="clear-wall-title" className="text-base font-semibold">Delete all wall chats?</h2>
+            <p id="clear-wall-description" className="mt-1.5 text-xs leading-5 text-[#9ea5be]">
+              This will permanently clear all {stats?.wallMessages ?? 0} wall message{stats?.wallMessages === 1 ? '' : 's'} from Lounge and all chat rooms.
             </p>
-            <div className="mt-6 flex justify-end gap-2">
+            <div className="mt-5 flex justify-end gap-2">
               <button
                 type="button"
                 disabled={clearingWall}
                 onClick={() => setClearConfirmOpen(false)}
-                className="rounded-lg border border-white/[.1] px-3.5 py-2 text-xs font-medium text-[#c8c1b8] transition-colors hover:bg-white/[.05] disabled:opacity-45"
+                className="rounded-xl border border-white/[.1] px-3.5 py-2 text-xs font-medium text-[#c5cbe0] hover:bg-white/[.05] disabled:opacity-45"
               >
                 Cancel
               </button>
@@ -627,7 +1324,7 @@ export default function AdminPage() {
                 type="button"
                 disabled={clearingWall}
                 onClick={() => void clearAllWallChats()}
-                className="inline-flex items-center gap-2 rounded-lg bg-rose-400 px-3.5 py-2 text-xs font-semibold text-[#261311] transition-colors hover:bg-rose-300 disabled:opacity-60"
+                className="inline-flex items-center gap-2 rounded-xl bg-rose-500 px-3.5 py-2 text-xs font-semibold text-white hover:bg-rose-400 disabled:opacity-60"
               >
                 {clearingWall && <LoaderCircle className="h-3.5 w-3.5 animate-spin" />}
                 {clearingWall ? 'Clearing…' : 'Delete all'}
@@ -636,26 +1333,138 @@ export default function AdminPage() {
           </section>
         </div>
       )}
+
+      {/* Confirm Clear Personal DMs */}
+      {clearDmConfirmOpen && (
+        <div
+          className="fixed inset-0 z-50 grid place-items-center bg-black/75 p-4"
+          role="presentation"
+          onMouseDown={event => {
+            if (event.target === event.currentTarget && !clearingDm) setClearDmConfirmOpen(false);
+          }}
+        >
+          <section
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="clear-dm-title"
+            aria-describedby="clear-dm-description"
+            className="w-full max-w-sm rounded-2xl border border-white/[.1] bg-[#101321] p-5 shadow-2xl"
+          >
+            <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl border border-rose-400/25 bg-rose-500/10 text-rose-300">
+              <MessageSquareLock className="h-4 w-4" />
+            </div>
+            <h2 id="clear-dm-title" className="text-base font-semibold">Clear all personal chats?</h2>
+            <p id="clear-dm-description" className="mt-1.5 text-xs leading-5 text-[#9ea5be]">
+              This will permanently delete all {stats?.directMessages ?? 0} direct message{stats?.directMessages === 1 ? '' : 's'} and DM attachments across all users.
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={clearingDm}
+                onClick={() => setClearDmConfirmOpen(false)}
+                className="rounded-xl border border-white/[.1] px-3.5 py-2 text-xs font-medium text-[#c5cbe0] hover:bg-white/[.05] disabled:opacity-45"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={clearingDm}
+                onClick={() => void clearAllDirectChats()}
+                className="inline-flex items-center gap-2 rounded-xl bg-rose-500 px-3.5 py-2 text-xs font-semibold text-white hover:bg-rose-400 disabled:opacity-60"
+              >
+                {clearingDm && <LoaderCircle className="h-3.5 w-3.5 animate-spin" />}
+                {clearingDm ? 'Clearing…' : 'Clear all DMs'}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {/* Confirm Bulk Game Cleanup */}
+      {bulkGamesConfirm && (
+        <div
+          className="fixed inset-0 z-50 grid place-items-center bg-black/75 p-4"
+          role="presentation"
+          onMouseDown={event => {
+            if (event.target === event.currentTarget && !gameBusyKey) setBulkGamesConfirm(null);
+          }}
+        >
+          <section
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="purge-games-title"
+            aria-describedby="purge-games-description"
+            className="w-full max-w-sm rounded-2xl border border-white/[.1] bg-[#101321] p-5 shadow-2xl"
+          >
+            <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl border border-rose-400/25 bg-rose-500/10 text-rose-300">
+              <Gamepad2 className="h-4 w-4" />
+            </div>
+            <h2 id="purge-games-title" className="text-base font-semibold">
+              {bulkGamesConfirm === 'stale'
+                ? 'Purge stale games & rooms?'
+                : bulkGamesConfirm === 'done'
+                  ? 'Clear completed games?'
+                  : 'Delete all created games?'}
+            </h2>
+            <p id="purge-games-description" className="mt-1.5 text-xs leading-5 text-[#9ea5be]">
+              {bulkGamesConfirm === 'stale'
+                ? `Removes ${summary?.stale ?? 0} stale/idle games across Live rooms, Scribble lobbies, and chats.`
+                : bulkGamesConfirm === 'done'
+                  ? `Removes ${summary?.done ?? 0} finished games and ended Scribble rooms.`
+                  : `Permanently deletes all ${summary?.total ?? 0} tracked Live games, Scribble rooms, and chat game messages.`}
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={Boolean(gameBusyKey)}
+                onClick={() => setBulkGamesConfirm(null)}
+                className="rounded-xl border border-white/[.1] px-3.5 py-2 text-xs font-medium text-[#c5cbe0] hover:bg-white/[.05] disabled:opacity-45"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={Boolean(gameBusyKey)}
+                onClick={() => void bulkDeleteGames(bulkGamesConfirm)}
+                className="inline-flex items-center gap-2 rounded-xl bg-rose-500 px-3.5 py-2 text-xs font-semibold text-white hover:bg-rose-400 disabled:opacity-60"
+              >
+                {gameBusyKey && <LoaderCircle className="h-3.5 w-3.5 animate-spin" />}
+                Confirm
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {/* Confirm Purge Storage */}
       {purgeStorageOpen && (
         <div
-          className="profile-overlay fixed inset-0 z-50 grid place-items-center bg-black/75 p-4"
+          className="fixed inset-0 z-50 grid place-items-center bg-black/75 p-4"
           role="presentation"
-          onMouseDown={event => { if (event.target === event.currentTarget && !purgingStorage) setPurgeStorageOpen(false); }}
+          onMouseDown={event => {
+            if (event.target === event.currentTarget && !purgingStorage) setPurgeStorageOpen(false);
+          }}
         >
-          <section role="alertdialog" aria-modal="true" aria-labelledby="purge-storage-title" aria-describedby="purge-storage-description" className="profile-panel w-full max-w-sm rounded-2xl border border-white/[.1] bg-[#101317] p-5 shadow-2xl">
-            <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl border border-rose-400/20 bg-rose-400/[0.08] text-rose-300">
+          <section
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="purge-storage-title"
+            aria-describedby="purge-storage-description"
+            className="w-full max-w-sm rounded-2xl border border-white/[.1] bg-[#101321] p-5 shadow-2xl"
+          >
+            <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl border border-rose-400/25 bg-rose-500/10 text-rose-300">
               <Trash2 className="h-4 w-4" />
             </div>
-            <h2 id="purge-storage-title" className="text-base font-semibold text-[#f0e9df]">Delete all stored media files?</h2>
-            <p id="purge-storage-description" className="mt-2 text-xs leading-5 text-[#9a948b]">
-              This will permanently remove all {storage?.filesCount ?? 0} uploaded image and voice files ({formatStorageSize(storage?.usedBytes ?? 0)}) from storage and detach them from chats. This cannot be undone.
+            <h2 id="purge-storage-title" className="text-base font-semibold">Delete all stored media files?</h2>
+            <p id="purge-storage-description" className="mt-1.5 text-xs leading-5 text-[#9ea5be]">
+              This will permanently remove all {storage?.filesCount ?? 0} uploaded files ({formatStorageSize(storage?.usedBytes ?? 0)}) from storage.
             </p>
-            <div className="mt-6 flex justify-end gap-2">
+            <div className="mt-5 flex justify-end gap-2">
               <button
                 type="button"
                 disabled={purgingStorage}
                 onClick={() => setPurgeStorageOpen(false)}
-                className="rounded-lg border border-white/[.1] px-3.5 py-2 text-xs font-medium text-[#c8c1b8] transition-colors hover:bg-white/[.05] disabled:opacity-45"
+                className="rounded-xl border border-white/[.1] px-3.5 py-2 text-xs font-medium text-[#c5cbe0] hover:bg-white/[.05] disabled:opacity-45"
               >
                 Cancel
               </button>
@@ -663,7 +1472,7 @@ export default function AdminPage() {
                 type="button"
                 disabled={purgingStorage}
                 onClick={() => void purgeAllStorageFiles()}
-                className="inline-flex items-center gap-2 rounded-lg bg-rose-400 px-3.5 py-2 text-xs font-semibold text-[#261311] transition-colors hover:bg-rose-300 disabled:opacity-60"
+                className="inline-flex items-center gap-2 rounded-xl bg-rose-500 px-3.5 py-2 text-xs font-semibold text-white hover:bg-rose-400 disabled:opacity-60"
               >
                 {purgingStorage && <LoaderCircle className="h-3.5 w-3.5 animate-spin" />}
                 {purgingStorage ? 'Deleting…' : 'Delete all files'}

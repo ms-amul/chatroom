@@ -1295,17 +1295,25 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
               playNotificationSound(b.title || 'Goszip Announcement', b.body, `broadcast:${b.id}`);
             }
           } else if (message.type === 'chat:cleared') {
-            const peerId = Array.isArray(message.userIds) ? (message.userIds as string[]).find(id => id !== user.id) : null;
-            if (peerId) {
-              loadedConversationIds.current.delete(peerId);
-              setMessages(current => {
-                const next = { ...current };
-                delete next[peerId];
-                return next;
-              });
+            if (message.all === true) {
+              loadedConversationIds.current.clear();
+              setMessages({});
               setContacts(current =>
-                current.map(contact => (contact.id === peerId ? { ...contact, unreadCount: 0, lastMessage: undefined, lastMessageAt: undefined } : contact))
+                current.map(contact => ({ ...contact, unreadCount: 0, lastMessage: undefined, lastMessageAt: undefined }))
               );
+            } else {
+              const peerId = Array.isArray(message.userIds) ? (message.userIds as string[]).find(id => id !== user.id) : null;
+              if (peerId) {
+                loadedConversationIds.current.delete(peerId);
+                setMessages(current => {
+                  const next = { ...current };
+                  delete next[peerId];
+                  return next;
+                });
+                setContacts(current =>
+                  current.map(contact => (contact.id === peerId ? { ...contact, unreadCount: 0, lastMessage: undefined, lastMessageAt: undefined } : contact))
+                );
+              }
             }
           } else if (message.type === 'rooms:cleared') {
             setRoomMessages({});

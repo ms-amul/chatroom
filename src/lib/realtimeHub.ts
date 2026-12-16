@@ -228,3 +228,9 @@ export function broadcastWallCleared() {
     sendSocketEvent(peer.socket, { type: 'rooms:cleared' });
   }
 }
+
+export function broadcastAllDirectCleared() {
+  for (const peer of localPeers.values()) {
+    sendSocketEvent(peer.socket, { type: 'chat:cleared', all: true });
+  }
+}
