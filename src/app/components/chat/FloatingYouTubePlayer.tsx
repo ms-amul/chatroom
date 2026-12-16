@@ -1,8 +1,8 @@
 'use client';
 
-import type { PointerEvent as ReactPointerEvent, RefObject } from 'react';
+import { useEffect, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
 import { CirclePlay as Youtube, GripHorizontal, Minimize2, X } from 'lucide-react';
-import type { SharedYouTube } from './types';
+import { youtubeEmbedUrl, type SharedYouTube } from './types';
 
 interface FloatingYouTubePlayerProps {
   youtubePlayer: SharedYouTube;
@@ -27,13 +27,28 @@ export default function FloatingYouTubePlayer({
   onClose,
   onIframeLoad,
 }: FloatingYouTubePlayerProps) {
+  useEffect(() => {
+    const onVisibility = () => {
+      if (!document.hidden && youtubeIframeRef.current?.contentWindow) {
+        youtubeIframeRef.current.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'playVideo', args: [] }), '*');
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, [youtubeIframeRef]);
+
+  const embedSrc = youtubeEmbedUrl(youtubePlayer, {
+    autoplay: true,
+    origin: typeof window !== 'undefined' ? window.location.origin : undefined,
+  });
+
   return (
     <aside
       ref={youtubeCardRef}
       style={youtubePlayerMinimized ? undefined : youtubePos ? { left: youtubePos.x, top: youtubePos.y } : undefined}
       className={
         youtubePlayerMinimized
-          ? 'pointer-events-none fixed bottom-2 right-2 z-[1] h-2 w-2 overflow-hidden opacity-[0.01]'
+          ? 'pointer-events-none fixed bottom-2 right-2 z-0 h-[54px] w-[96px] overflow-hidden rounded-lg opacity-95'
           : `youtube-floating-player fixed z-[65] w-[min(90vw,360px)] overflow-hidden rounded-2xl border border-white/[.14] bg-[#101317] shadow-2xl ${
               youtubePos ? '' : 'bottom-4 right-4'
             }`
@@ -73,9 +88,7 @@ export default function FloatingYouTubePlayer({
           ref={youtubeIframeRef}
           onLoad={onIframeLoad}
           className="h-full w-full"
-          src={`https://www.youtube-nocookie.com/embed/${youtubePlayer.videoId}?autoplay=1&playsinline=1&rel=0&enablejsapi=1${
-            typeof window !== 'undefined' ? `&origin=${encodeURIComponent(window.location.origin)}` : ''
-          }`}
+          src={embedSrc}
           title={youtubePlayer.title}
           allow="autoplay; encrypted-media; picture-in-picture; fullscreen; web-share"
           allowFullScreen

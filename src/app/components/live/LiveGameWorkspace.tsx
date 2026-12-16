@@ -1,0 +1,435 @@
+'use client';
+
+import dynamic from 'next/dynamic';
+import Link from 'next/link';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { MessageSquare, RotateCcw, Send, Settings, Share2, Users } from 'lucide-react';
+import type { ChatroomUser } from '@/app/components/AuthPanel';
+import { bindAudioUnlockOnce } from '@/lib/soundEngine';
+import { createInitialLiveUno, type LiveUnoState } from './games/LiveFullUno';
+import { createInitialLiveLudo, type LiveLudoState } from './games/LiveFullLudo';
+import { createInitialLiveSnakes, type LiveSnakesState } from './games/LiveSnakesLadders';
+import type { SpaceSyncPayload } from './games/LiveSpaceFighter';
+
+const LiveFullUno = dynamic(() => import('./games/LiveFullUno'), { loading: () => null });
+const LiveFullLudo = dynamic(() => import('./games/LiveFullLudo'), { loading: () => null });
+const LiveSpaceFighter = dynamic(() => import('./games/LiveSpaceFighter'), { loading: () => null });
+const LiveSnakesLadders = dynamic(() => import('./games/LiveSnakesLadders'), { loading: () => null });
+
+export type LiveGameMode = 'uno' | 'ludo' | 'space' | 'snakes';
+
+const REACTION_EMOJIS = ['❤️', '🔥', '😂', '👏', '🤯'] as const;
+
+interface LiveBubbleItem {
+  id: string;
+  senderUsername: string;
+  text: string;
+  emoji?: string;
+}
+
+export default function LiveGameWorkspace({
+  roomCode,
+  gameMode,
+  user,
+  socket,
+  token,
+  onOpenInvite,
+  onShareRoom,
+}: {
+  roomCode: string;
+  gameMode: LiveGameMode;
+  user: ChatroomUser;
+  socket: WebSocket | null;
+  token: string | null;
+  onOpenInvite: () => void;
+  onShareRoom: () => void;
+}) {
+  const [peers, setPeers] = useState<Array<{ userId: string; username: string }>>([]);
+  const [unoState, setUnoState] = useState<LiveUnoState | null>(null);
+  const [ludoState, setLudoState] = useState<LiveLudoState | null>(null);
+  const [snakesState, setSnakesState] = useState<LiveSnakesState | null>(null);
+  const [spaceActions, setSpaceActions] = useState<SpaceSyncPayload[]>([]);
+  const [bubbles, setBubbles] = useState<LiveBubbleItem[]>([]);
+  const [bubbleDraft, setBubbleDraft] = useState('');
+  const [gearOpen, setGearOpen] = useState(false);
+
+  const httpClientIdRef = useRef<string>('');
+  const httpSinceRef = useRef<string>('');
+  const httpSeenIdsRef = useRef<Set<string>>(new Set());
+  const bubbleCounterRef = useRef(0);
+
+  useEffect(() => {
+    bindAudioUnlockOnce();
+  }, []);
+
+  const allPlayers = useMemo(() => {
+    const map = new Map<string, { userId: string; username: string }>();
+    map.set(user.id, { userId: user.id, username: user.username });
+    for (const p of peers) {
+      map.set(p.userId, { userId: p.userId, username: p.username });
+    }
+    return [...map.values()].sort((a, b) => a.userId.localeCompare(b.userId));
+  }, [peers, user.id, user.username]);
+
+  const sendSignal = useCallback(
+    (type: 'game:state' | 'game:action' | 'live:bubble', payload: unknown) => {
+      if (socket && socket.readyState === WebSocket.OPEN) {
+        socket.send(
+          JSON.stringify(
+            type === 'live:bubble'
+              ? { type, roomId: roomCode, bubble: payload }
+              : { type, roomId: roomCode, payload }
+          )
+        );
+      }
+      if (!token || !httpClientIdRef.current) return;
+      void fetch('/api/live/signal', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: type,
+          roomId: roomCode,
+          socketId: httpClientIdRef.current,
+          payload,
+        }),
+      });
+    },
+    [roomCode, socket, token]
+  );
+
+  const pushBubble = useCallback((bubble: LiveBubbleItem) => {
+    setBubbles(cur => [...cur.slice(-10), bubble]);
+    window.setTimeout(() => {
+      setBubbles(cur => cur.filter(item => item.id !== bubble.id));
+    }, 5200);
+  }, []);
+
+  const effectiveUnoState = useMemo(
+    () => (unoState && (unoState.started || allPlayers.length < 2) ? unoState : createInitialLiveUno(allPlayers)),
+    [allPlayers, unoState]
+  );
+  const effectiveLudoState = useMemo(
+    () => (ludoState && (ludoState.started || allPlayers.length < 2) ? ludoState : createInitialLiveLudo(allPlayers)),
+    [allPlayers, ludoState]
+  );
+  const effectiveSnakesState = useMemo(
+    () => (snakesState && (snakesState.started || allPlayers.length < 2) ? snakesState : createInitialLiveSnakes(allPlayers)),
+    [allPlayers, snakesState]
+  );
+
+  // Host broadcasts initial state once 2+ players are present
+  useEffect(() => {
+    if (allPlayers.length < 2 || allPlayers[0]?.userId !== user.id) return;
+    if (gameMode === 'uno' && !unoState?.started) {
+      sendSignal('game:state', { gameMode: 'uno', state: effectiveUnoState });
+    } else if (gameMode === 'ludo' && !ludoState?.started) {
+      sendSignal('game:state', { gameMode: 'ludo', state: effectiveLudoState });
+    } else if (gameMode === 'snakes' && !snakesState?.started) {
+      sendSignal('game:state', { gameMode: 'snakes', state: effectiveSnakesState });
+    }
+  }, [
+    allPlayers,
+    effectiveLudoState,
+    effectiveSnakesState,
+    effectiveUnoState,
+    gameMode,
+    ludoState?.started,
+    sendSignal,
+    snakesState?.started,
+    unoState?.started,
+    user.id,
+  ]);
+
+  // HTTP signaling poll (guarantees cross-instance Vercel sync)
+  useEffect(() => {
+    if (!token) return;
+    if (!httpClientIdRef.current) {
+      httpClientIdRef.current =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `g-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    }
+    const clientId = httpClientIdRef.current;
+    let active = true;
+
+    void fetch('/api/live/signal', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'join', roomId: roomCode, socketId: clientId, audio: false, video: false, screen: false }),
+    });
+
+    const pollOnce = async () => {
+      if (!active) return;
+      try {
+        const res = await fetch(
+          `/api/live/signal?roomId=${encodeURIComponent(roomCode)}&socketId=${encodeURIComponent(clientId)}&since=${encodeURIComponent(httpSinceRef.current)}`,
+          { cache: 'no-store', headers: { Authorization: `Bearer ${token}` } }
+        );
+        if (!res.ok || !active) return;
+        const data = (await res.json()) as {
+          peers?: Array<{ userId: string; username: string }>;
+          events?: Array<{ id: string; type: string; payload: unknown }>;
+          serverTime?: string;
+        };
+        if (data.serverTime) httpSinceRef.current = data.serverTime;
+        if (Array.isArray(data.peers)) setPeers(data.peers);
+        if (Array.isArray(data.events)) {
+          for (const ev of data.events) {
+            if (httpSeenIdsRef.current.has(ev.id)) continue;
+            httpSeenIdsRef.current.add(ev.id);
+            if (ev.type === 'game:state' && ev.payload && typeof ev.payload === 'object') {
+              const p = ev.payload as { gameMode?: string; state?: unknown };
+              if (p.gameMode === 'uno' && p.state) setUnoState(p.state as LiveUnoState);
+              else if (p.gameMode === 'ludo' && p.state) setLudoState(p.state as LiveLudoState);
+              else if (p.gameMode === 'snakes' && p.state) setSnakesState(p.state as LiveSnakesState);
+            } else if (ev.type === 'game:action' && ev.payload) {
+              setSpaceActions(cur => [...cur.slice(-120), ev.payload as SpaceSyncPayload]);
+            } else if (ev.type === 'live:bubble' && ev.payload) {
+              pushBubble(ev.payload as LiveBubbleItem);
+            }
+          }
+        }
+      } catch {
+        // Ignore transient poll errors.
+      }
+    };
+
+    void pollOnce();
+    const timer = window.setInterval(() => void pollOnce(), gameMode === 'space' ? 220 : 650);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [gameMode, pushBubble, roomCode, token]);
+
+  // WebSocket listener when available
+  useEffect(() => {
+    if (!socket) return;
+    const onMessage = (raw: MessageEvent) => {
+      let msg: Record<string, unknown>;
+      try {
+        msg = JSON.parse(String(raw.data)) as Record<string, unknown>;
+      } catch {
+        return;
+      }
+      if (msg.roomId !== roomCode) return;
+      if (msg.type === 'live:peers' && Array.isArray(msg.peers)) {
+        setPeers(msg.peers as Array<{ userId: string; username: string }>);
+      } else if (msg.type === 'live:peer-joined' && msg.peer) {
+        const joined = msg.peer as { userId: string; username: string };
+        setPeers(cur => (cur.some(p => p.userId === joined.userId) ? cur : [...cur, joined]));
+      } else if (msg.type === 'live:peer-left' && typeof msg.userId === 'string') {
+        setPeers(cur => cur.filter(p => p.userId !== msg.userId));
+      } else if (msg.type === 'game:state' && msg.payload && typeof msg.payload === 'object') {
+        const p = msg.payload as { gameMode?: string; state?: unknown };
+        if (p.gameMode === 'uno' && p.state) setUnoState(p.state as LiveUnoState);
+        else if (p.gameMode === 'ludo' && p.state) setLudoState(p.state as LiveLudoState);
+        else if (p.gameMode === 'snakes' && p.state) setSnakesState(p.state as LiveSnakesState);
+      } else if (msg.type === 'game:action' && msg.payload) {
+        setSpaceActions(cur => [...cur.slice(-120), msg.payload as SpaceSyncPayload]);
+      } else if (msg.type === 'live:bubble' && msg.bubble) {
+        pushBubble(msg.bubble as LiveBubbleItem);
+      }
+    };
+    socket.addEventListener('message', onMessage);
+    if (socket.readyState === WebSocket.OPEN) {
+      socket.send(JSON.stringify({ type: 'live:join', roomId: roomCode, audio: false, video: false, screen: false }));
+    }
+    return () => {
+      socket.removeEventListener('message', onMessage);
+    };
+  }, [pushBubble, roomCode, socket]);
+
+  const sendBubble = (text: string, emoji?: string) => {
+    const clean = text.trim();
+    if (!clean && !emoji) return;
+    bubbleCounterRef.current += 1;
+    const bubble: LiveBubbleItem = {
+      id: `gb-${bubbleCounterRef.current}-${user.id}`,
+      senderUsername: user.username,
+      text: clean || emoji || '',
+      ...(emoji ? { emoji } : {}),
+    };
+    pushBubble(bubble);
+    sendSignal('live:bubble', bubble);
+    setBubbleDraft('');
+  };
+
+  const handleRestart = () => {
+    if (gameMode === 'uno') {
+      const next = createInitialLiveUno(allPlayers);
+      setUnoState(next);
+      sendSignal('game:state', { gameMode: 'uno', state: next });
+    } else if (gameMode === 'ludo') {
+      const next = createInitialLiveLudo(allPlayers);
+      setLudoState(next);
+      sendSignal('game:state', { gameMode: 'ludo', state: next });
+    } else if (gameMode === 'snakes') {
+      const next = createInitialLiveSnakes(allPlayers);
+      setSnakesState(next);
+      sendSignal('game:state', { gameMode: 'snakes', state: next });
+    }
+  };
+
+  const onSubmitBubble = (e: FormEvent) => {
+    e.preventDefault();
+    sendBubble(bubbleDraft);
+  };
+
+  return (
+    <section className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-[var(--background)]">
+      {/* Ephemeral Bubbles */}
+      <div className="pointer-events-none fixed bottom-20 right-4 z-30 flex max-w-[260px] flex-col items-end gap-2">
+        {bubbles.map(b => (
+          <div
+            key={b.id}
+            className="live-ephemeral-bubble rounded-2xl border border-[var(--gz-accent-border)] bg-[var(--gz-surface)] px-3 py-1.5 text-xs text-[var(--foreground)] shadow-lg"
+          >
+            <span className="mr-1.5 text-[10px] font-semibold text-[var(--gz-accent-3)]">{b.senderUsername}:</span>
+            <span>{b.text}</span>
+          </div>
+        ))}
+      </div>
+
+      {/* Main Game Stage */}
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+        {gameMode === 'uno' && (
+          <LiveFullUno
+            state={effectiveUnoState}
+            currentUserId={user.id}
+            players={allPlayers}
+            onUpdateState={next => {
+              setUnoState(next);
+              sendSignal('game:state', { gameMode: 'uno', state: next });
+            }}
+            onRestart={handleRestart}
+          />
+        )}
+        {gameMode === 'ludo' && (
+          <LiveFullLudo
+            state={effectiveLudoState}
+            currentUserId={user.id}
+            players={allPlayers}
+            onUpdateState={next => {
+              setLudoState(next);
+              sendSignal('game:state', { gameMode: 'ludo', state: next });
+            }}
+            onRestart={handleRestart}
+          />
+        )}
+        {gameMode === 'snakes' && (
+          <LiveSnakesLadders
+            state={effectiveSnakesState}
+            currentUserId={user.id}
+            players={allPlayers}
+            onUpdateState={next => {
+              setSnakesState(next);
+              sendSignal('game:state', { gameMode: 'snakes', state: next });
+            }}
+            onRestart={handleRestart}
+          />
+        )}
+        {gameMode === 'space' && (
+          <LiveSpaceFighter
+            currentUserId={user.id}
+            currentUsername={user.username}
+            players={allPlayers}
+            incomingActions={spaceActions}
+            onEmitAction={payload => sendSignal('game:action', payload)}
+          />
+        )}
+      </div>
+
+      {/* Gear Menu Popover */}
+      {gearOpen && (
+        <div className="ios-glass-popover fixed bottom-16 left-3 z-40 w-56 rounded-2xl p-2 shadow-2xl">
+          <button
+            type="button"
+            onClick={() => {
+              setGearOpen(false);
+              onOpenInvite();
+            }}
+            className="ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs text-[var(--foreground)]"
+          >
+            <Users className="h-4 w-4 text-[var(--gz-accent-3)]" />
+            Invite Players ({allPlayers.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setGearOpen(false);
+              onShareRoom();
+            }}
+            className="ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs text-[var(--foreground)]"
+          >
+            <Share2 className="h-4 w-4 text-sky-400" />
+            Share Room Link
+          </button>
+          {gameMode !== 'space' && (
+            <button
+              type="button"
+              onClick={() => {
+                setGearOpen(false);
+                handleRestart();
+              }}
+              className="ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs text-[var(--foreground)]"
+            >
+              <RotateCcw className="h-4 w-4 text-emerald-400" />
+              Restart Game
+            </button>
+          )}
+          <Link
+            href="/chat"
+            className="ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs text-[var(--foreground)]"
+          >
+            <MessageSquare className="h-4 w-4 text-[var(--gz-muted)]" />
+            Back to Chat
+          </Link>
+        </div>
+      )}
+
+      {/* Bottom Ephemeral Bubble Bar + Gear */}
+      <footer className="chat-footer-dock flex items-center gap-2 border-t border-[var(--gz-border)] px-3 py-2.5">
+        <button
+          type="button"
+          onClick={() => setGearOpen(o => !o)}
+          aria-label="Game options and invite"
+          className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] text-[var(--foreground)] hover:border-[var(--gz-accent-border)]"
+        >
+          <Settings className="h-4 w-4" />
+        </button>
+
+        <form onSubmit={onSubmitBubble} className="flex min-w-0 flex-1 items-center gap-1.5">
+          <input
+            value={bubbleDraft}
+            onChange={e => setBubbleDraft(e.target.value)}
+            placeholder="Say something…"
+            maxLength={120}
+            className="no-inner-focus gz-accent-ring h-9 min-w-0 flex-1 rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-3 text-xs text-[var(--foreground)] outline-none placeholder:text-[var(--gz-muted)]"
+          />
+          <button
+            type="submit"
+            disabled={!bubbleDraft.trim()}
+            aria-label="Send bubble message"
+            className="ios-send-btn grid h-9 w-9 shrink-0 place-items-center rounded-xl text-white disabled:opacity-40"
+          >
+            <Send className="h-3.5 w-3.5" />
+          </button>
+        </form>
+
+        <div className="hidden items-center gap-1 sm:flex">
+          {REACTION_EMOJIS.map(emoji => (
+            <button
+              key={emoji}
+              type="button"
+              onClick={() => sendBubble('', emoji)}
+              className="grid h-8 w-8 place-items-center rounded-lg text-base hover:bg-[var(--gz-surface-2)] active:scale-95"
+            >
+              {emoji}
+            </button>
+          ))}
+        </div>
+      </footer>
+    </section>
+  );
+}

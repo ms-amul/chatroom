@@ -1,7 +1,7 @@
 'use client';
 
 import { Play, Search, X } from 'lucide-react';
-import { youtubeVideoId, type SharedYouTube } from './types';
+import { parseYouTubeShare, type SharedYouTube } from './types';
 
 interface YouTubeSearchModalProps {
   youtubeSearchQuery: string;
@@ -26,7 +26,13 @@ export default function YouTubeSearchModal({
   onShareLink,
   onClose,
 }: YouTubeSearchModalProps) {
-  const youtubeDraftVideoId = youtubeVideoId(youtubeUrlDraft);
+  const { videoId: youtubeDraftVideoId, playlistId: youtubeDraftPlaylistId } = parseYouTubeShare(youtubeUrlDraft);
+  const hasValidShare = Boolean(youtubeDraftVideoId || youtubeDraftPlaylistId);
+  const shareObj: SharedYouTube = {
+    videoId: youtubeDraftVideoId || '',
+    ...(youtubeDraftPlaylistId ? { playlistId: youtubeDraftPlaylistId } : {}),
+    title: youtubeDraftPlaylistId && !youtubeDraftVideoId ? 'YouTube playlist' : youtubeDraftPlaylistId ? 'YouTube video + playlist' : 'YouTube video',
+  };
 
   return (
     <div
@@ -94,7 +100,7 @@ export default function YouTubeSearchModal({
         </p>
 
         <label className="mb-2 mt-5 block text-[11px] font-medium text-[#c5bfb7]" htmlFor="youtube-video-url">
-          Video link
+          Video or playlist link
         </label>
         <input
           id="youtube-video-url"
@@ -102,27 +108,35 @@ export default function YouTubeSearchModal({
           inputMode="url"
           value={youtubeUrlDraft}
           onChange={event => onUrlDraftChange(event.target.value)}
-          placeholder="https://youtu.be/…"
+          placeholder="https://youtu.be/… or https://youtube.com/playlist?list=…"
           className="h-10 w-full rounded-xl border border-white/[.08] bg-[#171b20] px-3 text-xs outline-none focus:border-red-400/40"
         />
 
-        {youtubeUrlDraft && !youtubeDraftVideoId && (
+        {youtubeUrlDraft && !hasValidShare && (
           <p role="alert" className="mt-2 text-[10px] text-rose-300">
-            Paste a valid YouTube video URL.
+            Paste a valid YouTube video or playlist URL.
           </p>
         )}
 
-        {youtubeDraftVideoId && (
+        {hasValidShare && (
           <div className="mt-4 overflow-hidden rounded-2xl border border-white/[.08] bg-black/15">
-            <img
-              src={`https://i.ytimg.com/vi/${youtubeDraftVideoId}/hqdefault.jpg`}
-              alt="YouTube video preview"
-              className="aspect-video w-full object-cover"
-            />
+            {youtubeDraftVideoId ? (
+              <img
+                src={`https://i.ytimg.com/vi/${youtubeDraftVideoId}/hqdefault.jpg`}
+                alt="YouTube video preview"
+                className="aspect-video w-full object-cover"
+              />
+            ) : (
+              <div className="flex aspect-video w-full flex-col items-center justify-center gap-1 bg-white/[0.04] text-xs text-[#d4cdc4]">
+                <Play className="h-7 w-7 text-red-400" />
+                <span className="font-semibold">YouTube Playlist Ready</span>
+                <span className="text-[10px] text-[#8b867f]">{youtubeDraftPlaylistId}</span>
+              </div>
+            )}
             <div className="flex flex-wrap gap-2 p-3">
               <button
                 type="button"
-                onClick={() => onPreview({ videoId: youtubeDraftVideoId, title: 'YouTube video' })}
+                onClick={() => onPreview(shareObj)}
                 className="inline-flex h-9 items-center gap-2 rounded-xl border border-white/[.1] px-3 text-[11px] text-[#d4cdc4] hover:bg-white/[.05]"
               >
                 <Play className="h-3.5 w-3.5" />
@@ -130,7 +144,7 @@ export default function YouTubeSearchModal({
               </button>
               <button
                 type="button"
-                onClick={() => onPlayMini({ videoId: youtubeDraftVideoId, title: 'YouTube video' })}
+                onClick={() => onPlayMini(shareObj)}
                 className="inline-flex h-9 items-center gap-2 rounded-xl bg-red-500 px-3 text-[11px] font-semibold text-white"
               >
                 <Play className="h-3.5 w-3.5" />

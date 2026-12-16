@@ -2,14 +2,15 @@
 
 import dynamic from 'next/dynamic';
 import { useEffect, useRef, useState } from 'react';
-import { AudioLines, CornerUpLeft, EyeOff, Flame, LoaderCircle, Play, Sparkles, Trash2, Zap } from 'lucide-react';
+import { CornerUpLeft, EyeOff, Flame, LoaderCircle, Play, Sparkles, Trash2, Zap } from 'lucide-react';
 import type { ChatroomUser } from '@/app/components/AuthPanel';
 import MemberBadges from '@/app/components/MemberBadges';
 import UserAvatar from '@/app/components/UserAvatar';
 import { hasAdminAccess } from '@/lib/badges';
 import type { ReplyQuote } from '@/lib/reply';
 const GameCard = dynamic(() => import('./GameCard'), { loading: () => null });
-import { giphyUrlFromText, youtubeVideoId, type ChatMessage, type Contact, type LiveMedia, type SharedYouTube } from './types';
+const VoiceMessagePlayer = dynamic(() => import('./VoiceMessagePlayer'), { loading: () => null });
+import { giphyUrlFromText, parseYouTubeShare, type ChatMessage, type Contact, type LiveMedia, type SharedYouTube } from './types';
 
 interface MessageThreadProps {
   items: ChatMessage[];
@@ -169,9 +170,7 @@ export default function MessageThread({
         const actionControls = isSelected ? (
           <div
             onClick={event => event.stopPropagation()}
-            className={`reply-actions reply-actions-in absolute -top-3.5 z-20 flex shrink-0 items-center gap-0.5 rounded-full border border-[var(--gz-border-strong)] bg-[var(--gz-surface)] px-1 py-0.5 shadow-lg ${
-              mine ? 'right-1.5' : 'left-1.5'
-            }`}
+            className="reply-actions reply-actions-in absolute -top-3.5 right-1.5 z-20 flex shrink-0 items-center gap-0.5 rounded-full border border-[var(--gz-border-strong)] bg-[var(--gz-surface)] px-1 py-0.5 shadow-lg"
           >
             <button
               type="button"
@@ -207,8 +206,11 @@ export default function MessageThread({
           </div>
         ) : null;
 
-        const ytId = message.text ? youtubeVideoId(message.text.trim()) : null;
-        const giphyUrl = !ytId && message.text ? giphyUrlFromText(message.text.trim()) : null;
+        const ytParsed = message.text ? parseYouTubeShare(message.text.trim()) : { videoId: null, playlistId: null };
+        const ytId = ytParsed.videoId;
+        const ytPlaylistId = ytParsed.playlistId;
+        const hasYt = Boolean(ytId || ytPlaylistId);
+        const giphyUrl = !hasYt && message.text ? giphyUrlFromText(message.text.trim()) : null;
         const isAnonymous = Boolean(message.anonymous);
         const displaySenderName = isAnonymous
           ? message.anonymousAuthorUsername
@@ -389,19 +391,33 @@ export default function MessageThread({
                   )}
                   {!message.effect &&
                     message.text &&
-                    (ytId ? (
+                    (hasYt ? (
                       <button
                         type="button"
-                        onClick={() => onPreviewYouTube({ videoId: ytId, title: 'YouTube video' })}
+                        onClick={() =>
+                          onPreviewYouTube({
+                            videoId: ytId || '',
+                            ...(ytPlaylistId ? { playlistId: ytPlaylistId } : {}),
+                            title: ytPlaylistId && !ytId ? 'YouTube playlist' : ytPlaylistId ? 'YouTube video + playlist' : 'YouTube video',
+                          })
+                        }
                         className="youtube-link-card mt-1 flex w-[min(68vw,280px)] items-center gap-3 overflow-hidden rounded-xl border border-current/10 bg-black/[.06] p-2 text-left"
                       >
-                        <img
-                          src={`https://i.ytimg.com/vi/${ytId}/mqdefault.jpg`}
-                          alt=""
-                          className="aspect-video w-24 rounded-lg object-cover"
-                        />
+                        {ytId ? (
+                          <img
+                            src={`https://i.ytimg.com/vi/${ytId}/mqdefault.jpg`}
+                            alt=""
+                            className="aspect-video w-24 rounded-lg object-cover"
+                          />
+                        ) : (
+                          <span className="grid aspect-video w-24 shrink-0 place-items-center rounded-lg bg-red-500/20 text-red-400">
+                            <Play className="h-5 w-5" />
+                          </span>
+                        )}
                         <span className="min-w-0 flex-1">
-                          <span className="block text-[11px] font-semibold">YouTube video</span>
+                          <span className="block text-[11px] font-semibold">
+                            {ytPlaylistId && !ytId ? 'YouTube playlist' : ytPlaylistId ? 'YouTube playlist video' : 'YouTube video'}
+                          </span>
                           <span className="mt-1 block truncate text-[9px] opacity-70">Tap to preview · {message.text.trim()}</span>
                         </span>
                         <Play className="h-4 w-4 shrink-0" />
@@ -498,24 +514,12 @@ export default function MessageThread({
                         </button>
                       );
                     }
-                    return activeAudioId === message.id ? (
-                      <audio
-                        className="mt-1 h-9 max-w-[220px]"
-                        controls
+                    return (
+                      <VoiceMessagePlayer
                         src={mediaSrc}
-                        aria-label="Voice message"
+                        isActive={activeAudioId === message.id}
+                        onActivate={() => onActivateAudio(message.id)}
                       />
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => onActivateAudio(message.id)}
-                        className="mt-1 flex h-9 max-w-[220px] items-center gap-2 rounded-full border border-current/15 bg-black/[.08] px-3 text-[10px]"
-                        aria-label="Listen to voice message"
-                      >
-                        <AudioLines className="h-4 w-4" />
-                        Tap to listen
-                        <span className="max-w-24 truncate opacity-70">{media.name}</span>
-                      </button>
                     );
                   })()}
                 </div>

@@ -582,7 +582,16 @@ export default function LiveRoomWorkspace({
         const nextIceState = pc.iceConnectionState;
         setPeerIceStates(current => ({ ...current, [remoteUserId]: nextIceState }));
         if (nextIceState === 'connected' || nextIceState === 'completed') {
-          setMediaError(prev => (prev.includes('P2P connection blocked') ? '' : prev));
+          setMediaError(prev => (prev.includes('P2P') ? '' : prev));
+        }
+        if (nextIceState === 'checking' && !hasTurnRef.current) {
+          window.setTimeout(() => {
+            if (pcMapRef.current.get(remoteUserId) === pc && pc.iceConnectionState === 'checking') {
+              setMediaError(
+                'Direct P2P ICE checking is blocked across networks/NAT. Add TURN credentials (CLOUDFLARE_TURN_*, METERED_TURN_*, or TURN_URL) in env.'
+              );
+            }
+          }, 7000);
         }
         if (nextIceState === 'failed') {
           if (!hasTurnRef.current) {
@@ -638,6 +647,22 @@ export default function LiveRoomWorkspace({
             // Ignore negotiation race; peer will retry if needed.
           }
         })();
+      } else {
+        // If no offer arrives within 2.5s (e.g. one-sided reconnect), ask offerer to send a fresh offer.
+        window.setTimeout(() => {
+          if (
+            pcMapRef.current.get(remoteUserId) === pc &&
+            pc.signalingState === 'stable' &&
+            !pc.remoteDescription
+          ) {
+            sendWs({
+              type: 'rtc:signal',
+              roomId: room.id,
+              targetSocketId: remoteUserId,
+              signal: { type: 'renegotiate' },
+            });
+          }
+        }, 2500);
       }
 
       return pc;
@@ -678,7 +703,7 @@ export default function LiveRoomWorkspace({
     (
       fromUserId: string,
       signal: {
-        type: 'offer' | 'answer' | 'ice' | 'ice-batch';
+        type: 'offer' | 'answer' | 'ice' | 'ice-batch' | 'renegotiate';
         sdp?: RTCSessionDescriptionInit;
         candidate?: RTCIceCandidateInit;
         candidates?: RTCIceCandidateInit[];
@@ -702,7 +727,19 @@ export default function LiveRoomWorkspace({
           };
 
           try {
-            if (signal.type === 'offer' && signal.sdp) {
+            if (signal.type === 'renegotiate' && user.id < fromUserId) {
+              if (pc.signalingState !== 'stable') {
+                await pc.setLocalDescription({ type: 'rollback' });
+              }
+              const offer = await pc.createOffer({ iceRestart: Boolean(pc.remoteDescription) });
+              await pc.setLocalDescription(offer);
+              sendWs({
+                type: 'rtc:signal',
+                roomId: room.id,
+                targetSocketId: fromUserId,
+                signal: { type: 'offer', sdp: pc.localDescription! },
+              });
+            } else if (signal.type === 'offer' && signal.sdp) {
               if (pc.signalingState !== 'stable') {
                 await pc.setLocalDescription({ type: 'rollback' });
               }
@@ -768,7 +805,7 @@ export default function LiveRoomWorkspace({
         .catch(() => {});
       signalChainRef.current.set(fromUserId, nextChain);
     },
-    [createPeerConnection, room.id, sendWs]
+    [createPeerConnection, room.id, sendWs, user.id]
   );
 
   // Cross-instance HTTP live signaling (guarantees peers, WebRTC, YT sync & whiteboard across serverless instances)
@@ -856,7 +893,7 @@ export default function LiveRoomWorkspace({
               handleRtcSignal(
                 ev.fromUserId,
                 ev.payload as {
-                  type: 'offer' | 'answer' | 'ice' | 'ice-batch';
+                  type: 'offer' | 'answer' | 'ice' | 'ice-batch' | 'renegotiate';
                   sdp?: RTCSessionDescriptionInit;
                   candidate?: RTCIceCandidateInit;
                   candidates?: RTCIceCandidateInit[];
@@ -1525,13 +1562,15 @@ export default function LiveRoomWorkspace({
                     <div>
                       <p className="text-xs font-semibold text-[#f3edf8]">{tile.username}</p>
                       <p className="mt-0.5 text-[10px] text-[#a79ab6]">
-                        {!tile.isSelf && (peerIceStates[tile.userId] === 'checking' || peerIceStates[tile.userId] === 'new')
-                          ? 'Connecting…'
-                          : !tile.isSelf && peerIceStates[tile.userId] === 'failed'
-                            ? 'NAT blocked'
-                            : tile.audio
-                              ? 'Speaking / Live'
-                              : 'Muted'}
+                        {!tile.isSelf && peerIceStates[tile.userId] === 'new'
+                          ? 'Signaling…'
+                          : !tile.isSelf && peerIceStates[tile.userId] === 'checking'
+                            ? 'ICE checking…'
+                            : !tile.isSelf && peerIceStates[tile.userId] === 'failed'
+                              ? 'NAT blocked'
+                              : tile.audio
+                                ? 'Speaking / Live'
+                                : 'Muted'}
                       </p>
                     </div>
                   </div>
@@ -1588,8 +1627,11 @@ export default function LiveRoomWorkspace({
                       <span className="flex items-center gap-1.5 truncate font-medium">
                         <Users className="h-3 w-3 text-[var(--gz-accent-3)]" />
                         {tile.username}
-                        {!tile.isSelf && (peerIceStates[tile.userId] === 'checking' || peerIceStates[tile.userId] === 'new') && (
-                          <span className="rounded bg-white/15 px-1.5 py-0.5 text-[9px] text-white/85">Connecting…</span>
+                        {!tile.isSelf && peerIceStates[tile.userId] === 'new' && (
+                          <span className="rounded bg-white/15 px-1.5 py-0.5 text-[9px] text-white/85">Signaling…</span>
+                        )}
+                        {!tile.isSelf && peerIceStates[tile.userId] === 'checking' && (
+                          <span className="rounded bg-white/15 px-1.5 py-0.5 text-[9px] text-white/85">ICE checking…</span>
                         )}
                         {!tile.isSelf && peerIceStates[tile.userId] === 'failed' && (
                           <span className="rounded bg-rose-500/30 px-1.5 py-0.5 text-[9px] text-rose-200">NAT blocked</span>

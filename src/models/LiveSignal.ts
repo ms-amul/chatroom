@@ -40,7 +40,7 @@ export interface ILiveSignalEvent extends Document {
   fromUserId: string;
   fromUsername: string;
   targetSocketId: string | null;
-  type: 'rtc:signal' | 'watch:sync' | 'live:bubble' | 'wb:event' | 'wb:toggle';
+  type: 'rtc:signal' | 'watch:sync' | 'live:bubble' | 'wb:event' | 'wb:toggle' | 'game:state' | 'game:action';
   payload: unknown;
   createdAt: Date;
   expiresAt: Date;
@@ -55,7 +55,7 @@ const LiveSignalEventSchema = new Schema<ILiveSignalEvent>(
     targetSocketId: { type: String, default: null },
     type: {
       type: String,
-      enum: ['rtc:signal', 'watch:sync', 'live:bubble', 'wb:event', 'wb:toggle'],
+      enum: ['rtc:signal', 'watch:sync', 'live:bubble', 'wb:event', 'wb:toggle', 'game:state', 'game:action'],
       required: true,
     },
     payload: { type: Schema.Types.Mixed, required: true },

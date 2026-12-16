@@ -163,7 +163,9 @@ export async function POST(request: NextRequest) {
       action === 'watch:sync' ||
       action === 'live:bubble' ||
       action === 'wb:event' ||
-      action === 'wb:toggle'
+      action === 'wb:toggle' ||
+      action === 'game:state' ||
+      action === 'game:action'
     ) {
       const targetSocketId =
         typeof body.targetSocketId === 'string' && SOCKET_ID_RE.test(body.targetSocketId)

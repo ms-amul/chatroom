@@ -51,6 +51,7 @@ export interface LiveMedia {
 
 export interface SharedYouTube {
   videoId: string;
+  playlistId?: string;
   title: string;
 }
 
@@ -237,7 +238,7 @@ export function RoomGlyph({ icon, className = 'h-4 w-4' }: { icon: RoomIconKey; 
   return <Icon className={className} aria-hidden="true" />;
 }
 
-export function youtubeVideoId(value: string): string | null {
+export function parseYouTubeShare(value: string): { videoId: string | null; playlistId: string | null } {
   try {
     const url = new URL(value.trim());
     const host = url.hostname.toLowerCase().replace(/^www\./, '');
@@ -246,11 +247,32 @@ export function youtubeVideoId(value: string): string | null {
     else if (host === 'youtube.com' || host === 'm.youtube.com' || host === 'music.youtube.com') {
       if (url.pathname === '/watch') id = url.searchParams.get('v') || '';
       else id = url.pathname.match(/^\/(?:shorts|embed|live)\/([^/?]+)/)?.[1] || '';
+    } else {
+      return { videoId: null, playlistId: null };
     }
-    return /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
+    const videoId = /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
+    const rawList = url.searchParams.get('list') || '';
+    const playlistId = /^[A-Za-z0-9_-]{10,64}$/.test(rawList) ? rawList : null;
+    return { videoId, playlistId };
   } catch {
-    return null;
+    return { videoId: null, playlistId: null };
   }
+}
+
+export function youtubeVideoId(value: string): string | null {
+  return parseYouTubeShare(value).videoId;
+}
+
+export function youtubeEmbedUrl(
+  share: { videoId?: string; playlistId?: string },
+  options: { autoplay?: boolean; origin?: string } = {}
+): string {
+  const params = new URLSearchParams({ playsinline: '1', rel: '0', enablejsapi: '1' });
+  if (options.autoplay) params.set('autoplay', '1');
+  if (options.origin) params.set('origin', options.origin);
+  if (share.playlistId) params.set('list', share.playlistId);
+  const path = share.videoId ? share.videoId : 'videoseries';
+  return `https://www.youtube-nocookie.com/embed/${path}?${params.toString()}`;
 }
 
 export function giphyUrlFromText(value: string): string | null {

@@ -36,7 +36,7 @@ import NotificationBell from './chat/NotificationBell';
 import RoomWorkspace from './chat/RoomWorkspace';
 import {
   CHAT_EFFECTS,
-  youtubeVideoId,
+  parseYouTubeShare,
   type ActiveScreenEffect,
   type ChatMessage,
   type ChatRoomInfo,
@@ -2464,9 +2464,13 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
     };
   };
 
-  const shareYoutubeVideo = async (videoId: string) => {
-    if (!videoId) return;
-    const url = `https://youtu.be/${videoId}`;
+  const shareYoutubeVideo = async (video: SharedYouTube) => {
+    if (!video.videoId && !video.playlistId) return;
+    const url = video.videoId
+      ? video.playlistId
+        ? `https://www.youtube.com/watch?v=${video.videoId}&list=${video.playlistId}`
+        : `https://youtu.be/${video.videoId}`
+      : `https://www.youtube.com/playlist?list=${video.playlistId}`;
     await sendMessageText(url);
     setYoutubeModalOpen(false);
     setYoutubePreview(null);
@@ -2476,8 +2480,14 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
   };
 
   const shareYoutubeLink = async () => {
-    const videoId = youtubeVideoId(youtubeUrlDraft);
-    if (videoId) await shareYoutubeVideo(videoId);
+    const parsed = parseYouTubeShare(youtubeUrlDraft);
+    if (parsed.videoId || parsed.playlistId) {
+      await shareYoutubeVideo({
+        videoId: parsed.videoId || '',
+        ...(parsed.playlistId ? { playlistId: parsed.playlistId } : {}),
+        title: parsed.playlistId && !parsed.videoId ? 'YouTube playlist' : 'YouTube video',
+      });
+    }
   };
 
   const handleGameMove = useCallback(
@@ -3422,7 +3432,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       {youtubePreview && (
         <YouTubePreviewModal
           video={youtubePreview}
-          onShare={videoId => void shareYoutubeVideo(videoId)}
+          onShare={video => void shareYoutubeVideo(video)}
           onPlayFloating={playYoutube}
           onClose={() => setYoutubePreview(null)}
         />

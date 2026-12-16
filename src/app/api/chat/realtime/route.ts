@@ -647,6 +647,25 @@ export async function GET(request: NextRequest) {
         return;
       }
 
+      if ((message.type === 'game:state' || message.type === 'game:action') && typeof message.roomId === 'string' && message.payload) {
+        const roomPeers = liveRooms.get(message.roomId);
+        if (!roomPeers) return;
+        for (const [peerSocketId] of roomPeers) {
+          if (peerSocketId === socketId) continue;
+          const target = localPeers.get(peerSocketId);
+          if (target) {
+            send(target.socket, {
+              type: message.type,
+              roomId: message.roomId,
+              fromUserId: user.id,
+              fromUsername: user.username,
+              payload: message.payload,
+            });
+          }
+        }
+        return;
+      }
+
       if (message.type === 'wb:event' && typeof message.roomId === 'string' && message.event) {
         const roomPeers = liveRooms.get(message.roomId);
         if (!roomPeers) return;

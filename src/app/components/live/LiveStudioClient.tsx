@@ -7,11 +7,15 @@ import { useRouter } from 'next/navigation';
 import {
   ArrowLeft,
   ArrowRight,
+  Dices,
+  Layers,
   Link2,
   MessageCircle,
   Mic,
   PenTool,
+  Rocket,
   Search,
+  Sparkles,
   Tv,
   Users,
   Video,
@@ -22,18 +26,52 @@ import InitialLoader from '@/app/components/InitialLoader';
 import UserAvatar from '@/app/components/UserAvatar';
 import CollaborativeWhiteboard, { type WhiteboardEvent } from '@/app/components/chat/CollaborativeWhiteboard';
 import LiveRoomWorkspace from '@/app/components/chat/LiveRoomWorkspace';
+import type { LiveGameMode } from '@/app/components/live/LiveGameWorkspace';
 import type { ChatRoomInfo, Contact } from '@/app/components/chat/types';
 
 const AuthPanel = dynamic(() => import('@/app/components/AuthPanel'), {
   loading: () => <InitialLoader label="Preparing sign in" />,
 });
+const LiveGameWorkspace = dynamic(() => import('@/app/components/live/LiveGameWorkspace'), {
+  loading: () => <InitialLoader label="Loading live game arena" />,
+});
 
-export type LiveMode = 'watch' | 'video' | 'voice' | 'whiteboard';
+export type LiveMode = 'watch' | 'video' | 'voice' | 'whiteboard' | 'uno' | 'ludo' | 'space' | 'snakes';
 
 const MODE_META: Record<
   LiveMode,
   { label: string; subtitle: string; icon: typeof Tv; roomType: 'watch' | 'video' | 'voice' }
 > = {
+  uno: {
+    label: 'Full UNO (2–4P)',
+    subtitle: 'Wild +4, Reverse, Skip, UNO! shout & live bubble chat',
+    icon: Layers,
+    roomType: 'watch',
+  },
+  ludo: {
+    label: 'Classic Ludo (2–4P)',
+    subtitle: 'Full 4-token board, captures, safe stars & animated dice',
+    icon: Dices,
+    roomType: 'watch',
+  },
+  space: {
+    label: 'Space Fighter',
+    subtitle: '60fps 2D starfighter arena with touch joystick & lasers',
+    icon: Rocket,
+    roomType: 'watch',
+  },
+  snakes: {
+    label: 'Snakes & Ladders',
+    subtitle: 'Classic 10×10 climb & slide race for 2–4 players',
+    icon: Sparkles,
+    roomType: 'watch',
+  },
+  whiteboard: {
+    label: 'Whiteboard',
+    subtitle: 'Collaborative touch & desktop canvas with zero saved history',
+    icon: PenTool,
+    roomType: 'video',
+  },
   watch: {
     label: 'Watch Party',
     subtitle: 'Synced YouTube, screen share & live expiring reaction bubbles',
@@ -52,26 +90,39 @@ const MODE_META: Record<
     icon: Mic,
     roomType: 'voice',
   },
-  whiteboard: {
-    label: 'Whiteboard',
-    subtitle: 'Collaborative touch & desktop canvas with zero saved history',
-    icon: PenTool,
-    roomType: 'video',
-  },
 };
 
 function inferModeFromCode(roomCode?: string, fallback?: string | null): LiveMode {
   if (roomCode) {
+    if (roomCode.startsWith('u-')) return 'uno';
+    if (roomCode.startsWith('l-')) return 'ludo';
+    if (roomCode.startsWith('s-')) return 'space';
+    if (roomCode.startsWith('k-')) return 'snakes';
     if (roomCode.startsWith('w-')) return 'watch';
     if (roomCode.startsWith('v-')) return 'video';
     if (roomCode.startsWith('a-')) return 'voice';
     if (roomCode.startsWith('b-')) return 'whiteboard';
   }
-  if (fallback === 'video' || fallback === 'voice' || fallback === 'whiteboard' || fallback === 'watch') return fallback;
-  return 'watch';
+  if (
+    fallback === 'video' ||
+    fallback === 'voice' ||
+    fallback === 'whiteboard' ||
+    fallback === 'watch' ||
+    fallback === 'uno' ||
+    fallback === 'ludo' ||
+    fallback === 'space' ||
+    fallback === 'snakes'
+  ) {
+    return fallback;
+  }
+  return 'uno';
 }
 
 const MODE_PREFIX: Record<LiveMode, string> = {
+  uno: 'u',
+  ludo: 'l',
+  space: 's',
+  snakes: 'k',
   watch: 'w',
   video: 'v',
   voice: 'a',
@@ -510,21 +561,32 @@ export default function LiveStudioClient({
               const info = MODE_META[key];
               const Icon = info.icon;
               const active = selectedLobbyMode === key;
+              const requiresTurn = key === 'watch' || key === 'video' || key === 'voice';
               return (
                 <div
                   key={key}
                   onClick={() => setSelectedLobbyMode(key)}
                   className={`ios-glass-tile flex cursor-pointer flex-col justify-between gap-3 rounded-2xl p-4 ${
                     active ? 'ring-1 ring-[var(--gz-accent-1)]' : ''
-                  }`}
+                  } ${requiresTurn ? 'opacity-85' : ''}`}
                 >
                   <div className="flex items-start gap-3">
                     <span className="gz-accent-soft grid h-9 w-9 shrink-0 place-items-center rounded-xl border">
                       <Icon className="h-4 w-4" />
                     </span>
-                    <div>
-                      <h2 className="text-sm font-semibold">{info.label}</h2>
-                      <p className="mt-0.5 text-[11px] leading-4 text-[#95a0c4]">{info.subtitle}</p>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center justify-between gap-1.5">
+                        <h2 className="text-sm font-semibold">{info.label}</h2>
+                        {requiresTurn && (
+                          <span className="rounded-full border border-amber-400/35 bg-amber-500/15 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-400">
+                            Unavailable
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-0.5 text-[11px] leading-4 text-[#95a0c4]">
+                        {info.subtitle}
+                        {requiresTurn ? ' · Requires TURN server for cross-network relay' : ''}
+                      </p>
                     </div>
                   </div>
                   <button
@@ -639,6 +701,16 @@ export default function LiveStudioClient({
               }}
             />
           </div>
+        ) : mode === 'uno' || mode === 'ludo' || mode === 'space' || mode === 'snakes' ? (
+          <LiveGameWorkspace
+            roomCode={roomCode}
+            gameMode={mode as LiveGameMode}
+            user={user}
+            socket={socket}
+            token={token}
+            onOpenInvite={() => setInviteOpen(open => !open)}
+            onShareRoom={() => void handleShareRoom()}
+          />
         ) : (
           <LiveRoomWorkspace
             room={virtualRoom}

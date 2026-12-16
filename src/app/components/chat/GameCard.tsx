@@ -4,6 +4,7 @@ import dynamic from 'next/dynamic';
 import { memo, useEffect, useRef, useState } from 'react';
 import { Dices } from 'lucide-react';
 import { isGameFinished, type ChatGameState } from '@/lib/games';
+import { playGameSound } from '@/lib/soundEngine';
 import type { GameOutcome } from './games/GameResultOverlay';
 
 const GameResultOverlay = dynamic(() => import('./games/GameResultOverlay'), { loading: () => null });
@@ -47,13 +48,7 @@ const GameCard = memo(function GameCard({
     if (finished && !wasFinishedRef.current && game.kind !== 'dice' && game.kind !== 'coin') {
       const outcome: GameOutcome = game.draw ? 'draw' : game.winnerId === currentUserId ? 'win' : 'lose';
       setResultOutcome(outcome);
-      try {
-        const audio = new Audio(`/audio/game-${outcome}.wav`);
-        audio.volume = 0.6;
-        void audio.play().catch(() => {});
-      } catch {
-        // Ignore audio playback errors when blocked.
-      }
+      playGameSound(outcome);
     }
     wasFinishedRef.current = finished;
   }, [currentUserId, finished, game.draw, game.kind, game.winnerId]);

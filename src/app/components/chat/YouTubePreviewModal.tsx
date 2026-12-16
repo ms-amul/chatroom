@@ -1,11 +1,11 @@
 'use client';
 
 import { CirclePlay as Youtube, Play, X } from 'lucide-react';
-import type { SharedYouTube } from './types';
+import { youtubeEmbedUrl, type SharedYouTube } from './types';
 
 interface YouTubePreviewModalProps {
   video: SharedYouTube;
-  onShare: (videoId: string) => void;
+  onShare: (video: SharedYouTube) => void;
   onPlayFloating: (video: SharedYouTube) => void;
   onClose: () => void;
 }
@@ -44,14 +44,14 @@ export default function YouTubePreviewModal({
         <div className="aspect-video bg-black">
           <iframe
             className="h-full w-full"
-            src={`https://www.youtube-nocookie.com/embed/${video.videoId}?playsinline=1&rel=0`}
+            src={youtubeEmbedUrl(video)}
             title="YouTube video preview"
             allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; web-share"
             allowFullScreen
           />
         </div>
         <footer className="flex flex-wrap justify-end gap-2 p-4">
-          <button onClick={() => onShare(video.videoId)} className="h-9 rounded-xl border border-white/[.1] px-3 text-[11px] text-[#d4cdc4]">
+          <button onClick={() => onShare(video)} className="h-9 rounded-xl border border-white/[.1] px-3 text-[11px] text-[#d4cdc4]">
             Share to chat
           </button>
           <button
