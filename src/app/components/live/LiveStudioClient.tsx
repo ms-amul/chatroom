@@ -51,8 +51,8 @@ const MODE_META: Record<
   { label: string; subtitle: string; icon: typeof Tv; roomType: 'watch' | 'video' | 'voice' }
 > = {
   uno: {
-    label: 'Full UNO (2–6P)',
-    subtitle: 'Wild +4, Reverse, Skip, UNO! Catch penalty & live bubble chat',
+    label: 'Full UNO (2–12P)',
+    subtitle: '2–12 players · Classic, No Mercy stacking & custom powers',
     icon: Layers,
     roomType: 'watch',
   },
@@ -728,6 +728,7 @@ export default function LiveStudioClient({
             roomCode={roomCode}
             gameMode={mode as LiveGameMode}
             user={user}
+            contacts={contacts}
             socket={socket}
             token={token}
             onOpenInvite={() => setInviteOpen(open => !open)}

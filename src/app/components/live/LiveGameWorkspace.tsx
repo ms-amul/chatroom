@@ -5,14 +5,17 @@ import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { MessageSquare, RotateCcw, Send, Settings, Share2, Users } from 'lucide-react';
 import type { ChatroomUser } from '@/app/components/AuthPanel';
+import type { Contact } from '@/app/components/chat/types';
 import { bindAudioUnlockOnce } from '@/lib/soundEngine';
 import {
+  UNO_PRESETS,
   createInitialLiveLudo,
   createInitialLiveSnakes,
   createInitialLiveUno,
   type LiveLudoState,
   type LiveSnakesState,
   type LiveUnoState,
+  type UnoModeConfig,
 } from '@/lib/liveGameInit';
 import type { SpaceSyncPayload } from './games/LiveSpaceFighter';
 import type { GameToastEvent } from './games/LiveGameToast';
@@ -39,6 +42,7 @@ export default function LiveGameWorkspace({
   roomCode,
   gameMode,
   user,
+  contacts = [],
   socket,
   token,
   onOpenInvite,
@@ -47,6 +51,7 @@ export default function LiveGameWorkspace({
   roomCode: string;
   gameMode: LiveGameMode;
   user: ChatroomUser;
+  contacts?: Contact[];
   socket: WebSocket | null;
   token: string | null;
   onOpenInvite: () => void;
@@ -54,6 +59,7 @@ export default function LiveGameWorkspace({
 }) {
   const [peers, setPeers] = useState<Array<{ userId: string; username: string }>>([]);
   const [hostUserId, setHostUserId] = useState<string>(user.id);
+  const [unoConfig, setUnoConfig] = useState<UnoModeConfig>(() => UNO_PRESETS.classic);
   const [unoState, setUnoState] = useState<LiveUnoState | null>(null);
   const [ludoState, setLudoState] = useState<LiveLudoState | null>(null);
   const [snakesState, setSnakesState] = useState<LiveSnakesState | null>(null);
@@ -75,13 +81,62 @@ export default function LiveGameWorkspace({
   }, []);
 
   const allPlayers = useMemo(() => {
-    const map = new Map<string, { userId: string; username: string }>();
-    map.set(user.id, { userId: user.id, username: user.username });
+    const contactMap = new Map(contacts.map(c => [c.id, c]));
+    const map = new Map<
+      string,
+      { userId: string; username: string; profileImage?: string | null; gender?: string | null }
+    >();
+    map.set(user.id, {
+      userId: user.id,
+      username: user.username,
+      profileImage: user.profileImage,
+      gender: user.gender,
+    });
     for (const p of peers) {
-      map.set(p.userId, { userId: p.userId, username: p.username });
+      const contact = contactMap.get(p.userId);
+      map.set(p.userId, {
+        userId: p.userId,
+        username: p.username,
+        profileImage: contact?.profileImage,
+        gender: contact?.gender,
+      });
     }
-    return [...map.values()].sort((a, b) => a.userId.localeCompare(b.userId));
-  }, [peers, user.id, user.username]);
+    return [...map.values()].sort((a, b) => {
+      if (a.userId === hostUserId) return -1;
+      if (b.userId === hostUserId) return 1;
+      return a.userId.localeCompare(b.userId);
+    });
+  }, [contacts, hostUserId, peers, user.gender, user.id, user.profileImage, user.username]);
+
+  const setPeersIfChanged = useCallback((nextPeers: Array<{ userId: string; username: string }>) => {
+    setPeers(cur => {
+      if (
+        cur.length === nextPeers.length &&
+        cur.every((item, idx) => item.userId === nextPeers[idx]?.userId && item.username === nextPeers[idx]?.username)
+      ) {
+        return cur;
+      }
+      return nextPeers;
+    });
+  }, []);
+
+  const applyUnoState = useCallback((next: LiveUnoState | null) => {
+    if (!next || !next.started) {
+      setUnoState(null);
+      return;
+    }
+    if (next.config) {
+      setUnoConfig(curCfg =>
+        JSON.stringify(curCfg) === JSON.stringify(next.config) ? curCfg : next.config
+      );
+    }
+    setUnoState(cur => {
+      if (!cur || !cur.started || cur.matchId !== next.matchId) return next;
+      const nextRev = next.rev ?? 1;
+      const curRev = cur.rev ?? 1;
+      return nextRev > curRev ? next : cur;
+    });
+  }, []);
 
   const sendSignal = useCallback(
     (type: 'game:state' | 'game:action' | 'live:bubble', payload: unknown) => {
@@ -110,15 +165,18 @@ export default function LiveGameWorkspace({
   );
 
   const pushBubble = useCallback((bubble: LiveBubbleItem) => {
-    setBubbles(cur => [...cur.slice(-10), bubble]);
+    setBubbles(cur => {
+      if (cur.some(item => item.id === bubble.id)) return cur;
+      return [...cur.slice(-10), bubble];
+    });
     window.setTimeout(() => {
       setBubbles(cur => cur.filter(item => item.id !== bubble.id));
     }, 5200);
   }, []);
 
   const effectiveUnoState = useMemo(
-    () => (unoState && unoState.started ? unoState : createInitialLiveUno(allPlayers)),
-    [allPlayers, unoState]
+    () => (unoState && unoState.started ? unoState : createInitialLiveUno(allPlayers, unoConfig)),
+    [allPlayers, unoConfig, unoState]
   );
   const effectiveLudoState = useMemo(
     () => (ludoState && ludoState.started ? ludoState : createInitialLiveLudo(allPlayers)),
@@ -213,16 +271,19 @@ export default function LiveGameWorkspace({
         };
         if (data.serverTime) httpSinceRef.current = data.serverTime;
         if (typeof data.hostUserId === 'string' && data.hostUserId) setHostUserId(data.hostUserId);
-        if (Array.isArray(data.peers)) setPeers(data.peers);
+        if (Array.isArray(data.peers)) setPeersIfChanged(data.peers);
         if (Array.isArray(data.events)) {
           for (const ev of data.events) {
             if (httpSeenIdsRef.current.has(ev.id)) continue;
             httpSeenIdsRef.current.add(ev.id);
             if (ev.type === 'game:state' && ev.payload && typeof ev.payload === 'object') {
-              const p = ev.payload as { gameMode?: string; state?: unknown };
+              const p = ev.payload as { gameMode?: string; configOnly?: boolean; unoConfig?: UnoModeConfig; state?: unknown };
               if (p.gameMode === 'uno') {
-                const next = (p.state as LiveUnoState | null) ?? null;
-                setUnoState(next && next.started ? next : null);
+                if (p.configOnly && p.unoConfig) {
+                  setUnoConfig(p.unoConfig);
+                } else {
+                  applyUnoState((p.state as LiveUnoState | null) ?? null);
+                }
               } else if (p.gameMode === 'ludo') {
                 const next = (p.state as LiveLudoState | null) ?? null;
                 setLudoState(next && next.started ? next : null);
@@ -257,12 +318,14 @@ export default function LiveGameWorkspace({
     };
 
     void pollOnce();
-    const timer = window.setInterval(() => void pollOnce(), gameMode === 'space' ? 220 : 650);
+    const pollDelay =
+      gameMode === 'space' ? 220 : socket?.readyState === WebSocket.OPEN ? 900 : 550;
+    const timer = window.setInterval(() => void pollOnce(), pollDelay);
     return () => {
       active = false;
       window.clearInterval(timer);
     };
-  }, [gameMode, pushBubble, roomCode, token, user.id]);
+  }, [applyUnoState, gameMode, pushBubble, roomCode, setPeersIfChanged, socket, token, user.id]);
 
   // WebSocket listener when available
   useEffect(() => {
@@ -276,17 +339,20 @@ export default function LiveGameWorkspace({
       }
       if (msg.roomId !== roomCode) return;
       if (msg.type === 'live:peers' && Array.isArray(msg.peers)) {
-        setPeers(msg.peers as Array<{ userId: string; username: string }>);
+        setPeersIfChanged(msg.peers as Array<{ userId: string; username: string }>);
       } else if (msg.type === 'live:peer-joined' && msg.peer) {
         const joined = msg.peer as { userId: string; username: string };
         setPeers(cur => (cur.some(p => p.userId === joined.userId) ? cur : [...cur, joined]));
       } else if (msg.type === 'live:peer-left' && typeof msg.userId === 'string') {
         setPeers(cur => cur.filter(p => p.userId !== msg.userId));
       } else if (msg.type === 'game:state' && msg.payload && typeof msg.payload === 'object') {
-        const p = msg.payload as { gameMode?: string; state?: unknown };
+        const p = msg.payload as { gameMode?: string; configOnly?: boolean; unoConfig?: UnoModeConfig; state?: unknown };
         if (p.gameMode === 'uno') {
-          const next = (p.state as LiveUnoState | null) ?? null;
-          setUnoState(next && next.started ? next : null);
+          if (p.configOnly && p.unoConfig) {
+            setUnoConfig(p.unoConfig);
+          } else {
+            applyUnoState((p.state as LiveUnoState | null) ?? null);
+          }
         } else if (p.gameMode === 'ludo') {
           const next = (p.state as LiveLudoState | null) ?? null;
           setLudoState(next && next.started ? next : null);
@@ -321,7 +387,7 @@ export default function LiveGameWorkspace({
     return () => {
       socket.removeEventListener('message', onMessage);
     };
-  }, [pushBubble, roomCode, socket, user.id]);
+  }, [applyUnoState, pushBubble, roomCode, setPeersIfChanged, socket, user.id]);
 
   const sendBubble = (text: string, emoji?: string) => {
     const clean = text.trim();
@@ -338,10 +404,17 @@ export default function LiveGameWorkspace({
     setBubbleDraft('');
   };
 
+  const handleChangeUnoConfig = (nextConfig: UnoModeConfig) => {
+    setUnoConfig(nextConfig);
+    if (hostUserId === user.id) {
+      sendSignal('game:state', { gameMode: 'uno', configOnly: true, unoConfig: nextConfig });
+    }
+  };
+
   const handleStartMatch = () => {
     if (hostUserId !== user.id || allPlayers.length < 2) return;
     if (gameMode === 'uno') {
-      const next = createInitialLiveUno(allPlayers);
+      const next = createInitialLiveUno(allPlayers, unoConfig);
       setUnoState(next);
       sendSignal('game:state', { gameMode: 'uno', state: next });
     } else if (gameMode === 'ludo') {
@@ -379,7 +452,7 @@ export default function LiveGameWorkspace({
 
   const handleRestart = () => {
     if (gameMode === 'uno') {
-      const next = createInitialLiveUno(allPlayers);
+      const next = createInitialLiveUno(allPlayers, unoConfig);
       setUnoState(next);
       sendSignal('game:state', { gameMode: 'uno', state: next });
     } else if (gameMode === 'ludo') {
@@ -432,6 +505,8 @@ export default function LiveGameWorkspace({
             players={allPlayers}
             currentUserId={user.id}
             hostUserId={hostUserId}
+            unoConfig={unoConfig}
+            onChangeUnoConfig={handleChangeUnoConfig}
             onStartMatch={handleStartMatch}
             onOpenInvite={onOpenInvite}
             onShareRoom={onShareRoom}

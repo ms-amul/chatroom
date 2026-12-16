@@ -171,7 +171,7 @@ export default function MessageThread({
         const actionControls = isSelected ? (
           <div
             onClick={event => event.stopPropagation()}
-            className={`reply-actions reply-actions-in absolute bottom-full z-40 mb-1.5 flex shrink-0 items-center gap-0.5 rounded-full p-1 ${
+            className={`reply-actions reply-actions-in absolute bottom-full z-50 mb-1.5 flex shrink-0 items-center gap-0.5 rounded-xl border border-[var(--accent)] bg-[var(--surface-elevated)] p-1 shadow-2xl ${
               mine ? 'right-0' : 'left-0'
             }`}
           >
@@ -186,10 +186,9 @@ export default function MessageThread({
               }
               aria-label="Reply to message"
               title="Reply"
-              className="inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[11px] font-medium transition-colors hover:bg-[var(--accent-soft)] hover:text-[var(--accent-text)]"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-lg transition-colors hover:bg-[var(--accent-soft)] hover:text-[var(--accent-text)]"
             >
               <CornerUpLeft className="h-3.5 w-3.5 text-[var(--accent-text)]" />
-              <span>Reply</span>
             </button>
             {canDelete && (
               <>
@@ -200,14 +199,13 @@ export default function MessageThread({
                   onClick={() => onDeleteMessage(message)}
                   aria-label="Delete message"
                   title="Delete message"
-                  className="inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[11px] font-medium text-[var(--danger)] transition-colors hover:bg-[var(--danger)]/15 disabled:opacity-40"
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-[var(--danger)] transition-colors hover:bg-[var(--danger)]/15 disabled:opacity-40"
                 >
                   {deletingMessageId === message.id ? (
                     <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
                   ) : (
                     <Trash2 className="h-3.5 w-3.5" />
                   )}
-                  <span>Delete</span>
                 </button>
               </>
             )}
@@ -269,9 +267,9 @@ export default function MessageThread({
           <div
             key={message.id}
             data-message-id={message.id}
-            className={`msg-row-opt relative scroll-mt-24 flex items-start gap-2 ${isSelected ? 'z-30' : 'z-0'} ${
-              mine ? 'justify-end' : 'justify-start'
-            }`}
+            className={`relative scroll-mt-24 flex items-start gap-2 ${
+              isSelected ? 'z-30' : 'msg-row-opt z-0'
+            } ${mine ? 'justify-end' : 'justify-start'}`}
           >
             {inRoom && !mine && (
               isAnonymous ? (

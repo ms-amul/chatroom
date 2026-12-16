@@ -32,11 +32,11 @@ export function GameBoardFrame({
   const card = (
     <div
       onClick={event => event.stopPropagation()}
-      className={`game-card-surface touch-manipulation flex min-w-0 flex-col overflow-hidden rounded-2xl border p-2.5 sm:p-3.5 transition-colors ${
+      className={`game-card-surface touch-manipulation flex min-w-0 flex-col overflow-hidden rounded-lg border p-2.5 sm:p-3.5 transition-colors ${
         winner
           ? 'game-win-glow border-[var(--gz-accent-border)] bg-[var(--gz-surface-2)]'
           : 'border-[var(--gz-border)] bg-[var(--gz-surface-2)]'
-      } ${fullscreen ? 'h-full max-h-[780px] w-full max-w-xl rounded-3xl p-3.5 sm:p-5 shadow-2xl' : `mt-1 ${widthClass}`}`}
+      } ${fullscreen ? 'h-full max-h-[780px] w-full max-w-xl rounded-xl p-3.5 sm:p-5 shadow-2xl' : `mt-1 ${widthClass}`}`}
     >
       <div className="mb-2.5 flex shrink-0 items-center justify-between gap-2 text-[10px]">
         <span className="game-card-title inline-flex items-center gap-1.5 font-semibold text-[var(--gz-accent-3)]">

@@ -541,7 +541,7 @@ export default function ChatComposer({
               onClick={onOpenSidebar}
               aria-label="Open sidebar"
               title="Open chats and rooms"
-              className="composer-menu-btn inline-flex h-6 w-8 items-center justify-center rounded-md border border-[var(--accent-border)] text-[var(--accent-text)] transition-colors hover:border-[var(--accent)] md:hidden"
+              className="composer-menu-btn inline-flex h-6 w-8 items-center justify-center rounded-[4px] border border-[var(--accent-border)] text-[var(--accent-text)] transition-colors hover:border-[var(--accent)] md:hidden"
             >
               <Menu className="h-3.5 w-3.5 stroke-[2.2]" />
             </button>

@@ -45,7 +45,7 @@ export default function ArcadeBoardGames({ game, currentUserId, busy, sendMove }
                   type="button"
                   disabled={busy || isMatched || !myTurn}
                   onClick={() => void sendMove({ cell: idx })}
-                  className={`grid h-12 place-items-center rounded-xl border text-base transition-colors ${
+                  className={`grid h-12 place-items-center rounded-md border text-base transition-colors ${
                     isMatched
                       ? 'border-emerald-500/50 bg-emerald-500/15'
                       : isUp
@@ -83,7 +83,7 @@ export default function ArcadeBoardGames({ game, currentUserId, busy, sendMove }
     return (
       <GameBoardFrame title="Quick Ludo" Icon={Dices} statusLabel={statusLabel} winner={Boolean(game.winnerId)} widthClass="w-full max-w-[320px]">
         <div className="space-y-2.5">
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface)] px-2.5 py-2">
+          <div className="flex items-center justify-between gap-2 rounded-md border border-[var(--gz-border)] bg-[var(--gz-surface)] px-2.5 py-2">
             <div className="flex items-center gap-2">
               <span className={`text-xl leading-none ${dice ? 'game-dice-tumble' : ''}`}>
                 {dice ? DIE_FACES[dice - 1] : '🎲'}
@@ -112,7 +112,7 @@ export default function ArcadeBoardGames({ game, currentUserId, busy, sendMove }
                   type="button"
                   disabled={busy || !canPick}
                   onClick={() => void sendMove({ tokenIndex: idx })}
-                  className={`flex w-full items-center gap-2 rounded-xl border px-2.5 py-1.5 text-left text-[10px] transition-colors ${
+                  className={`flex w-full items-center gap-2 rounded-md border px-2.5 py-1.5 text-left text-[10px] transition-colors ${
                     canPick
                       ? 'border-[var(--gz-accent-1)] bg-[var(--gz-accent-soft)] text-[var(--foreground)]'
                       : 'border-[var(--gz-border)] bg-[var(--gz-surface)] text-[var(--gz-muted)]'
@@ -131,7 +131,7 @@ export default function ArcadeBoardGames({ game, currentUserId, busy, sendMove }
               return (
                 <div
                   key={`opp-${idx}`}
-                  className="flex items-center gap-2 rounded-xl border border-[var(--glass-border)] bg-[var(--surface-primary)] px-2.5 py-1 text-[10px] text-[var(--text-secondary)] opacity-85"
+                  className="flex items-center gap-2 rounded-md border border-[var(--glass-border)] bg-[var(--surface-primary)] px-2.5 py-1 text-[10px] text-[var(--text-secondary)] opacity-85"
                 >
                   <span className="truncate font-medium">{oppName} #{idx + 1}</span>
                   <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--surface-elevated)]">
@@ -159,7 +159,7 @@ export default function ArcadeBoardGames({ game, currentUserId, busy, sendMove }
 
     return (
       <GameBoardFrame title="Checkers 6×6" Icon={Crown} statusLabel={statusLabel} winner={Boolean(game.winnerId)}>
-        <div className="grid grid-cols-6 gap-0.5 rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface)] p-1">
+        <div className="grid grid-cols-6 gap-0.5 rounded-lg border border-[var(--gz-border)] bg-[var(--gz-surface)] p-1">
           {board.map((cell, idx) => {
             const r = Math.floor(idx / 6);
             const c = idx % 6;
@@ -183,7 +183,7 @@ export default function ArcadeBoardGames({ game, currentUserId, busy, sendMove }
                     void sendMove({ fromCell: from, toCell: idx });
                   }
                 }}
-                className={`grid aspect-square place-items-center rounded-md text-xs font-bold transition-colors ${
+                className={`grid aspect-square place-items-center rounded-[3px] text-xs font-bold transition-colors ${
                   !dark
                     ? 'bg-[var(--surface-secondary)]'
                     : isSelected
@@ -223,7 +223,7 @@ export default function ArcadeBoardGames({ game, currentUserId, busy, sendMove }
 
     return (
       <GameBoardFrame title="Connect 4" Icon={CircleDot} statusLabel={statusLabel} winner={Boolean(game.winnerId)} widthClass="w-full max-w-[320px]">
-        <div className="grid grid-cols-7 gap-1 rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface)] p-1.5">
+        <div className="grid grid-cols-7 gap-1 rounded-lg border border-[var(--gz-border)] bg-[var(--gz-surface)] p-1.5">
           {board.map((cell, idx) => {
             const col = idx % 7;
             return (

@@ -19,7 +19,7 @@ export default function ClassicGames({ game, currentUserId, busy, sendMove }: Ga
           : `Waiting for ${game.turnId === game.xUserId ? game.xName : game.oName}`;
 
     return (
-      <div className="game-card-surface touch-manipulation mt-1 w-full max-w-[260px] rounded-2xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] p-3">
+      <div className="game-card-surface touch-manipulation mt-1 w-full max-w-[260px] rounded-lg border border-[var(--gz-border)] bg-[var(--gz-surface-2)] p-3">
         <div className="mb-2 flex items-center justify-between text-[10px]">
           <span className="game-card-title inline-flex items-center gap-1 font-semibold text-[var(--gz-accent-3)]">
             <Grid3x3 className="h-3.5 w-3.5 text-[var(--gz-accent-1)]" />
@@ -40,7 +40,7 @@ export default function ClassicGames({ game, currentUserId, busy, sendMove }: Ga
                 event.stopPropagation();
                 void sendMove({ cell: idx });
               }}
-              className={`game-ttt-cell grid h-12 sm:h-14 place-items-center rounded-xl border text-base sm:text-lg font-bold transition-colors ${
+              className={`game-ttt-cell grid h-12 sm:h-14 place-items-center rounded-md border text-base sm:text-lg font-bold transition-colors ${
                 cell === 'X'
                   ? 'border-[var(--gz-accent-border)] bg-[var(--gz-accent-soft-2)] text-[var(--gz-accent-3)]'
                   : cell === 'O'
@@ -77,7 +77,7 @@ export default function ClassicGames({ game, currentUserId, busy, sendMove }: Ga
           : `Waiting for ${game.turnId === game.xUserId ? game.xName : game.oName}`;
 
     return (
-      <div className="game-card-surface touch-manipulation mt-1 w-full max-w-[290px] rounded-2xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] p-3">
+      <div className="game-card-surface touch-manipulation mt-1 w-full max-w-[290px] rounded-lg border border-[var(--gz-border)] bg-[var(--gz-surface-2)] p-3">
         <div className="mb-1.5 flex items-center justify-between gap-2 text-[10px]">
           <span className="game-card-title inline-flex items-center gap-1 font-semibold text-[var(--gz-accent-3)]">
             <Hash className="h-3.5 w-3.5 text-[var(--gz-accent-1)]" />
@@ -95,7 +95,7 @@ export default function ClassicGames({ game, currentUserId, busy, sendMove }: Ga
               return (
                 <span
                   key={letter}
-                  className={`grid h-5 w-5 place-items-center rounded-md border text-[10px] font-bold transition-colors ${
+                  className={`grid h-5 w-5 place-items-center rounded-[4px] border text-[10px] font-bold transition-colors ${
                     lit
                       ? 'border-[var(--accent-deep)] bg-[var(--accent-deep)] text-white'
                       : 'border-[var(--glass-border)] bg-[var(--surface-primary)] text-[var(--text-secondary)]'
@@ -125,7 +125,7 @@ export default function ClassicGames({ game, currentUserId, busy, sendMove }: Ga
                   event.stopPropagation();
                   void sendMove({ number: num });
                 }}
-                className={`grid h-8 sm:h-9 place-items-center rounded-lg border text-[10px] sm:text-[11px] font-semibold tabular-nums transition-colors ${
+                className={`grid h-8 sm:h-9 place-items-center rounded-[4px] border text-[10px] sm:text-[11px] font-semibold tabular-nums transition-colors ${
                   isLatest
                     ? 'border-[var(--accent-deep)] bg-[var(--accent-deep)] text-white'
                     : marked
@@ -149,7 +149,7 @@ export default function ClassicGames({ game, currentUserId, busy, sendMove }: Ga
     const myPick = picks[currentUserId]?.pick || '';
     const emojiMap: Record<string, string> = { rock: '🪨', paper: '📄', scissors: '✂️' };
     return (
-      <div className="game-card-surface touch-manipulation mt-1 w-full max-w-[280px] rounded-2xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] p-3">
+      <div className="game-card-surface touch-manipulation mt-1 w-full max-w-[280px] rounded-lg border border-[var(--gz-border)] bg-[var(--gz-surface-2)] p-3">
         <div className="mb-2 flex items-center justify-between text-[10px]">
           <span className="game-card-title inline-flex items-center gap-1 font-semibold text-[var(--gz-accent-3)]">
             <Hand className="h-3.5 w-3.5 text-[var(--gz-accent-1)]" />
@@ -170,7 +170,7 @@ export default function ClassicGames({ game, currentUserId, busy, sendMove }: Ga
                   event.stopPropagation();
                   void sendMove({ pick: opt });
                 }}
-                className="game-card-row flex flex-col items-center gap-0.5 rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface)] py-2 text-[10px] font-medium capitalize text-[var(--foreground)] hover:border-[var(--gz-accent-border)] hover:bg-[var(--gz-accent-soft)]"
+                className="game-card-row flex flex-col items-center gap-0.5 rounded-md border border-[var(--gz-border)] bg-[var(--gz-surface)] py-2 text-[10px] font-medium capitalize text-[var(--foreground)] hover:border-[var(--gz-accent-border)] hover:bg-[var(--gz-accent-soft)]"
               >
                 <span className="text-base">{emojiMap[opt]}</span>
                 {opt}
@@ -180,7 +180,7 @@ export default function ClassicGames({ game, currentUserId, busy, sendMove }: Ga
         ) : (
           <div className="space-y-1.5">
             {Object.entries(picks).map(([uid, entry]) => (
-              <div key={uid} className="game-card-row flex items-center justify-between rounded-xl border border-transparent bg-[var(--gz-surface)] px-2.5 py-1.5 text-xs">
+              <div key={uid} className="game-card-row flex items-center justify-between rounded-md border border-transparent bg-[var(--gz-surface)] px-2.5 py-1.5 text-xs">
                 <span className="truncate text-[var(--foreground)]">{entry.name}</span>
                 <span className="font-semibold text-[var(--foreground)]">
                   {game.revealed ? `${emojiMap[entry.pick] || ''} ${entry.pick}` : entry.pick ? 'Locked ✓' : 'Choosing…'}
@@ -195,7 +195,7 @@ export default function ClassicGames({ game, currentUserId, busy, sendMove }: Ga
 
   if (game.kind === 'scramble') {
     return (
-      <div className="game-card-surface touch-manipulation mt-1 w-full max-w-[300px] rounded-2xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] p-3">
+      <div className="game-card-surface touch-manipulation mt-1 w-full max-w-[300px] rounded-lg border border-[var(--gz-border)] bg-[var(--gz-surface-2)] p-3">
         <div className="flex items-center justify-between text-[10px]">
           <span className="game-card-title inline-flex items-center gap-1 font-semibold text-[var(--gz-accent-3)]">
             <Sparkles className="h-3.5 w-3.5 text-[var(--gz-accent-1)]" />
@@ -248,7 +248,7 @@ export default function ClassicGames({ game, currentUserId, busy, sendMove }: Ga
     const myVote = votes[currentUserId];
     const totalVotes = Object.keys(votes).length;
     return (
-      <div className="game-card-surface touch-manipulation mt-1 w-full max-w-[310px] rounded-2xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] p-3">
+      <div className="game-card-surface touch-manipulation mt-1 w-full max-w-[310px] rounded-lg border border-[var(--gz-border)] bg-[var(--gz-surface-2)] p-3">
         <div className="mb-1.5 flex items-center justify-between text-[10px]">
           <span className="game-card-title inline-flex items-center gap-1 font-semibold text-[var(--gz-accent-3)]">
             <Vote className="h-3.5 w-3.5 text-[var(--gz-accent-1)]" />
@@ -272,7 +272,7 @@ export default function ClassicGames({ game, currentUserId, busy, sendMove }: Ga
                   event.stopPropagation();
                   void sendMove({ optionIndex: idx });
                 }}
-                className={`flex w-full items-center justify-between gap-2 rounded-xl border px-2.5 py-1.5 text-left text-[11px] transition-colors ${
+                className={`flex w-full items-center justify-between gap-2 rounded-md border px-2.5 py-1.5 text-left text-[11px] transition-colors ${
                   picked
                     ? 'border-[var(--gz-accent-1)] bg-[var(--gz-accent-soft-2)] text-[var(--gz-accent-3)]'
                     : 'game-card-row border-[var(--gz-border)] bg-[var(--gz-surface)] text-[var(--foreground)] hover:border-[var(--gz-accent-border)]'

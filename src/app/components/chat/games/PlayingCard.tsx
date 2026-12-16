@@ -17,12 +17,12 @@ export function PlayingCard({
   if (hidden) {
     return (
       <div
-        className={`card-deal-in relative flex shrink-0 select-none items-center justify-center overflow-hidden rounded-xl border border-[var(--gz-accent-border)] bg-[var(--gz-surface-2)] shadow-md ${
+        className={`card-deal-in relative flex shrink-0 select-none items-center justify-center overflow-hidden rounded-[5px] border border-[var(--gz-accent-border)] bg-[var(--gz-surface-2)] shadow-md ${
           compact ? 'h-12 w-8 sm:h-14 sm:w-10' : 'h-20 w-14 sm:h-24 sm:w-16'
         }`}
       >
         <div
-          className="h-[84%] w-[82%] rounded-lg border border-[var(--gz-accent-border)] opacity-80"
+          className="h-[84%] w-[82%] rounded-[3px] border border-[var(--gz-accent-border)] opacity-80"
           style={{
             backgroundImage:
               'repeating-linear-gradient(45deg, var(--gz-accent-soft) 0px, var(--gz-accent-soft) 4px, transparent 4px, transparent 8px)',
@@ -34,7 +34,7 @@ export function PlayingCard({
 
   return (
     <div
-      className={`card-deal-in relative flex shrink-0 select-none flex-col justify-between overflow-hidden rounded-xl border bg-white shadow-md dark:border-slate-200/80 ${
+      className={`card-deal-in relative flex shrink-0 select-none flex-col justify-between overflow-hidden rounded-[5px] border bg-white shadow-md dark:border-slate-200/80 ${
         isRed ? 'text-rose-600' : 'text-slate-900'
       } ${compact ? 'h-12 w-8 p-1 sm:h-14 sm:w-10 sm:p-1.5' : 'h-20 w-14 p-1.5 sm:h-24 sm:w-16 sm:p-2'}`}
     >

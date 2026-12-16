@@ -1,24 +1,10 @@
 'use client';
 
 import { Dices, RotateCcw, Trophy } from 'lucide-react';
+import UserAvatar from '@/app/components/UserAvatar';
+import type { LiveLudoState } from '@/lib/liveGameInit';
 import { playGameSound } from '@/lib/soundEngine';
 import type { GameToastEvent } from './LiveGameToast';
-
-export interface LiveLudoState {
-  started: boolean;
-  playerOrder: string[];
-  playerNames: Record<string, string>;
-  tokens: Record<string, [number, number, number, number]>;
-  turnIndex: number;
-  dice: number | null;
-  lastDice?: number | null;
-  lastRollerName?: string | null;
-  rollTick?: number;
-  lastNote: string;
-  toast?: GameToastEvent | null;
-  winnerId: string | null;
-  winnerName: string | null;
-}
 
 const SEAT_COLORS = [
   { name: 'Red', hex: '#f43f5e', bg: 'bg-rose-500', startOffset: 0 },
@@ -113,13 +99,14 @@ export default function LiveFullLudo({
 }: {
   state: LiveLudoState;
   currentUserId: string;
-  players: Array<{ userId: string; username: string }>;
+  players: Array<{ userId: string; username: string; profileImage?: string | null; gender?: string | null }>;
   onUpdateState: (next: LiveLudoState) => void;
   onRestart: () => void;
 }) {
   const order = Array.isArray(state.playerOrder) ? state.playerOrder : [];
   const tokens = state.tokens || {};
   const playerNames = state.playerNames || {};
+  const playerMetaMap = new Map(players.map(p => [p.userId, p]));
   const activePlayerId = order[state.turnIndex] || '';
   const isMyTurn = !state.winnerId && Boolean(state.started) && activePlayerId === currentUserId;
   const mySeat = order.indexOf(currentUserId);
@@ -263,26 +250,63 @@ export default function LiveFullLudo({
     );
   }
 
+  const activeMeta = playerMetaMap.get(activePlayerId);
+
   return (
-    <div className="flex min-h-0 flex-1 flex-col items-center justify-between gap-2.5 p-2.5 sm:p-4">
-      <div className="flex flex-wrap items-center justify-center gap-1.5">
-        {order.map((pid, idx) => (
+    <div className="flex min-h-0 flex-1 flex-col items-center justify-between gap-2 p-2.5 sm:p-4">
+      {!state.winnerId && (
+        <div
+          className={`flex w-full max-w-[420px] items-center justify-between gap-2 rounded-xl border px-3 py-1.5 transition-all ${
+            isMyTurn
+              ? 'border-[var(--accent)] bg-[var(--accent-soft-2)] shadow-[0_0_16px_var(--accent-glow)]'
+              : 'border-[var(--glass-border)] bg-[var(--surface-secondary)]'
+          }`}
+        >
+          <div className="flex min-w-0 items-center gap-2">
+            <UserAvatar
+              username={playerNames[activePlayerId] || 'Player'}
+              src={activeMeta?.profileImage}
+              gender={activeMeta?.gender}
+              size="xs"
+            />
+            <span className="truncate text-xs font-bold text-[var(--text-primary)]">
+              {isMyTurn
+                ? state.dice !== null
+                  ? `YOUR TURN · Pick a token (${state.dice})`
+                  : 'YOUR TURN · Roll the dice!'
+                : `${playerNames[activePlayerId] || 'Player'}'s turn`}
+            </span>
+          </div>
           <span
-            key={pid}
-            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] transition-all ${
-              activePlayerId === pid && !state.winnerId
-                ? 'border-[var(--gz-accent-1)] bg-[var(--gz-accent-soft)] font-semibold shadow-[0_0_12px_var(--gz-accent-glow)]'
-                : 'border-[var(--gz-border)] bg-[var(--gz-surface-2)]'
+            className={`h-2.5 w-2.5 shrink-0 rounded-full ${
+              SEAT_COLORS[Math.max(0, order.indexOf(activePlayerId)) % 4].bg
             }`}
-          >
-            <span className={`h-2.5 w-2.5 rounded-full ${SEAT_COLORS[idx].bg}`} />
-            <span>{playerNames[pid] || 'Player'}</span>
-          </span>
-        ))}
+          />
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center justify-center gap-1.5">
+        {order.map((pid, idx) => {
+          const pMeta = playerMetaMap.get(pid);
+          return (
+            <span
+              key={pid}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] transition-all ${
+                activePlayerId === pid && !state.winnerId
+                  ? 'border-[var(--gz-accent-1)] bg-[var(--gz-accent-soft)] font-semibold shadow-[0_0_12px_var(--gz-accent-glow)]'
+                  : 'border-[var(--gz-border)] bg-[var(--gz-surface-2)]'
+              }`}
+            >
+              <UserAvatar username={playerNames[pid] || 'P'} src={pMeta?.profileImage} gender={pMeta?.gender} size="xxs" />
+              <span className={`h-2 w-2 rounded-full ${SEAT_COLORS[idx % 4].bg}`} />
+              <span>{playerNames[pid] || 'Player'}</span>
+            </span>
+          );
+        })}
       </div>
 
       {/* Classic 15x15 Board with Safe Star Spots */}
-      <div className="relative aspect-square w-full max-w-[420px] overflow-hidden rounded-3xl border border-[var(--gz-border)] bg-[#0c101b] shadow-2xl">
+      <div className="relative aspect-square w-full max-w-[420px] overflow-hidden rounded-xl border border-[var(--gz-border)] bg-[#0c101b] shadow-2xl">
         <svg viewBox="0 0 15 15" className="h-full w-full">
           <rect x="0" y="0" width="6" height="6" fill="rgba(244,63,94,0.22)" stroke="rgba(255,255,255,0.14)" strokeWidth="0.06" />
           <rect x="9" y="0" width="6" height="6" fill="rgba(56,189,248,0.22)" stroke="rgba(255,255,255,0.14)" strokeWidth="0.06" />

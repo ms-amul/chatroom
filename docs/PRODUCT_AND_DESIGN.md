@@ -18,7 +18,7 @@
   - `+` menu launches lightweight interactive chat games (`Tic-Tac-Toe`, `Rock Paper Scissors`, `Roll a Die`, `Coin Flip`, `Checkers`, `Memory Match`, `Quick UNO`, `Blackjack`, `2 Truths 1 Lie`, `Word Scramble`, `Quick Group Poll`), capped at 1 unfinished game per sender per conversation with instant finished-game cleanup.
   - **Scribble** rooms (`roomType: 'scribble'`) lock entry while playing, stream batched strokes, support mobile `touch-action`, and render a live Scorecard.
 - **Standalone Live Studio (`/live` & `/live/[code]`)**:
-  - **Collaborative Whiteboard** (`wb:event`) and **Multiplayer Live Games** (`Full UNO (2–6P)`, `Ludo (2–4P)`, `Space Shuttle Duel`, `Snakes & Ladders`) run over Socket.io/WebSocket with **zero database message traces**.
+  - **Collaborative Whiteboard** (`wb:event`) and **Multiplayer Live Games** (`Full UNO (2–12P)`, `Ludo (2–4P)`, `Space Shuttle Duel`, `Snakes & Ladders`) run over Socket.io/WebSocket with **zero database message traces**.
   - Live Games use `LiveGameLobby` so joined players gather cleanly until the host triggers **Start Match**.
   - WebRTC **Watch Parties**, **Video Rooms**, and **Voice Rooms** display a TURN configuration badge (`Turn-required` notice) when TURN credentials are unavailable for cross-network relay.
 - **Owner Tracker Console (`/admin`)**:

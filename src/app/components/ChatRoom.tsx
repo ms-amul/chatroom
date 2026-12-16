@@ -447,11 +447,14 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
           else changed = true;
         }
         if (!changed) return current;
-        scheduleTypingPrune(filtered);
         return filtered;
       });
     }, delay);
   }, []);
+
+  useEffect(() => {
+    scheduleTypingPrune(typingPeers);
+  }, [typingPeers, scheduleTypingPrune]);
 
   const stopTyping = useCallback(() => {
     if (typingIdleTimerRef.current) {
@@ -493,7 +496,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       typingTargetRef.current = nextTarget;
       const now = Date.now();
       const socket = socketRef.current;
-      if (socket?.readyState === WebSocket.OPEN && (!typingIdleTimerRef.current || now - lastTypingSentAtRef.current >= 2800)) {
+      if (socket?.readyState === WebSocket.OPEN && (!typingIdleTimerRef.current || now - lastTypingSentAtRef.current >= 1800)) {
         lastTypingSentAtRef.current = now;
         if (nextTarget.kind === 'dm') {
           socket.send(JSON.stringify({ type: 'chat:typing', recipientId: nextTarget.id, isTyping: true }));
@@ -504,7 +507,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       if (typingIdleTimerRef.current) window.clearTimeout(typingIdleTimerRef.current);
       typingIdleTimerRef.current = window.setTimeout(() => {
         stopTyping();
-      }, 2000);
+      }, 2400);
     },
     [stopTyping]
   );
@@ -828,6 +831,8 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       window.removeEventListener('pointercancel', onPointerUp);
     };
   }, []);
+
+  const wsUserId = user?.id ?? '';
 
   useEffect(() => {
     if (!user || !token) return;
@@ -1179,6 +1184,9 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
             setSocketStatus('connected');
             setSocketIssue('');
             reconnectDelay = 1000;
+            if (activeRoomIdRef.current && socket.readyState === WebSocket.OPEN) {
+              socket.send(JSON.stringify({ type: 'room:join', roomId: activeRoomIdRef.current }));
+            }
             void syncActiveThread();
             void refreshPresence();
             if (heartbeatTimer) window.clearInterval(heartbeatTimer);
@@ -1334,9 +1342,8 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
               }
               const next = {
                 ...current,
-                [key]: { username: String(message.username || 'Someone'), expiresAt: Date.now() + 3800 },
+                [key]: { username: String(message.username || 'Someone'), expiresAt: Date.now() + 4500 },
               };
-              scheduleTypingPrune(next);
               return next;
             });
           } else if (message.type === 'room:typing' && typeof message.roomId === 'string' && typeof message.userId === 'string') {
@@ -1350,9 +1357,8 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
               }
               const next = {
                 ...current,
-                [key]: { username: String(message.username || 'Someone'), expiresAt: Date.now() + 3800 },
+                [key]: { username: String(message.username || 'Someone'), expiresAt: Date.now() + 4500 },
               };
-              scheduleTypingPrune(next);
               return next;
             });
           } else if (message.type === 'user:status' && typeof message.userId === 'string' && typeof message.status === 'string') {
@@ -1568,7 +1574,14 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       socketRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- bootstrap WebSocket and initial workspace once per authenticated session
-  }, [token, user, playNotificationSound, scheduleTypingPrune, showScreenEffect]);
+  }, [token, wsUserId, playNotificationSound, showScreenEffect]);
+
+  useEffect(() => {
+    if (!activeRoomId || socketStatus !== 'connected') return;
+    if (socketRef.current?.readyState === WebSocket.OPEN) {
+      socketRef.current.send(JSON.stringify({ type: 'room:join', roomId: activeRoomId }));
+    }
+  }, [activeRoomId, socketStatus]);
 
   useEffect(() => {
     if (!token || !presenceClientIdRef.current) return;

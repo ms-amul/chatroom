@@ -47,7 +47,7 @@ function UnoCard({
   onClick?: () => void;
 }) {
   const style = UNO_STYLES[color];
-  const baseClass = `card-deal-in relative flex shrink-0 select-none items-center justify-center overflow-hidden rounded-xl border-2 font-black transition-all ${style.bg} ${style.border} ${
+  const baseClass = `card-deal-in relative flex shrink-0 select-none items-center justify-center overflow-hidden rounded-[5px] border-2 font-black transition-all ${style.bg} ${style.border} ${
     compact ? 'h-12 w-9 text-xs sm:h-14 sm:w-10 sm:text-sm' : 'h-16 w-12 text-base sm:h-20 sm:w-14 sm:text-lg'
   } ${playable ? `${style.ring} cursor-pointer hover:-translate-y-1` : onClick ? 'opacity-45' : ''}`;
 
@@ -80,7 +80,7 @@ export default function CardPartyGames({ game, currentUserId, busy, sendMove }: 
     const statements = game.statements || [];
     const canGuess = !game.revealed && currentUserId === game.oUserId;
     return (
-      <div className="game-card-surface touch-manipulation mt-1 w-full max-w-[320px] overflow-hidden rounded-2xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] p-3">
+      <div className="game-card-surface touch-manipulation mt-1 w-full max-w-[320px] overflow-hidden rounded-lg border border-[var(--gz-border)] bg-[var(--gz-surface-2)] p-3">
         <div className="mb-2 flex items-center justify-between gap-2 text-[10px]">
           <span className="game-card-title inline-flex items-center gap-1 font-semibold text-[var(--gz-accent-3)]">
             <MessageSquareQuote className="h-3.5 w-3.5 text-[var(--gz-accent-1)]" />
@@ -103,7 +103,7 @@ export default function CardPartyGames({ game, currentUserId, busy, sendMove }: 
                   event.stopPropagation();
                   void sendMove({ guessIndex: idx });
                 }}
-                className={`flex w-full items-center justify-between gap-2 rounded-xl border px-2.5 py-2 text-left text-[11px] transition-colors ${
+                className={`flex w-full items-center justify-between gap-2 rounded-md border px-2.5 py-2 text-left text-[11px] transition-colors ${
                   isLie
                     ? 'border-[var(--danger)]/55 bg-[var(--danger)]/15 text-[var(--danger)]'
                     : isPicked
@@ -156,7 +156,7 @@ export default function CardPartyGames({ game, currentUserId, busy, sendMove }: 
         {isFullscreen => (
           <div className={`flex flex-col ${isFullscreen ? 'flex-1 justify-between gap-4' : 'gap-2.5'}`}>
             {/* Opponent Hand */}
-            <div className="rounded-2xl border border-[var(--gz-border)] bg-[var(--gz-surface)] p-3">
+            <div className="rounded-lg border border-[var(--gz-border)] bg-[var(--gz-surface)] p-3">
               <div className="mb-2 flex items-center justify-between text-[11px] text-[var(--gz-muted)]">
                 <span className="font-semibold">{oppName}</span>
                 <span className="rounded-full bg-[var(--gz-surface-2)] px-2 py-0.5 text-[10px] font-bold">
@@ -186,7 +186,7 @@ export default function CardPartyGames({ game, currentUserId, busy, sendMove }: 
 
             {/* Your Hand & Controls */}
             <div className="space-y-2.5">
-              <div className="rounded-2xl border border-[var(--gz-accent-border)] bg-[var(--gz-surface)] p-3">
+              <div className="rounded-lg border border-[var(--gz-accent-border)] bg-[var(--gz-surface)] p-3">
                 <div className="mb-2 flex items-center justify-between text-[11px]">
                   <span className="font-semibold text-[var(--foreground)]">Your Hand</span>
                   <span
@@ -220,7 +220,7 @@ export default function CardPartyGames({ game, currentUserId, busy, sendMove }: 
                     type="button"
                     disabled={busy}
                     onClick={() => void sendMove({ bjAction: 'hit' })}
-                    className="ios-send-btn rounded-xl py-2.5 text-xs font-bold disabled:opacity-50"
+                    className="ios-send-btn rounded-lg py-2.5 text-xs font-bold disabled:opacity-50"
                   >
                     Hit (+ Card)
                   </button>
@@ -228,7 +228,7 @@ export default function CardPartyGames({ game, currentUserId, busy, sendMove }: 
                     type="button"
                     disabled={busy}
                     onClick={() => void sendMove({ bjAction: 'stand' })}
-                    className="rounded-xl border border-[var(--gz-border-strong)] bg-[var(--gz-surface)] py-2.5 text-xs font-bold text-[var(--foreground)] hover:border-[var(--gz-accent-border)] disabled:opacity-50"
+                    className="rounded-lg border border-[var(--gz-border-strong)] bg-[var(--gz-surface)] py-2.5 text-xs font-bold text-[var(--foreground)] hover:border-[var(--gz-accent-border)] disabled:opacity-50"
                   >
                     Stand
                   </button>
@@ -267,13 +267,13 @@ export default function CardPartyGames({ game, currentUserId, busy, sendMove }: 
         {isFullscreen => (
           <div className={`flex flex-col ${isFullscreen ? 'flex-1 justify-between gap-4' : 'gap-2.5'}`}>
             {/* Opponent Card Fan */}
-            <div className="flex items-center justify-between rounded-2xl border border-[var(--gz-border)] bg-[var(--gz-surface)] px-3 py-2">
+            <div className="flex items-center justify-between rounded-lg border border-[var(--gz-border)] bg-[var(--gz-surface)] px-3 py-2">
               <span className="text-[11px] font-semibold text-[var(--foreground)]">{oppName}</span>
               <div className="flex items-center gap-1">
                 {Array.from({ length: Math.min(7, oppCount) }).map((_, i) => (
                   <span
                     key={i}
-                    className="h-5 w-3.5 -ml-1.5 first:ml-0 rounded border border-[var(--gz-accent-border)] bg-[var(--gz-surface-2)] shadow-sm"
+                    className="h-5 w-3.5 -ml-1.5 first:ml-0 rounded-[2px] border border-[var(--gz-accent-border)] bg-[var(--gz-surface-2)] shadow-sm"
                   />
                 ))}
                 <span className="ml-1.5 text-[10px] font-semibold text-[var(--gz-muted)]">{oppCount} cards</span>
@@ -281,14 +281,14 @@ export default function CardPartyGames({ game, currentUserId, busy, sendMove }: 
             </div>
 
             {/* Center Table: Draw Pile + Active Top Card */}
-            <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-[var(--gz-border)] bg-[var(--gz-surface)] py-3 px-3">
+            <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-[var(--gz-border)] bg-[var(--gz-surface)] py-3 px-3">
               <div className="flex items-center justify-center gap-4">
                 <button
                   type="button"
                   disabled={busy || !myTurn}
                   onClick={() => void sendMove({ unoDraw: true })}
                   title="Draw a card"
-                  className={`flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-[var(--gz-accent-border)] bg-[var(--gz-surface-2)] font-bold text-[var(--gz-accent-3)] transition-transform ${
+                  className={`flex flex-col items-center justify-center rounded-[5px] border-2 border-dashed border-[var(--gz-accent-border)] bg-[var(--gz-surface-2)] font-bold text-[var(--gz-accent-3)] transition-transform ${
                     isFullscreen ? 'h-16 w-12 text-xs sm:h-20 sm:w-14' : 'h-12 w-9 text-[9px] sm:h-14 sm:w-10 sm:text-[10px]'
                   } ${myTurn ? 'cursor-pointer hover:-translate-y-1 hover:bg-[var(--gz-accent-soft)]' : 'opacity-45'}`}
                 >
@@ -304,7 +304,7 @@ export default function CardPartyGames({ game, currentUserId, busy, sendMove }: 
             </div>
 
             {/* Your Playable Hand */}
-            <div className="rounded-2xl border border-[var(--gz-accent-border)] bg-[var(--gz-surface)] p-2.5">
+            <div className="rounded-lg border border-[var(--gz-accent-border)] bg-[var(--gz-surface)] p-2.5">
               <p className="mb-2 text-center text-[10px] font-semibold text-[var(--gz-muted)]">
                 {myTurn ? 'Your turn — play a matching card or Draw +1' : 'Your hand'}
               </p>

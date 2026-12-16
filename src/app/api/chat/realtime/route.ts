@@ -394,8 +394,12 @@ export async function GET(request: NextRequest) {
       if (message.type === 'room:join' && typeof message.roomId === 'string' && mongoose.isValidObjectId(message.roomId)) {
         try {
           await connectDB();
-          const roomDoc = await ChatRoom.findOne({ _id: message.roomId, members: user.id, deletedAt: null })
-            .select('_id members isStaff passwordHash passwordUpdatedAt passwordPasses')
+          const roomDoc = await ChatRoom.findOne({
+            _id: message.roomId,
+            deletedAt: null,
+            $or: [{ members: user.id }, { visibility: 'public', isStaff: { $ne: true } }],
+          })
+            .select('_id members visibility isStaff passwordHash passwordUpdatedAt passwordPasses')
             .lean();
           if (roomDoc && hasValidRoomPass(roomDoc, user.id)) {
             localPeers.get(socketId)?.joinedRooms.add(message.roomId);
@@ -515,7 +519,23 @@ export async function GET(request: NextRequest) {
 
       if (message.type === 'room:typing' && typeof message.roomId === 'string' && mongoose.isValidObjectId(message.roomId)) {
         const peerSelf = localPeers.get(socketId);
-        if (!peerSelf?.joinedRooms.has(message.roomId)) return;
+        if (!peerSelf) return;
+        if (!peerSelf.joinedRooms.has(message.roomId)) {
+          try {
+            await connectDB();
+            const roomDoc = await ChatRoom.findOne({
+              _id: message.roomId,
+              deletedAt: null,
+              $or: [{ members: user.id }, { visibility: 'public', isStaff: { $ne: true } }],
+            })
+              .select('_id members visibility isStaff passwordHash passwordUpdatedAt passwordPasses')
+              .lean();
+            if (!roomDoc || !hasValidRoomPass(roomDoc, user.id)) return;
+            peerSelf.joinedRooms.add(message.roomId);
+          } catch {
+            return;
+          }
+        }
         const isTyping = Boolean(message.isTyping);
         for (const [peerId, peer] of localPeers.entries()) {
           if (peerId !== socketId && peer.joinedRooms.has(message.roomId)) {

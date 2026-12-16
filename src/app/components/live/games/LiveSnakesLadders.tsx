@@ -1,23 +1,10 @@
 'use client';
 
 import { Dices, RotateCcw, Trophy } from 'lucide-react';
+import UserAvatar from '@/app/components/UserAvatar';
+import type { LiveSnakesState } from '@/lib/liveGameInit';
 import { playGameSound } from '@/lib/soundEngine';
 import type { GameToastEvent } from './LiveGameToast';
-
-export interface LiveSnakesState {
-  started: boolean;
-  playerOrder: string[];
-  playerNames: Record<string, string>;
-  positions: Record<string, number>;
-  turnIndex: number;
-  lastDice: number | null;
-  lastRollerName?: string | null;
-  rollTick?: number;
-  lastNote: string;
-  toast?: GameToastEvent | null;
-  winnerId: string | null;
-  winnerName: string | null;
-}
 
 const LADDERS: Record<number, number> = { 4: 25, 13: 46, 33: 49, 42: 63, 50: 69, 62: 81, 74: 92 };
 const SNAKES: Array<{ from: number; to: number; body: string; belly: string }> = [
@@ -75,7 +62,7 @@ export default function LiveSnakesLadders({
 }: {
   state: LiveSnakesState;
   currentUserId: string;
-  players: Array<{ userId: string; username: string }>;
+  players: Array<{ userId: string; username: string; profileImage?: string | null; gender?: string | null }>;
   onUpdateState: (next: LiveSnakesState) => void;
   onRestart: () => void;
 }) {
@@ -83,6 +70,8 @@ export default function LiveSnakesLadders({
   const positions = state.positions || {};
   const activePlayerId = order[state.turnIndex] || '';
   const isMyTurn = !state.winnerId && Boolean(state.started) && activePlayerId === currentUserId;
+  const playerMetaMap = new Map(players.map(p => [p.userId, p]));
+  const activeMeta = playerMetaMap.get(activePlayerId);
 
   const rollDice = () => {
     if (!isMyTurn) return;
@@ -174,27 +163,57 @@ export default function LiveSnakesLadders({
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col items-center justify-between gap-2.5 p-2.5 sm:p-4">
-      {/* Players */}
-      <div className="flex flex-wrap items-center justify-center gap-2">
-        {order.map((pid, idx) => (
-          <div
-            key={pid}
-            className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] transition-all ${
-              activePlayerId === pid && !state.winnerId
-                ? 'border-[var(--gz-accent-1)] bg-[var(--gz-accent-soft)] font-semibold shadow-[0_0_12px_var(--gz-accent-glow)]'
-                : 'border-[var(--gz-border)] bg-[var(--gz-surface-2)]'
-            }`}
-          >
-            <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: PLAYER_COLORS[idx % 4] }} />
-            <span>{state.playerNames[pid]}</span>
-            <span className="text-[10px] text-[var(--gz-muted)]">#{state.positions[pid] ?? 1}</span>
+    <div className="flex min-h-0 flex-1 flex-col items-center justify-between gap-2 p-2.5 sm:p-4">
+      {!state.winnerId && (
+        <div
+          className={`flex w-full max-w-[420px] items-center justify-between gap-2 rounded-xl border px-3 py-1.5 transition-all ${
+            isMyTurn
+              ? 'border-[var(--accent)] bg-[var(--accent-soft-2)] shadow-[0_0_16px_var(--accent-glow)]'
+              : 'border-[var(--glass-border)] bg-[var(--surface-secondary)]'
+          }`}
+        >
+          <div className="flex min-w-0 items-center gap-2">
+            <UserAvatar
+              username={state.playerNames[activePlayerId] || 'Player'}
+              src={activeMeta?.profileImage}
+              gender={activeMeta?.gender}
+              size="xs"
+            />
+            <span className="truncate text-xs font-bold text-[var(--text-primary)]">
+              {isMyTurn ? 'YOUR TURN · Roll the dice!' : `${state.playerNames[activePlayerId] || 'Player'}'s turn`}
+            </span>
           </div>
-        ))}
+          <span
+            className="h-2.5 w-2.5 shrink-0 rounded-full"
+            style={{ backgroundColor: PLAYER_COLORS[Math.max(0, order.indexOf(activePlayerId)) % 4] }}
+          />
+        </div>
+      )}
+
+      {/* Players */}
+      <div className="flex flex-wrap items-center justify-center gap-1.5">
+        {order.map((pid, idx) => {
+          const pMeta = playerMetaMap.get(pid);
+          return (
+            <div
+              key={pid}
+              className={`flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] transition-all ${
+                activePlayerId === pid && !state.winnerId
+                  ? 'border-[var(--gz-accent-1)] bg-[var(--gz-accent-soft)] font-semibold shadow-[0_0_12px_var(--gz-accent-glow)]'
+                  : 'border-[var(--gz-border)] bg-[var(--gz-surface-2)]'
+              }`}
+            >
+              <UserAvatar username={state.playerNames[pid] || 'P'} src={pMeta?.profileImage} gender={pMeta?.gender} size="xxs" />
+              <span className="h-2 w-2 rounded-full" style={{ backgroundColor: PLAYER_COLORS[idx % 4] }} />
+              <span>{state.playerNames[pid]}</span>
+              <span className="text-[10px] text-[var(--gz-muted)]">#{state.positions[pid] ?? 1}</span>
+            </div>
+          );
+        })}
       </div>
 
       {/* 10x10 Board with Wooden Ladders & Illustrated Serpents */}
-      <div className="relative aspect-square w-full max-w-[420px] overflow-hidden rounded-3xl border border-[var(--gz-border)] bg-[#0b0e18] shadow-2xl">
+      <div className="relative aspect-square w-full max-w-[420px] overflow-hidden rounded-xl border border-[var(--gz-border)] bg-[#0b0e18] shadow-2xl">
         <div className="grid h-full w-full grid-cols-10 grid-rows-10">
           {gridNumbers.map(num => {
             const isLadder = Boolean(LADDERS[num]);
