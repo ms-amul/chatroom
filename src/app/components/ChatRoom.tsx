@@ -1001,15 +1001,30 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       );
     };
 
-    const syncThreadMessages = (_existing: ChatMessage[], incoming: ChatMessage[], roomId?: string) => {
+    const syncThreadMessages = (existing: ChatMessage[], incoming: ChatMessage[], roomId?: string) => {
       const now = Date.now();
-      return incoming
+      const next = incoming
         .filter(item => !(item.effect && item.expiresAt && new Date(item.expiresAt).getTime() <= now))
         .map(item => {
           seenMessageIdsRef.current.add(item.id);
           return roomId ? { ...item, roomId } : item;
         })
         .sort((left, right) => new Date(left.sentAt).getTime() - new Date(right.sentAt).getTime());
+
+      if (
+        existing.length === next.length &&
+        existing.every((prev, idx) => {
+          const cur = next[idx];
+          return (
+            prev.id === cur.id &&
+            prev.media?.viewOnceConsumed === cur.media?.viewOnceConsumed &&
+            JSON.stringify(prev.game ?? null) === JSON.stringify(cur.game ?? null)
+          );
+        })
+      ) {
+        return existing;
+      }
+      return next;
     };
 
     let syncingThread = false;
@@ -1020,10 +1035,17 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
         const peerId = selectedIdRef.current;
         const roomId = activeRoomIdRef.current;
         if (peerId) {
-          const response = await fetch('/api/chat/conversations/' + peerId, { headers: { Authorization: 'Bearer ' + token } });
+          const response = await fetch('/api/chat/conversations/' + peerId, {
+            cache: 'no-store',
+            headers: { Authorization: 'Bearer ' + token },
+          });
           const data = await response.json();
           if (!cancelled && data.success && Array.isArray(data.messages)) {
-            setMessages(current => ({ ...current, [peerId]: syncThreadMessages(current[peerId] || [], data.messages) }));
+            setMessages(current => {
+              const prev = current[peerId] || [];
+              const next = syncThreadMessages(prev, data.messages);
+              return next === prev ? current : { ...current, [peerId]: next };
+            });
             if (syncSummary) {
               await fetch('/api/chat/conversations/' + peerId, { method: 'PATCH', headers: { Authorization: 'Bearer ' + token } });
               setContacts(current => current.map(contact => (contact.id === peerId ? { ...contact, unreadCount: 0 } : contact)));
@@ -1031,14 +1053,24 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
           }
         }
         if (roomId) {
-          const response = await fetch(`/api/chat/rooms/${roomId}/messages`, { headers: { Authorization: `Bearer ${token}` } });
+          const response = await fetch(`/api/chat/rooms/${roomId}/messages`, {
+            cache: 'no-store',
+            headers: { Authorization: `Bearer ${token}` },
+          });
           const data = await response.json();
           if (!cancelled && data.success && Array.isArray(data.messages)) {
-            setRoomMessages(current => ({ ...current, [roomId]: syncThreadMessages(current[roomId] || [], data.messages, roomId) }));
+            setRoomMessages(current => {
+              const prev = current[roomId] || [];
+              const next = syncThreadMessages(prev, data.messages, roomId);
+              return next === prev ? current : { ...current, [roomId]: next };
+            });
           }
         }
         if (!syncSummary) return;
-        const convResponse = await fetch('/api/chat/conversations', { headers: { Authorization: `Bearer ${token}` } });
+        const convResponse = await fetch('/api/chat/conversations', {
+          cache: 'no-store',
+          headers: { Authorization: `Bearer ${token}` },
+        });
         const convData = await convResponse.json();
         if (!cancelled && convData.success && Array.isArray(convData.conversations)) {
           const summaryMap = new Map<string, ConversationSummary>(

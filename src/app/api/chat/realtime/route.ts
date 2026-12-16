@@ -12,6 +12,7 @@ import ChatRoomMessage from '@/models/ChatRoomMessage';
 import AdminBroadcast from '@/models/AdminBroadcast';
 import User from '@/models/User';
 import { sanitizeReplyTo } from '@/lib/reply';
+import { sanitizeGameForClient, type ChatGameState } from '@/lib/games';
 import { hydrateMessageMedia, type StoredMediaMeta } from '@/lib/mediaStorage';
 import {
   ChatPresenceModel,
@@ -85,6 +86,7 @@ export async function GET(request: NextRequest) {
     let previousOnlineIds = new Set<string>();
     let lastRosterSignature = '';
     let lastLeaseWriteAt = 0;
+    const lastGameSignatures = new Map<string, string>();
 
     const touchPresenceLease = async (userId: string, force = false) => {
       const nowMs = Date.now();
@@ -194,11 +196,14 @@ export async function GET(request: NextRequest) {
                 lastMessageId = new mongoose.Types.ObjectId(messageId);
                 if (!peer || rememberDeliveredId(peer, messageId)) {
                   const hydratedMedia = hydrateMessageMedia(stored.media as StoredMediaMeta | null);
+                  const sanitizedGame = stored.game ? sanitizeGameForClient(stored.game as ChatGameState) : undefined;
+                  if (sanitizedGame) lastGameSignatures.set(messageId, JSON.stringify(sanitizedGame));
                   send(socket, { type: 'chat:message', message: {
                     id: messageId, senderId: stored.senderId.toString(), senderUsername: stored.senderUsername,
                     recipientId: stored.recipientId.toString(), text: stored.text || '',
                     ...(stored.effect ? { effect: stored.effect } : {}),
                     ...(hydratedMedia ? { media: hydratedMedia } : {}),
+                    ...(sanitizedGame ? { game: sanitizedGame } : {}),
                     replyTo: sanitizeReplyTo(stored.replyTo), sentAt: stored.sentAt.toISOString(),
                     ...(stored.expiresAt ? { expiresAt: stored.expiresAt.toISOString() } : {})
                   } });
@@ -224,6 +229,8 @@ export async function GET(request: NextRequest) {
                 lastRoomMessageId = new mongoose.Types.ObjectId(messageId);
                 if (!peer || rememberDeliveredId(peer, messageId)) {
                   const hydratedMedia = hydrateMessageMedia(stored.media as StoredMediaMeta | null);
+                  const sanitizedGame = stored.game ? sanitizeGameForClient(stored.game as ChatGameState) : undefined;
+                  if (sanitizedGame) lastGameSignatures.set(messageId, JSON.stringify(sanitizedGame));
                   const isAnonymous = Boolean((stored as { anonymous?: boolean }).anonymous);
                   send(socket, { type: 'room:message', roomId: stored.roomId.toString(), message: {
                     id: messageId,
@@ -233,8 +240,84 @@ export async function GET(request: NextRequest) {
                     ...(isAnonymous && user.isAdmin ? { anonymousAuthorUsername: stored.senderUsername } : {}),
                     text: stored.text || '',
                     ...(hydratedMedia ? { media: hydratedMedia } : {}),
+                    ...(sanitizedGame ? { game: sanitizedGame } : {}),
                     replyTo: sanitizeReplyTo(stored.replyTo), sentAt: stored.sentAt.toISOString()
                   } });
+                }
+              }
+
+              // Sync active/recent game move updates across workers or serverless instances
+              const [dmGames, roomGames] = await Promise.all([
+                ChatMessage.find({
+                  $or: [{ senderId: user.id }, { recipientId: user.id }],
+                  game: { $ne: null },
+                  expiresAt: { $gt: now },
+                })
+                  .sort({ sentAt: -1 })
+                  .limit(20)
+                  .lean(),
+                joinedRooms.length
+                  ? ChatRoomMessage.find({
+                      roomId: { $in: joinedRooms },
+                      game: { $ne: null },
+                      expiresAt: { $gt: now },
+                    })
+                      .sort({ sentAt: -1 })
+                      .limit(20)
+                      .lean()
+                  : Promise.resolve([]),
+              ]);
+
+              for (const g of dmGames) {
+                const gid = g._id.toString();
+                const sanitizedGame = g.game ? sanitizeGameForClient(g.game as ChatGameState) : undefined;
+                if (!sanitizedGame) continue;
+                const sig = JSON.stringify(sanitizedGame);
+                const prevSig = lastGameSignatures.get(gid);
+                lastGameSignatures.set(gid, sig);
+                if (prevSig !== undefined && prevSig !== sig) {
+                  const hydratedMedia = hydrateMessageMedia(g.media as StoredMediaMeta | null);
+                  send(socket, {
+                    type: 'chat:message:updated',
+                    message: {
+                      id: gid,
+                      senderId: g.senderId.toString(),
+                      recipientId: g.recipientId.toString(),
+                      senderUsername: g.senderUsername,
+                      text: g.text || '',
+                      ...(hydratedMedia ? { media: hydratedMedia } : {}),
+                      game: sanitizedGame,
+                      replyTo: sanitizeReplyTo(g.replyTo),
+                      sentAt: g.sentAt.toISOString(),
+                    },
+                  });
+                }
+              }
+
+              for (const g of roomGames) {
+                const gid = g._id.toString();
+                const sanitizedGame = g.game ? sanitizeGameForClient(g.game as ChatGameState) : undefined;
+                if (!sanitizedGame) continue;
+                const sig = JSON.stringify(sanitizedGame);
+                const prevSig = lastGameSignatures.get(gid);
+                lastGameSignatures.set(gid, sig);
+                if (prevSig !== undefined && prevSig !== sig) {
+                  const hydratedMedia = hydrateMessageMedia(g.media as StoredMediaMeta | null);
+                  send(socket, {
+                    type: 'room:message:updated',
+                    roomId: g.roomId.toString(),
+                    message: {
+                      id: gid,
+                      senderId: g.senderId.toString(),
+                      senderUsername: g.senderUsername,
+                      text: g.text || '',
+                      ...(hydratedMedia ? { media: hydratedMedia } : {}),
+                      game: sanitizedGame,
+                      replyTo: sanitizeReplyTo(g.replyTo),
+                      sentAt: g.sentAt.toISOString(),
+                      roomId: g.roomId.toString(),
+                    },
+                  });
                 }
               }
               const newBroadcasts = await AdminBroadcast.find({
