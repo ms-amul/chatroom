@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { Check, Coins, Dices, Grid3x3, Hand, Send, Sparkles, Trophy, Vote } from 'lucide-react';
 import { isGameFinished, type ChatGameState } from '@/lib/games';
 
@@ -16,7 +16,7 @@ interface GameCardProps {
 
 const DIE_FACES = ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
 
-export default function GameCard({
+const GameCard = memo(function GameCard({
   messageId,
   senderId,
   inRoom = false,
@@ -307,4 +307,6 @@ export default function GameCard({
   }
 
   return null;
-}
+});
+
+export default GameCard;

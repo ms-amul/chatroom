@@ -16,7 +16,7 @@ import type { ChatroomUser } from '@/app/components/AuthPanel';
 import InitialLoader from '@/app/components/InitialLoader';
 import { useThemePreference } from '@/app/components/ThemeProvider';
 import { hasAdminAccess, sortUsersByRank } from '@/lib/badges';
-import { isGameFinished, type ChatGameKind } from '@/lib/games';
+import { applyGameMove, isGameFinished, sanitizeGameForClient, type ChatGameKind } from '@/lib/games';
 import {
   DEFAULT_NOTIFICATION_PREFS,
   loadNotificationPrefs,
@@ -900,7 +900,9 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
             ? 'Voice message'
             : message.media?.kind === 'image'
               ? 'Shared an image'
-              : 'New message');
+              : message.game
+                ? 'Started a game'
+                : 'New message');
       if (!alreadySeen && message.senderId !== user.id && !isCurrentThread && notifPrefsRef.current.dm.enabled) {
         playNotificationSound(message.senderUsername, previewText, peerId, notifPrefsRef.current.dm.sound);
       }
@@ -962,7 +964,13 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       if (!alreadySeen && message.senderId !== user.id && targetRoom && !viewingRoom && (mentionAllowed || roomAllowed)) {
         const msgPreview =
           message.text?.trim() ||
-          (message.media?.kind === 'audio' ? 'Voice message' : message.media?.kind === 'image' ? 'Shared an image' : 'New message');
+          (message.media?.kind === 'audio'
+            ? 'Voice message'
+            : message.media?.kind === 'image'
+              ? 'Shared an image'
+              : message.game
+                ? 'Started a game'
+                : 'New message');
         const soundAllowed = mentionAllowed ? notifPrefsRef.current.mentions.sound : notifPrefsRef.current.rooms.sound;
         playNotificationSound(`#${targetRoom.name} · ${message.senderUsername}`, msgPreview, `room:${roomId}`, soundAllowed);
         setRoomNotifications(current => {
@@ -1005,7 +1013,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
     };
 
     let syncingThread = false;
-    const syncActiveThread = async () => {
+    const syncActiveThread = async (syncSummary = true) => {
       if (syncingThread || cancelled) return;
       syncingThread = true;
       try {
@@ -1016,8 +1024,10 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
           const data = await response.json();
           if (!cancelled && data.success && Array.isArray(data.messages)) {
             setMessages(current => ({ ...current, [peerId]: syncThreadMessages(current[peerId] || [], data.messages) }));
-            await fetch('/api/chat/conversations/' + peerId, { method: 'PATCH', headers: { Authorization: 'Bearer ' + token } });
-            setContacts(current => current.map(contact => (contact.id === peerId ? { ...contact, unreadCount: 0 } : contact)));
+            if (syncSummary) {
+              await fetch('/api/chat/conversations/' + peerId, { method: 'PATCH', headers: { Authorization: 'Bearer ' + token } });
+              setContacts(current => current.map(contact => (contact.id === peerId ? { ...contact, unreadCount: 0 } : contact)));
+            }
           }
         }
         if (roomId) {
@@ -1027,6 +1037,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
             setRoomMessages(current => ({ ...current, [roomId]: syncThreadMessages(current[roomId] || [], data.messages, roomId) }));
           }
         }
+        if (!syncSummary) return;
         const convResponse = await fetch('/api/chat/conversations', { headers: { Authorization: `Bearer ${token}` } });
         const convData = await convResponse.json();
         if (!cancelled && convData.success && Array.isArray(convData.conversations)) {
@@ -1355,11 +1366,11 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
     const fallbackSyncTimer = window.setInterval(() => {
       if (socketStatusRef.current === 'connected') return;
       fallbackTick += 1;
-      void syncActiveThread();
-      if (fallbackTick % 4 === 0) {
+      void syncActiveThread(fallbackTick % 3 === 0);
+      if (fallbackTick % 8 === 0) {
         void syncRoomsList();
       }
-    }, 3000);
+    }, 1400);
 
     let keepaliveWorker: Worker | null = null;
     let workerBlobUrl = '';
@@ -2435,8 +2446,53 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
 
   const handleGameMove = useCallback(
     async (messageId: string, move: Record<string, unknown>) => {
-      if (!token) return;
+      if (!token || !user) return;
       const scope = selectedContact ? 'dm' : 'room';
+      const peerId = selectedContact?.id;
+      const roomId = selectedRoom?.id;
+      let previousMessage: ChatMessage | undefined;
+
+      // Optimistic local state update for deterministic games (tictactoe, rps, poll)
+      if (scope === 'dm' && peerId) {
+        setMessages(current => {
+          const list = current[peerId] || [];
+          const target = list.find(item => item.id === messageId);
+          if (!target?.game || !['tictactoe', 'rps', 'poll'].includes(target.game.kind)) return current;
+          const { next, error } = applyGameMove(target.game, { id: user.id, username: user.username }, move);
+          if (error) return current;
+          previousMessage = target;
+          const optimistic: ChatMessage = { ...target, game: sanitizeGameForClient(next) };
+          return { ...current, [peerId]: list.map(item => (item.id === messageId ? optimistic : item)) };
+        });
+      } else if (scope === 'room' && roomId) {
+        setRoomMessages(current => {
+          const list = current[roomId] || [];
+          const target = list.find(item => item.id === messageId);
+          if (!target?.game || !['tictactoe', 'rps', 'poll'].includes(target.game.kind)) return current;
+          const { next, error } = applyGameMove(target.game, { id: user.id, username: user.username }, move);
+          if (error) return current;
+          previousMessage = target;
+          const optimistic: ChatMessage = { ...target, game: sanitizeGameForClient(next) };
+          return { ...current, [roomId]: list.map(item => (item.id === messageId ? optimistic : item)) };
+        });
+      }
+
+      const rollback = () => {
+        if (!previousMessage) return;
+        const prev = previousMessage;
+        if (scope === 'dm' && peerId) {
+          setMessages(current => ({
+            ...current,
+            [peerId]: (current[peerId] || []).map(item => (item.id === messageId ? prev : item)),
+          }));
+        } else if (scope === 'room' && roomId) {
+          setRoomMessages(current => ({
+            ...current,
+            [roomId]: (current[roomId] || []).map(item => (item.id === messageId ? prev : item)),
+          }));
+        }
+      };
+
       try {
         const response = await fetch(`/api/chat/games/${messageId}/move`, {
           method: 'POST',
@@ -2445,26 +2501,28 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
         });
         const data = await response.json();
         if (!response.ok) {
+          rollback();
           setMessageError(data.error || 'Unable to make game move.');
           return;
         }
         const updated = data.message as ChatMessage;
-        if (scope === 'dm' && selectedContact) {
+        if (scope === 'dm' && peerId) {
           setMessages(current => ({
             ...current,
-            [selectedContact.id]: (current[selectedContact.id] || []).map(item => (item.id === updated.id ? updated : item)),
+            [peerId]: (current[peerId] || []).map(item => (item.id === updated.id ? updated : item)),
           }));
-        } else if (scope === 'room' && selectedRoom) {
+        } else if (scope === 'room' && roomId) {
           setRoomMessages(current => ({
             ...current,
-            [selectedRoom.id]: (current[selectedRoom.id] || []).map(item => (item.id === updated.id ? updated : item)),
+            [roomId]: (current[roomId] || []).map(item => (item.id === updated.id ? updated : item)),
           }));
         }
       } catch {
+        rollback();
         setMessageError('Unable to update game.');
       }
     },
-    [selectedContact, selectedRoom, token]
+    [selectedContact, selectedRoom, token, user]
   );
 
   const autoDeleteGameMessage = useCallback(
