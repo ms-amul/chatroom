@@ -2,21 +2,19 @@
 
 import Link from 'next/link';
 import {
+  ArrowUpRight,
   LoaderCircle,
   LockKeyhole,
   LogOut,
-  Mic,
   Monitor,
   Moon,
   Pencil,
-  PenTool,
+  Radio,
   Search,
   Shield,
   Sun,
   Trash2,
-  Tv,
   UserRound,
-  Video,
 } from 'lucide-react';
 import type { ChatroomUser } from '@/app/components/AuthPanel';
 import MemberBadges from '@/app/components/MemberBadges';
@@ -312,29 +310,26 @@ export default function ChatSidebar({
               </button>
             )}
             <div className="mx-2 mt-4 border-t border-[var(--gz-border)] pt-3">
-              <p className="mb-2 px-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--gz-muted)]">
-                Live Spaces · Zero trace
-              </p>
-              <div className="grid grid-cols-2 gap-1.5">
-                {([
-                  { href: '/live?mode=watch', label: 'Watch Party', icon: Tv },
-                  { href: '/live?mode=video', label: 'Video Room', icon: Video },
-                  { href: '/live?mode=voice', label: 'Voice Room', icon: Mic },
-                  { href: '/live?mode=whiteboard', label: 'Whiteboard', icon: PenTool },
-                ] as const).map(item => {
-                  const Icon = item.icon;
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      className="flex items-center gap-2 rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--foreground)] transition-colors hover:border-[var(--gz-accent-border)] hover:bg-[var(--gz-accent-soft)]"
-                    >
-                      <Icon className="h-3.5 w-3.5 shrink-0 text-[var(--gz-accent-3)]" />
-                      <span className="truncate">{item.label}</span>
-                    </Link>
-                  );
-                })}
-              </div>
+              <Link
+                href="/live"
+                className="live-rooms-glow-tile flex w-full items-center justify-between gap-2.5 rounded-xl border border-[var(--gz-accent-border)] px-3 py-2.5 text-left transition-colors hover:bg-[var(--gz-accent-soft)]"
+              >
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[var(--gz-accent-soft)] text-[var(--gz-accent-3)]">
+                    <Radio className="h-3.5 w-3.5" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="goszip-live-dot shrink-0" aria-hidden="true" />
+                      <span className="truncate text-xs font-semibold text-[var(--foreground)]">Live Rooms</span>
+                    </div>
+                    <p className="truncate text-[10px] text-[var(--gz-muted)]">
+                      Watch party, video, voice &amp; whiteboard
+                    </p>
+                  </div>
+                </div>
+                <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-[var(--gz-accent-3)]" />
+              </Link>
             </div>
           </div>
         ) : (

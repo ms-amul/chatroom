@@ -46,7 +46,7 @@ export async function GET(request: NextRequest) {
     );
 
     const sinceDate = sinceParam && !Number.isNaN(Date.parse(sinceParam))
-      ? new Date(sinceParam)
+      ? new Date(Date.parse(sinceParam) - 2500)
       : new Date(now.getTime() - 15_000);
 
     const [peers, events] = await Promise.all([
@@ -155,6 +155,7 @@ export async function POST(request: NextRequest) {
           ? body.targetSocketId
           : null;
 
+      const eventNow = new Date();
       await LiveSignalEvent.create({
         roomId,
         fromSocketId: socketId,
@@ -163,8 +164,8 @@ export async function POST(request: NextRequest) {
         targetSocketId,
         type: action,
         payload: body.payload ?? {},
-        createdAt: now,
-        expiresAt: new Date(now.getTime() + EVENT_TTL_MS),
+        createdAt: eventNow,
+        expiresAt: new Date(eventNow.getTime() + EVENT_TTL_MS),
       });
 
       return NextResponse.json({ success: true });

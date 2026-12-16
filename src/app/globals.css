@@ -765,6 +765,20 @@ html[data-theme="dark"] .received-message-bubble, html:not([data-theme]) .receiv
 .live-ephemeral-bubble {
   animation: live-bubble-pop 5.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
+@keyframes live-tile-glow {
+  0%, 100% {
+    border-color: var(--gz-accent-border);
+    box-shadow: 0 0 0 1px var(--gz-accent-soft), 0 0 12px var(--gz-accent-glow);
+  }
+  50% {
+    border-color: var(--gz-accent-1);
+    box-shadow: 0 0 0 1px var(--gz-accent-border), 0 0 20px var(--gz-accent-soft-2);
+  }
+}
+.live-rooms-glow-tile {
+  background: linear-gradient(120deg, var(--gz-accent-soft), var(--gz-surface-2) 55%, var(--gz-accent-soft));
+  animation: live-tile-glow 3.2s ease-in-out infinite;
+}
 html[data-theme="light"] .badge-admin { background-color: #fff0dd !important; color: #864512 !important; }
 html[data-theme="light"] .badge-commander { background-color: #e9edf2 !important; color: #364455 !important; }
 html[data-theme="light"] .badge-queen { background-color: #ffe8f2 !important; color: #9c285e !important; }
@@ -1339,4 +1353,4 @@ html[data-theme="light"] .goszip-title-accent { background-image: linear-gradien
 html[data-theme="light"] .goszip-chat-preview { box-shadow: 0 26px 70px rgba(15,23,42,.1); }
 html[data-theme="light"] .goszip-float-chip { box-shadow: 0 12px 30px rgba(15,23,42,.1); }
 html[data-theme="light"] .goszip-feature-card { box-shadow: 0 8px 24px rgba(15,23,42,.05); }
-@media (prefers-reduced-motion: reduce) { .goszip-home *, .goszip-home *::before, .goszip-home *::after, .composer-anonymous-lightning, .live-ephemeral-bubble { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; }.goszip-home .goszip-reveal { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .goszip-home *, .goszip-home *::before, .goszip-home *::after, .composer-anonymous-lightning, .live-ephemeral-bubble, .live-rooms-glow-tile { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; }.goszip-home .goszip-reveal { opacity: 1; transform: none; } }
