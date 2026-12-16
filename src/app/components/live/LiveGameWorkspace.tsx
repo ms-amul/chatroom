@@ -10,6 +10,7 @@ import { createInitialLiveUno, type LiveUnoState } from './games/LiveFullUno';
 import { createInitialLiveLudo, type LiveLudoState } from './games/LiveFullLudo';
 import { createInitialLiveSnakes, type LiveSnakesState } from './games/LiveSnakesLadders';
 import type { SpaceSyncPayload } from './games/LiveSpaceFighter';
+import LiveGameToast, { type GameToastEvent } from './games/LiveGameToast';
 
 const LiveFullUno = dynamic(() => import('./games/LiveFullUno'), { loading: () => null });
 const LiveFullLudo = dynamic(() => import('./games/LiveFullLudo'), { loading: () => null });
@@ -52,6 +53,7 @@ export default function LiveGameWorkspace({
   const [bubbles, setBubbles] = useState<LiveBubbleItem[]>([]);
   const [bubbleDraft, setBubbleDraft] = useState('');
   const [gearOpen, setGearOpen] = useState(false);
+  const [spaceToast, setSpaceToast] = useState<GameToastEvent | null>(null);
 
   const httpClientIdRef = useRef<string>('');
   const httpSinceRef = useRef<string>('');
@@ -183,7 +185,17 @@ export default function LiveGameWorkspace({
               else if (p.gameMode === 'ludo' && p.state) setLudoState(p.state as LiveLudoState);
               else if (p.gameMode === 'snakes' && p.state) setSnakesState(p.state as LiveSnakesState);
             } else if (ev.type === 'game:action' && ev.payload) {
-              setSpaceActions(cur => [...cur.slice(-120), ev.payload as SpaceSyncPayload]);
+              const act = ev.payload as SpaceSyncPayload;
+              setSpaceActions(cur => [...cur.slice(-120), act]);
+              if (act.kind === 'hit' && act.targetId === user.id) {
+                setSpaceToast({
+                  id: Date.now(),
+                  mood: 'oops',
+                  title: `${act.username} blasted you!`,
+                  subtitle: 'Evade & return fire 💥',
+                  fallbackEmoji: '💥',
+                });
+              }
             } else if (ev.type === 'live:bubble' && ev.payload) {
               pushBubble(ev.payload as LiveBubbleItem);
             }
@@ -200,7 +212,7 @@ export default function LiveGameWorkspace({
       active = false;
       window.clearInterval(timer);
     };
-  }, [gameMode, pushBubble, roomCode, token]);
+  }, [gameMode, pushBubble, roomCode, token, user.id]);
 
   // WebSocket listener when available
   useEffect(() => {
@@ -226,7 +238,17 @@ export default function LiveGameWorkspace({
         else if (p.gameMode === 'ludo' && p.state) setLudoState(p.state as LiveLudoState);
         else if (p.gameMode === 'snakes' && p.state) setSnakesState(p.state as LiveSnakesState);
       } else if (msg.type === 'game:action' && msg.payload) {
-        setSpaceActions(cur => [...cur.slice(-120), msg.payload as SpaceSyncPayload]);
+        const act = msg.payload as SpaceSyncPayload;
+        setSpaceActions(cur => [...cur.slice(-120), act]);
+        if (act.kind === 'hit' && act.targetId === user.id) {
+          setSpaceToast({
+            id: Date.now(),
+            mood: 'oops',
+            title: `${act.username} blasted you!`,
+            subtitle: 'Evade & return fire 💥',
+            fallbackEmoji: '💥',
+          });
+        }
       } else if (msg.type === 'live:bubble' && msg.bubble) {
         pushBubble(msg.bubble as LiveBubbleItem);
       }
@@ -238,7 +260,7 @@ export default function LiveGameWorkspace({
     return () => {
       socket.removeEventListener('message', onMessage);
     };
-  }, [pushBubble, roomCode, socket]);
+  }, [pushBubble, roomCode, socket, user.id]);
 
   const sendBubble = (text: string, emoji?: string) => {
     const clean = text.trim();
@@ -276,8 +298,18 @@ export default function LiveGameWorkspace({
     sendBubble(bubbleDraft);
   };
 
+  const activeToast =
+    gameMode === 'uno'
+      ? effectiveUnoState.toast ?? null
+      : gameMode === 'ludo'
+        ? effectiveLudoState.toast ?? null
+        : gameMode === 'snakes'
+          ? effectiveSnakesState.toast ?? null
+          : spaceToast;
+
   return (
     <section className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-[var(--background)]">
+      <LiveGameToast event={activeToast} token={token} />
       {/* Ephemeral Bubbles */}
       <div className="pointer-events-none fixed bottom-20 right-4 z-30 flex max-w-[260px] flex-col items-end gap-2">
         {bubbles.map(b => (

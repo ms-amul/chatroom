@@ -42,6 +42,7 @@ export async function GET(request: NextRequest) {
     }
 
     const { searchParams } = new URL(request.url);
+    const kind = searchParams.get('type') === 'stickers' ? 'stickers' : 'gifs';
     const query = (searchParams.get('q') || '').trim().slice(0, 100);
     const rawLimit = Number.parseInt(searchParams.get('limit') || '24', 10);
     const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(rawLimit, 1), 36) : 24;
@@ -49,8 +50,8 @@ export async function GET(request: NextRequest) {
     const offset = Number.isFinite(rawOffset) ? Math.max(rawOffset, 0) : 0;
 
     const endpoint = query
-      ? 'https://api.giphy.com/v1/gifs/search'
-      : 'https://api.giphy.com/v1/gifs/trending';
+      ? `https://api.giphy.com/v1/${kind}/search`
+      : `https://api.giphy.com/v1/${kind}/trending`;
 
     const params = new URLSearchParams({
       api_key: apiKey,

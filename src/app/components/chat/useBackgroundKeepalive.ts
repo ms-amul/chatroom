@@ -22,6 +22,11 @@ export function useBackgroundKeepalive({
   const audioCtxRef = useRef<AudioContext | null>(null);
   const notifRequestedRef = useRef(false);
   const lastSoundAtRef = useRef(0);
+  const hasYoutubeRef = useRef(Boolean(youtubePlayer));
+
+  useEffect(() => {
+    hasYoutubeRef.current = Boolean(youtubePlayer);
+  }, [youtubePlayer]);
 
   const playNotificationSound = useCallback((senderName?: string, messagePreview?: string, tag?: string, soundEnabled = true) => {
     const now = Date.now();
@@ -146,7 +151,7 @@ export function useBackgroundKeepalive({
         void keepaliveAudioRef.current
           .play()
           .then(() => {
-            if (!youtubePlayer && 'mediaSession' in navigator) {
+            if (!hasYoutubeRef.current && 'mediaSession' in navigator) {
               try {
                 navigator.mediaSession.metadata = new MediaMetadata({
                   title: 'Goszip',
@@ -188,9 +193,9 @@ export function useBackgroundKeepalive({
     };
     const onVisibilityKeepalive = () => {
       if ('Notification' in window) onSyncPermission(Notification.permission);
-      if (document.hidden || isCoarsePointer) {
+      if (document.hidden || isCoarsePointer || hasYoutubeRef.current) {
         ensureKeepaliveAudio(true);
-      } else if (keepaliveAudioRef.current && !keepaliveAudioRef.current.paused && !isCoarsePointer) {
+      } else if (keepaliveAudioRef.current && !keepaliveAudioRef.current.paused && !isCoarsePointer && !hasYoutubeRef.current) {
         keepaliveAudioRef.current.pause();
       }
     };
@@ -225,7 +230,7 @@ export function useBackgroundKeepalive({
       }
       if (keepaliveUrl) URL.revokeObjectURL(keepaliveUrl);
     };
-  }, [user, token, youtubePlayer, onSyncPermission]);
+  }, [user, token, onSyncPermission]);
 
   useEffect(() => {
     if (!youtubePlayer) return;

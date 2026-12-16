@@ -1,7 +1,27 @@
 'use client';
 
 import { useEffect, type ClipboardEvent, type FormEvent, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
-import { CirclePlay as Youtube, CornerUpLeft, Gamepad2, ImagePlus, LoaderCircle, Menu, Mic, Pencil, Plus, Send, Sparkles, Sticker, Tv, X, Zap } from 'lucide-react';
+import {
+  CirclePlay as Youtube,
+  CornerUpLeft,
+  Gamepad2,
+  ImagePlus,
+  LoaderCircle,
+  Menu,
+  Mic,
+  Pause,
+  Pencil,
+  Play,
+  Plus,
+  Send,
+  SkipBack,
+  SkipForward,
+  Sparkles,
+  Sticker,
+  Tv,
+  X,
+  Zap,
+} from 'lucide-react';
 import UserAvatar from '@/app/components/UserAvatar';
 import type { ReplyQuote } from '@/lib/reply';
 import { CHAT_EFFECTS, type Contact, type SharedYouTube } from './types';
@@ -49,6 +69,10 @@ interface ChatComposerProps {
   onOpenSidebar: () => void;
   youtubePlayer: SharedYouTube | null;
   youtubePlayerMinimized: boolean;
+  youtubePlaying: boolean;
+  onToggleYouTubePlay: () => void;
+  onPrevYouTube: () => void;
+  onNextYouTube: () => void;
   onRestoreYouTube: () => void;
   minimizedContacts: Contact[];
   onRestoreChat: (contact: Contact) => void;
@@ -90,6 +114,10 @@ export default function ChatComposer({
   onOpenSidebar,
   youtubePlayer,
   youtubePlayerMinimized,
+  youtubePlaying,
+  onToggleYouTubePlay,
+  onPrevYouTube,
+  onNextYouTube,
   onRestoreYouTube,
   minimizedContacts,
   onRestoreChat,
@@ -520,16 +548,55 @@ export default function ChatComposer({
             {((youtubePlayer && youtubePlayerMinimized) || minimizedContacts.length > 0) && (
               <div className="flex items-center gap-1.5" aria-label="Minimized dock">
                 {youtubePlayer && youtubePlayerMinimized && (
-                  <button
-                    type="button"
-                    onClick={onRestoreYouTube}
-                    aria-label="Open YouTube player controls"
-                    title={`Playing: ${youtubePlayer.title} · Click to open controls`}
-                    className="dock-item-in ios-glass-chip relative inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-red-400 transition-transform hover:scale-105 active:scale-95"
+                  <div
+                    className="dock-item-in ios-glass-chip inline-flex h-7 shrink-0 items-center gap-0.5 rounded-full px-1"
+                    role="group"
+                    aria-label="Minimized YouTube controls"
                   >
-                    <Youtube className="h-3.5 w-3.5" />
-                    <span className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-red-400 animate-ping" />
-                  </button>
+                    <button
+                      type="button"
+                      onClick={onRestoreYouTube}
+                      aria-label="Open YouTube player"
+                      title={`${youtubePlayer.title} · Expand player`}
+                      className="relative inline-flex h-6 w-6 items-center justify-center rounded-full text-red-400 transition-colors hover:bg-white/[.08]"
+                    >
+                      <Youtube className="h-3.5 w-3.5" />
+                      {youtubePlaying && (
+                        <span className="absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full bg-red-400 animate-ping" />
+                      )}
+                    </button>
+                    {youtubePlayer.playlistId && (
+                      <button
+                        type="button"
+                        onClick={onPrevYouTube}
+                        aria-label="Previous YouTube track"
+                        title="Previous track"
+                        className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[var(--gz-text-2)] transition-colors hover:bg-white/[.08] hover:text-[var(--gz-text-1)]"
+                      >
+                        <SkipBack className="h-3 w-3" />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={onToggleYouTubePlay}
+                      aria-label={youtubePlaying ? 'Pause YouTube' : 'Play YouTube'}
+                      title={youtubePlaying ? 'Pause' : 'Play'}
+                      className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[var(--gz-text-1)] transition-colors hover:bg-white/[.08]"
+                    >
+                      {youtubePlaying ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
+                    </button>
+                    {youtubePlayer.playlistId && (
+                      <button
+                        type="button"
+                        onClick={onNextYouTube}
+                        aria-label="Next YouTube track"
+                        title="Next track"
+                        className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[var(--gz-text-2)] transition-colors hover:bg-white/[.08] hover:text-[var(--gz-text-1)]"
+                      >
+                        <SkipForward className="h-3 w-3" />
+                      </button>
+                    )}
+                  </div>
                 )}
                 {minimizedContacts.map(chat => (
                   <button

@@ -2,6 +2,7 @@
 
 import { Dices, RotateCcw, Trophy } from 'lucide-react';
 import { playGameSound } from '@/lib/soundEngine';
+import type { GameToastEvent } from './LiveGameToast';
 
 export interface LiveLudoState {
   started: boolean;
@@ -14,6 +15,7 @@ export interface LiveLudoState {
   lastRollerName?: string | null;
   rollTick?: number;
   lastNote: string;
+  toast?: GameToastEvent | null;
   winnerId: string | null;
   winnerName: string | null;
 }
@@ -27,6 +29,12 @@ const SEAT_COLORS = [
 
 const SAFE_GLOBAL_INDICES = new Set([0, 8, 13, 21, 26, 34, 39, 47]);
 const DIE_FACES = ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+let ludoToastSeq = 0;
+const nextLudoToastId = () => {
+  ludoToastSeq += 1;
+  return ludoToastSeq;
+};
+const rollLudoDie = () => Math.floor(Math.random() * 6) + 1;
 
 export function createInitialLiveLudo(players: Array<{ userId: string; username: string }>): LiveLudoState {
   const order = players.slice(0, 4).map(p => p.userId);
@@ -134,6 +142,7 @@ export default function LiveFullLudo({
     mine[tokenIdx] = nextStep;
     let note = `${state.playerNames[currentUserId]} rolled ${roll} → token #${tokenIdx + 1}`;
     let bonus = roll === 6;
+    let toast: GameToastEvent | null = null;
 
     if (nextStep >= 0 && nextStep <= 50) {
       const myGlobal = (SEAT_COLORS[mySeat].startOffset + nextStep) % 52;
@@ -157,6 +166,13 @@ export default function LiveFullLudo({
             nextTokens[oppId] = oppArr;
             bonus = true;
             note = `${state.playerNames[currentUserId]} captured ${state.playerNames[oppId]}'s token!`;
+            toast = {
+              id: nextLudoToastId(),
+              mood: 'tease',
+              title: `${state.playerNames[oppId]} got knocked out!`,
+              subtitle: `Back to home yard — ${state.playerNames[currentUserId]} gets a bonus roll 💥`,
+              fallbackEmoji: '💥',
+            };
           }
         });
       }
@@ -164,8 +180,27 @@ export default function LiveFullLudo({
 
     const won = mine.every(s => s === 56);
     playGameSound(won ? 'win' : 'move');
-    if (won) note = `${state.playerNames[currentUserId]} got all 4 tokens HOME!`;
-    else if (bonus) note += ' (Bonus turn!)';
+    if (won) {
+      note = `${state.playerNames[currentUserId]} got all 4 tokens HOME!`;
+      toast = {
+        id: nextLudoToastId(),
+        mood: 'win',
+        title: `${state.playerNames[currentUserId]} wins Ludo!`,
+        subtitle: 'All 4 tokens safely home 👑',
+        fallbackEmoji: '👑',
+      };
+    } else if (roll === 6 && !toast) {
+      note += ' (Bonus turn!)';
+      toast = {
+        id: nextLudoToastId(),
+        mood: 'hype',
+        title: `${state.playerNames[currentUserId]} rolled a 6!`,
+        subtitle: 'Bonus turn unlocked 🎲🔥',
+        fallbackEmoji: '🎲',
+      };
+    } else if (bonus) {
+      note += ' (Bonus turn!)';
+    }
 
     onUpdateState({
       ...state,
@@ -176,6 +211,7 @@ export default function LiveFullLudo({
       rollTick: rollTickOverride ?? state.rollTick ?? 0,
       turnIndex: won || bonus ? state.turnIndex : (state.turnIndex + 1) % order.length,
       lastNote: note,
+      toast,
       winnerId: won ? currentUserId : null,
       winnerName: won ? state.playerNames[currentUserId] : null,
     });
@@ -184,7 +220,7 @@ export default function LiveFullLudo({
   const rollDice = () => {
     if (!isMyTurn || state.dice !== null) return;
     playGameSound('dice');
-    const roll = Math.floor(Math.random() * 6) + 1;
+    const roll = rollLudoDie();
     const nextTick = (state.rollTick ?? 0) + 1;
     const movableIndices = [0, 1, 2, 3].filter(i => canTokenMove(myTokens[i], roll));
     if (movableIndices.length === 0) {

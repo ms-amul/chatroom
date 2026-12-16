@@ -107,6 +107,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
   const [youtubeUrlDraft, setYoutubeUrlDraft] = useState('');
   const [youtubePlayer, setYoutubePlayer] = useState<SharedYouTube | null>(null);
   const [youtubePlayerMinimized, setYoutubePlayerMinimized] = useState(false);
+  const [youtubePlaying, setYoutubePlaying] = useState(true);
   const [youtubePos, setYoutubePos] = useState<{ x: number; y: number } | null>(null);
   const [youtubePreview, setYoutubePreview] = useState<SharedYouTube | null>(null);
   const [notifOpen, setNotifOpen] = useState(false);
@@ -693,10 +694,15 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
     roomsRef.current = rooms;
   }, [rooms]);
 
-  const sendYoutubeCommand = useCallback((func: 'playVideo' | 'pauseVideo') => {
+  const sendYoutubeCommand = useCallback((func: 'playVideo' | 'pauseVideo' | 'nextVideo' | 'previousVideo') => {
     const frameWindow = youtubeIframeRef.current?.contentWindow;
     if (!frameWindow) return;
-    frameWindow.postMessage(JSON.stringify({ event: 'command', func, args: '' }), '*');
+    if (func === 'playVideo' || func === 'nextVideo' || func === 'previousVideo') {
+      setYoutubePlaying(true);
+    } else if (func === 'pauseVideo') {
+      setYoutubePlaying(false);
+    }
+    frameWindow.postMessage(JSON.stringify({ event: 'command', func, args: [] }), '*');
   }, []);
 
   const pinListToBottom = useCallback(() => {
@@ -2444,6 +2450,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
   const playYoutube = (video: SharedYouTube) => {
     setYoutubePlayer(video);
     setYoutubePlayerMinimized(false);
+    setYoutubePlaying(true);
     setYoutubePreview(null);
     setYoutubeModalOpen(false);
     setShareMenuOpen(false);
@@ -3080,6 +3087,10 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       onOpenSidebar={() => setSidebarOpen(true)}
       youtubePlayer={youtubePlayer}
       youtubePlayerMinimized={youtubePlayerMinimized}
+      youtubePlaying={youtubePlaying}
+      onToggleYouTubePlay={() => sendYoutubeCommand(youtubePlaying ? 'pauseVideo' : 'playVideo')}
+      onPrevYouTube={() => sendYoutubeCommand('previousVideo')}
+      onNextYouTube={() => sendYoutubeCommand('nextVideo')}
       onRestoreYouTube={() => setYoutubePlayerMinimized(false)}
       minimizedContacts={minimizedContacts}
       onRestoreChat={chat => void openConversation(chat)}
@@ -3442,21 +3453,34 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
         <FloatingYouTubePlayer
           youtubePlayer={youtubePlayer}
           youtubePlayerMinimized={youtubePlayerMinimized}
+          youtubePlaying={youtubePlaying}
           youtubePos={youtubePos}
           youtubeCardRef={youtubeCardRef}
           youtubeIframeRef={youtubeIframeRef}
           onStartDrag={startYoutubeDrag}
+          onPlayingChange={setYoutubePlaying}
+          onTogglePlay={() => sendYoutubeCommand(youtubePlaying ? 'pauseVideo' : 'playVideo')}
+          onPrev={() => sendYoutubeCommand('previousVideo')}
+          onNext={() => sendYoutubeCommand('nextVideo')}
           onMinimize={() => {
             setYoutubePlayerMinimized(true);
-            window.setTimeout(() => sendYoutubeCommand('playVideo'), 80);
+            if (youtubePlaying) {
+              window.setTimeout(() => sendYoutubeCommand('playVideo'), 90);
+              window.setTimeout(() => sendYoutubeCommand('playVideo'), 320);
+            }
           }}
+          onRestore={() => setYoutubePlayerMinimized(false)}
           onClose={() => {
             setYoutubePlayer(null);
             setYoutubePos(null);
             setYoutubePlayerMinimized(false);
+            setYoutubePlaying(true);
           }}
           onIframeLoad={() => {
-            youtubeIframeRef.current?.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 1 }), '*');
+            const win = youtubeIframeRef.current?.contentWindow;
+            if (!win) return;
+            win.postMessage(JSON.stringify({ event: 'listening', id: 1 }), '*');
+            win.postMessage(JSON.stringify({ event: 'command', func: 'addEventListener', args: ['onStateChange'] }), '*');
           }}
         />
       )}

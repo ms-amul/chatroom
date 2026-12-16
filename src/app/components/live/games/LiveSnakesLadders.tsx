@@ -2,6 +2,7 @@
 
 import { Dices, RotateCcw, Trophy } from 'lucide-react';
 import { playGameSound } from '@/lib/soundEngine';
+import type { GameToastEvent } from './LiveGameToast';
 
 export interface LiveSnakesState {
   started: boolean;
@@ -13,6 +14,7 @@ export interface LiveSnakesState {
   lastRollerName?: string | null;
   rollTick?: number;
   lastNote: string;
+  toast?: GameToastEvent | null;
   winnerId: string | null;
   winnerName: string | null;
 }
@@ -87,6 +89,7 @@ export default function LiveSnakesLadders({
     const curPos = state.positions[currentUserId] ?? 1;
     let nextPos = curPos + roll;
     let note = `${state.playerNames[currentUserId]} rolled ${roll}`;
+    let toast: GameToastEvent | null = null;
 
     if (nextPos > 100) {
       nextPos = curPos;
@@ -95,20 +98,44 @@ export default function LiveSnakesLadders({
     } else if (LADDERS[nextPos]) {
       const to = LADDERS[nextPos];
       note = `${state.playerNames[currentUserId]} climbed ladder ${nextPos} → ${to}!`;
-      nextPos = to;
       playGameSound('climb');
+      toast = {
+        id: Date.now(),
+        mood: 'hype',
+        title: `Ladder boost! ${nextPos} → ${to}`,
+        subtitle: `${state.playerNames[currentUserId]} is flying up! 🚀`,
+        fallbackEmoji: '🪜',
+      };
+      nextPos = to;
     } else if (SNAKE_MAP[nextPos]) {
       const to = SNAKE_MAP[nextPos];
       note = `${state.playerNames[currentUserId]} hit snake ${nextPos} → ${to}!`;
-      nextPos = to;
       playGameSound('slide');
+      toast = {
+        id: Date.now(),
+        mood: 'tease',
+        title: `Snake bite! ${nextPos} → ${to} 🐍`,
+        subtitle: `Ouch! ${state.playerNames[currentUserId]} slid all the way down 😂`,
+        fallbackEmoji: '🐍',
+      };
+      nextPos = to;
     } else {
       playGameSound(nextPos === 100 ? 'win' : 'dice');
     }
 
     const won = nextPos === 100;
     const nextTurn = won ? state.turnIndex : roll === 6 ? state.turnIndex : (state.turnIndex + 1) % order.length;
-    if (!won && roll === 6) note += ' (Bonus roll!)';
+    if (won) {
+      toast = {
+        id: Date.now(),
+        mood: 'win',
+        title: `${state.playerNames[currentUserId]} reached 100!`,
+        subtitle: 'Snakes & Ladders Champion 👑',
+        fallbackEmoji: '👑',
+      };
+    } else if (roll === 6) {
+      note += ' (Bonus roll!)';
+    }
 
     onUpdateState({
       ...state,
@@ -118,6 +145,7 @@ export default function LiveSnakesLadders({
       rollTick: (state.rollTick ?? 0) + 1,
       turnIndex: nextTurn,
       lastNote: note,
+      toast,
       winnerId: won ? currentUserId : null,
       winnerName: won ? state.playerNames[currentUserId] : null,
     });

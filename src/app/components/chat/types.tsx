@@ -270,7 +270,14 @@ export function youtubeEmbedUrl(
   const params = new URLSearchParams({ playsinline: '1', rel: '0', enablejsapi: '1' });
   if (options.autoplay) params.set('autoplay', '1');
   if (options.origin) params.set('origin', options.origin);
-  if (share.playlistId) params.set('list', share.playlistId);
+  if (share.playlistId) {
+    params.set('list', share.playlistId);
+    if (!share.videoId) {
+      params.set('listType', 'playlist');
+      return `https://www.youtube.com/embed?${params.toString()}`;
+    }
+    return `https://www.youtube.com/embed/${share.videoId}?${params.toString()}`;
+  }
   const path = share.videoId ? share.videoId : 'videoseries';
   return `https://www.youtube-nocookie.com/embed/${path}?${params.toString()}`;
 }
