@@ -29,6 +29,38 @@ interface GamePickerModalProps {
   onClose: () => void;
 }
 
+type GameOption = { kind: ChatGameKind; label: string; desc: string; Icon: typeof Grid3x3 };
+
+const DM_SECTIONS: ReadonlyArray<{ title: string; items: GameOption[] }> = [
+  {
+    title: 'Quick Duels',
+    items: [
+      { kind: 'tictactoe', label: 'Tic-Tac-Toe', desc: 'Classic 3×3', Icon: Grid3x3 },
+      { kind: 'rps', label: 'Rock Paper Scissors', desc: 'Secret reveal', Icon: Hand },
+      { kind: 'dice', label: 'Roll a Die', desc: 'Animated 1–6', Icon: Dices },
+      { kind: 'coin', label: 'Coin Flip', desc: '3D coin toss', Icon: Coins },
+    ],
+  },
+  {
+    title: 'Card & Party',
+    items: [
+      { kind: 'blackjack', label: 'Blackjack 21', desc: 'Head-to-head ♠️', Icon: Spade },
+      { kind: 'uno', label: 'Uno Lite', desc: '+2 & Skip chaos', Icon: Layers },
+      { kind: 'twotruths', label: '2 Truths 1 Lie', desc: 'Spot the bluff', Icon: MessageSquareQuote },
+      { kind: 'bingo', label: 'Bingo 5×5', desc: 'First to 5 lines', Icon: Hash },
+    ],
+  },
+  {
+    title: 'Board Arcade',
+    items: [
+      { kind: 'ludo', label: 'Quick Ludo', desc: 'Dice & captures', Icon: Dices },
+      { kind: 'checkers', label: 'Checkers 6×6', desc: 'Jumps & Kings', Icon: Crown },
+      { kind: 'connect4', label: 'Connect 4', desc: 'Drop 4 in a row', Icon: CircleDot },
+      { kind: 'memory', label: 'Memory Match', desc: 'Flip 2 per turn', Icon: Brain },
+    ],
+  },
+];
+
 export default function GamePickerModal({ mode, onStartGame, onClose }: GamePickerModalProps) {
   const [pollOpen, setPollOpen] = useState(false);
   const [pollQuestion, setPollQuestion] = useState('');
@@ -38,28 +70,38 @@ export default function GamePickerModal({ mode, onStartGame, onClose }: GamePick
   const [statements, setStatements] = useState(['', '', '']);
   const [lieIndex, setLieIndex] = useState<number>(2);
 
-  const dmGames: Array<{ kind: ChatGameKind; label: string; desc: string; Icon: typeof Grid3x3 }> = [
-    { kind: 'tictactoe', label: 'Tic-Tac-Toe', desc: 'Classic 3×3 duel', Icon: Grid3x3 },
-    { kind: 'bingo', label: 'Bingo 5×5', desc: 'Call 1–25, first to 5 lines', Icon: Hash },
-    { kind: 'blackjack', label: 'Blackjack', desc: 'Head-to-head ♠️♥️♣️♦️ 21', Icon: Spade },
-    { kind: 'uno', label: 'Uno Lite', desc: 'Match color/symbol +2 & Skip', Icon: Layers },
-    { kind: 'ludo', label: 'Quick Ludo', desc: 'Dice race & captures', Icon: Dices },
-    { kind: 'checkers', label: 'Checkers', desc: '6×6 jumps & Kings', Icon: Crown },
-    { kind: 'connect4', label: 'Connect 4', desc: 'Drop discs, 4 in a row', Icon: CircleDot },
-    { kind: 'memory', label: 'Memory Match', desc: 'Flip 2 cards per turn', Icon: Brain },
-    { kind: 'twotruths', label: '2 Truths 1 Lie', desc: 'Write 3, spot the lie', Icon: MessageSquareQuote },
-    { kind: 'rps', label: 'Rock Paper Scissors', desc: 'Secret picks & reveal', Icon: Hand },
-    { kind: 'dice', label: 'Roll a Die', desc: 'Animated 1–6 roll', Icon: Dices },
-    { kind: 'coin', label: 'Coin Flip', desc: 'Animated 3D coin toss', Icon: Coins },
-  ];
-
-  const roomGames: Array<{ kind: ChatGameKind; label: string; desc: string; Icon: typeof Grid3x3 }> = [
+  const roomGames: GameOption[] = [
     { kind: 'scramble', label: 'Word Scramble', desc: 'First member to unscramble wins', Icon: Sparkles },
     { kind: 'dice', label: 'Roll a Die', desc: 'Group 1–6 dice roll-off', Icon: Dices },
     { kind: 'poll', label: 'Quick Group Poll', desc: 'Create a 2–4 option live vote', Icon: Vote },
   ];
 
-  const items = mode === 'dm' ? dmGames : roomGames;
+  const renderTile = ({ kind, label, desc, Icon }: GameOption) => (
+    <button
+      key={kind}
+      type="button"
+      onClick={() => {
+        if (kind === 'poll') {
+          setPollOpen(true);
+          return;
+        }
+        if (kind === 'twotruths') {
+          setTruthsOpen(true);
+          return;
+        }
+        onStartGame(kind);
+      }}
+      className="game-picker-tile group touch-manipulation flex items-center gap-3 rounded-2xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-3.5 py-3 text-left transition-colors hover:border-[var(--gz-accent-border)] hover:bg-[var(--gz-accent-soft)]"
+    >
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface)] text-[var(--gz-accent-3)] transition-colors group-hover:border-[var(--gz-accent-border)] group-hover:bg-[var(--gz-accent-soft-2)]">
+        <Icon className="h-4 w-4" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-xs font-semibold text-[var(--foreground)]">{label}</span>
+        <span className="mt-0.5 block truncate text-[10px] text-[var(--gz-muted)]">{desc}</span>
+      </span>
+    </button>
+  );
 
   return (
     <div
@@ -73,19 +115,19 @@ export default function GamePickerModal({ mode, onStartGame, onClose }: GamePick
         role="dialog"
         aria-modal="true"
         aria-labelledby="game-picker-title"
-        className="ios-glass-panel max-h-[86dvh] w-full overflow-y-auto rounded-t-3xl border border-[var(--gz-border)] bg-[var(--gz-surface)] p-4 sm:max-w-lg sm:rounded-3xl sm:p-5"
+        className="ios-glass-panel max-h-[86dvh] w-full overflow-y-auto rounded-t-3xl border border-[var(--gz-border)] bg-[var(--gz-surface)] p-5 sm:max-w-lg sm:rounded-3xl sm:p-6"
       >
-        <header className="mb-3.5 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <span className="gz-accent-soft grid h-9 w-9 place-items-center rounded-xl border">
-              <Gamepad2 className="h-4 w-4" />
+        <header className="mb-5 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <span className="gz-accent-soft grid h-10 w-10 place-items-center rounded-2xl border">
+              <Gamepad2 className="h-4.5 w-4.5" />
             </span>
             <div>
               <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-[var(--gz-accent-3)]">
                 {mode === 'dm' ? 'Personal chat arcade' : 'Room group games'}
               </p>
               <h2 id="game-picker-title" className="text-sm font-semibold text-[var(--foreground)]">
-                {truthsOpen ? 'Two Truths & a Lie' : pollOpen ? 'Create group poll' : 'Start a live game'}
+                {truthsOpen ? 'Two Truths & a Lie' : pollOpen ? 'Create group poll' : 'Pick a live game'}
               </h2>
             </div>
           </div>
@@ -100,34 +142,22 @@ export default function GamePickerModal({ mode, onStartGame, onClose }: GamePick
         </header>
 
         {!pollOpen && !truthsOpen ? (
-          <div className={mode === 'dm' ? 'grid grid-cols-2 gap-2' : 'grid gap-2'}>
-            {items.map(({ kind, label, desc, Icon }) => (
-              <button
-                key={kind}
-                type="button"
-                onClick={() => {
-                  if (kind === 'poll') {
-                    setPollOpen(true);
-                    return;
-                  }
-                  if (kind === 'twotruths') {
-                    setTruthsOpen(true);
-                    return;
-                  }
-                  onStartGame(kind);
-                }}
-                className="game-picker-tile flex items-center gap-2.5 rounded-2xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-3 py-2.5 text-left transition-colors hover:border-[var(--gz-accent-border)] hover:bg-[var(--gz-accent-soft)]"
-              >
-                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface)] text-[var(--gz-accent-3)]">
-                  <Icon className="h-4 w-4" />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-xs font-semibold text-[var(--foreground)]">{label}</span>
-                  <span className="mt-0.5 block truncate text-[10px] text-[var(--gz-muted)]">{desc}</span>
-                </span>
-              </button>
-            ))}
-          </div>
+          mode === 'dm' ? (
+            <div className="space-y-4">
+              {DM_SECTIONS.map(section => (
+                <div key={section.title}>
+                  <p className="mb-2 px-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--gz-muted)]">
+                    {section.title}
+                  </p>
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    {section.items.map(renderTile)}
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="grid gap-2.5">{roomGames.map(renderTile)}</div>
+          )
         ) : truthsOpen ? (
           <form
             onSubmit={event => {
@@ -137,7 +167,7 @@ export default function GamePickerModal({ mode, onStartGame, onClose }: GamePick
                 lieIndex,
               });
             }}
-            className="space-y-2.5"
+            className="space-y-3"
           >
             <p className="text-[11px] text-[var(--gz-muted)]">Write 3 statements and tap which one is the lie:</p>
             {[0, 1, 2].map(idx => (
@@ -150,12 +180,12 @@ export default function GamePickerModal({ mode, onStartGame, onClose }: GamePick
                     setStatements(curr => curr.map((item, i) => (i === idx ? e.target.value : item)))
                   }
                   placeholder={`Statement ${idx + 1}`}
-                  className="gz-accent-ring h-9 flex-1 rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-3 text-xs text-[var(--foreground)] outline-none"
+                  className="gz-accent-ring h-10 flex-1 rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-3 text-xs text-[var(--foreground)] outline-none"
                 />
                 <button
                   type="button"
                   onClick={() => setLieIndex(idx)}
-                  className={`h-9 shrink-0 rounded-xl border px-2.5 text-[10px] font-semibold transition-colors ${
+                  className={`h-10 shrink-0 rounded-xl border px-3 text-[10px] font-semibold transition-colors ${
                     lieIndex === idx
                       ? 'border-rose-500/60 bg-rose-500/20 text-rose-400'
                       : 'border-[var(--gz-border)] bg-[var(--gz-surface-2)] text-[var(--gz-muted)]'
@@ -165,11 +195,11 @@ export default function GamePickerModal({ mode, onStartGame, onClose }: GamePick
                 </button>
               </div>
             ))}
-            <div className="flex items-center justify-end gap-2 pt-1">
+            <div className="flex items-center justify-end gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => setTruthsOpen(false)}
-                className="rounded-xl border border-[var(--gz-border)] px-3 py-2 text-xs text-[var(--gz-muted)] hover:text-[var(--foreground)]"
+                className="rounded-xl border border-[var(--gz-border)] px-3.5 py-2 text-xs text-[var(--gz-muted)] hover:text-[var(--foreground)]"
               >
                 Back
               </button>
@@ -225,11 +255,11 @@ export default function GamePickerModal({ mode, onStartGame, onClose }: GamePick
                 </button>
               )}
             </div>
-            <div className="flex items-center justify-end gap-2 pt-1">
+            <div className="flex items-center justify-end gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => setPollOpen(false)}
-                className="rounded-xl border border-[var(--gz-border)] px-3 py-2 text-xs text-[var(--gz-muted)] hover:text-[var(--foreground)]"
+                className="rounded-xl border border-[var(--gz-border)] px-3.5 py-2 text-xs text-[var(--gz-muted)] hover:text-[var(--foreground)]"
               >
                 Back
               </button>

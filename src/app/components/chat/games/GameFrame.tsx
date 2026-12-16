@@ -15,7 +15,7 @@ export function GameBoardFrame({
   Icon,
   statusLabel,
   winner,
-  widthClass = 'w-[258px]',
+  widthClass = 'w-full max-w-[320px]',
   children,
 }: {
   title: string;
@@ -30,9 +30,11 @@ export function GameBoardFrame({
   const card = (
     <div
       onClick={event => event.stopPropagation()}
-      className={`game-card-surface rounded-2xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] p-3 ${
-        fullscreen ? 'w-full max-w-md shadow-2xl' : `mt-1 ${widthClass}`
-      }`}
+      className={`game-card-surface touch-manipulation rounded-2xl border p-3.5 transition-colors ${
+        winner
+          ? 'game-win-glow border-[var(--gz-accent-border)] bg-[var(--gz-surface-2)]'
+          : 'border-[var(--gz-border)] bg-[var(--gz-surface-2)]'
+      } ${fullscreen ? 'w-full max-w-md shadow-2xl' : `mt-1 ${widthClass}`}`}
     >
       <div className="mb-2 flex items-center justify-between gap-2 text-[10px]">
         <span className="game-card-title inline-flex items-center gap-1 font-semibold text-[var(--gz-accent-3)]">

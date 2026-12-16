@@ -81,7 +81,7 @@ export default function ArcadeBoardGames({ game, currentUserId, busy, sendMove }
         : `Waiting for ${game.turnId === p1 ? game.xName : game.oName}`;
 
     return (
-      <GameBoardFrame title="Quick Ludo" Icon={Dices} statusLabel={statusLabel} winner={Boolean(game.winnerId)} widthClass="w-[272px]">
+      <GameBoardFrame title="Quick Ludo" Icon={Dices} statusLabel={statusLabel} winner={Boolean(game.winnerId)} widthClass="w-full max-w-[320px]">
         <div className="space-y-2.5">
           <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface)] px-2.5 py-2">
             <div className="flex items-center gap-2">
@@ -222,7 +222,7 @@ export default function ArcadeBoardGames({ game, currentUserId, busy, sendMove }
           : `Waiting for ${game.turnId === game.xUserId ? game.xName : game.oName}`;
 
     return (
-      <GameBoardFrame title="Connect 4" Icon={CircleDot} statusLabel={statusLabel} winner={Boolean(game.winnerId)} widthClass="w-[266px]">
+      <GameBoardFrame title="Connect 4" Icon={CircleDot} statusLabel={statusLabel} winner={Boolean(game.winnerId)} widthClass="w-full max-w-[320px]">
         <div className="grid grid-cols-7 gap-1 rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface)] p-1.5">
           {board.map((cell, idx) => {
             const col = idx % 7;

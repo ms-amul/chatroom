@@ -4,6 +4,9 @@ import dynamic from 'next/dynamic';
 import { memo, useEffect, useRef, useState } from 'react';
 import { Dices } from 'lucide-react';
 import { isGameFinished, type ChatGameState } from '@/lib/games';
+import type { GameOutcome } from './games/GameResultOverlay';
+
+const GameResultOverlay = dynamic(() => import('./games/GameResultOverlay'), { loading: () => null });
 
 const GameChunkFallback = () => (
   <div className="game-card-surface mt-1 h-24 w-[240px] animate-pulse rounded-2xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)]" />
@@ -35,8 +38,25 @@ const GameCard = memo(function GameCard({
   onAutoDelete,
 }: GameCardProps) {
   const [busy, setBusy] = useState(false);
+  const [resultOutcome, setResultOutcome] = useState<GameOutcome | null>(null);
   const autoDeleteTriggeredRef = useRef(false);
   const finished = isGameFinished(game);
+  const wasFinishedRef = useRef(finished);
+
+  useEffect(() => {
+    if (finished && !wasFinishedRef.current && game.kind !== 'dice' && game.kind !== 'coin') {
+      const outcome: GameOutcome = game.draw ? 'draw' : game.winnerId === currentUserId ? 'win' : 'lose';
+      setResultOutcome(outcome);
+      try {
+        const audio = new Audio(`/audio/game-${outcome}.wav`);
+        audio.volume = 0.6;
+        void audio.play().catch(() => {});
+      } catch {
+        // Ignore audio playback errors when blocked.
+      }
+    }
+    wasFinishedRef.current = finished;
+  }, [currentUserId, finished, game.draw, game.kind, game.winnerId]);
 
   useEffect(() => {
     if (!finished || !onAutoDelete || autoDeleteTriggeredRef.current) return;
@@ -125,14 +145,35 @@ const GameCard = memo(function GameCard({
   }
 
   if (game.kind === 'memory' || game.kind === 'ludo' || game.kind === 'checkers' || game.kind === 'connect4') {
-    return <ArcadeBoardGames game={game} currentUserId={currentUserId} busy={busy} sendMove={sendMove} />;
+    return (
+      <>
+        <ArcadeBoardGames game={game} currentUserId={currentUserId} busy={busy} sendMove={sendMove} />
+        {resultOutcome && (
+          <GameResultOverlay outcome={resultOutcome} winnerName={game.winnerName} onClose={() => setResultOutcome(null)} />
+        )}
+      </>
+    );
   }
 
   if (game.kind === 'blackjack' || game.kind === 'uno' || game.kind === 'twotruths') {
-    return <CardPartyGames game={game} currentUserId={currentUserId} busy={busy} sendMove={sendMove} />;
+    return (
+      <>
+        <CardPartyGames game={game} currentUserId={currentUserId} busy={busy} sendMove={sendMove} />
+        {resultOutcome && (
+          <GameResultOverlay outcome={resultOutcome} winnerName={game.winnerName} onClose={() => setResultOutcome(null)} />
+        )}
+      </>
+    );
   }
 
-  return <ClassicGames game={game} currentUserId={currentUserId} busy={busy} sendMove={sendMove} />;
+  return (
+    <>
+      <ClassicGames game={game} currentUserId={currentUserId} busy={busy} sendMove={sendMove} />
+      {resultOutcome && (
+        <GameResultOverlay outcome={resultOutcome} winnerName={game.winnerName} onClose={() => setResultOutcome(null)} />
+      )}
+    </>
+  );
 });
 
 export default GameCard;

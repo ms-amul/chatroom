@@ -87,6 +87,7 @@ export async function GET(request: NextRequest) {
     let lastRosterSignature = '';
     let lastLeaseWriteAt = 0;
     const lastGameSignatures = new Map<string, string>();
+    const knownGameTargets = new Map<string, { peerIds?: [string, string]; roomId?: string }>();
 
     const touchPresenceLease = async (userId: string, force = false) => {
       const nowMs = Date.now();
@@ -268,8 +269,11 @@ export async function GET(request: NextRequest) {
                   : Promise.resolve([]),
               ]);
 
+              const activeDmGameIds = new Set<string>();
               for (const g of dmGames) {
                 const gid = g._id.toString();
+                activeDmGameIds.add(gid);
+                knownGameTargets.set(gid, { peerIds: [g.senderId.toString(), g.recipientId.toString()] });
                 const sanitizedGame = g.game ? sanitizeGameForClient(g.game as ChatGameState) : undefined;
                 if (!sanitizedGame) continue;
                 const sig = JSON.stringify(sanitizedGame);
@@ -294,8 +298,11 @@ export async function GET(request: NextRequest) {
                 }
               }
 
+              const activeRoomGameIds = new Set<string>();
               for (const g of roomGames) {
                 const gid = g._id.toString();
+                activeRoomGameIds.add(gid);
+                knownGameTargets.set(gid, { roomId: g.roomId.toString() });
                 const sanitizedGame = g.game ? sanitizeGameForClient(g.game as ChatGameState) : undefined;
                 if (!sanitizedGame) continue;
                 const sig = JSON.stringify(sanitizedGame);
@@ -318,6 +325,19 @@ export async function GET(request: NextRequest) {
                       roomId: g.roomId.toString(),
                     },
                   });
+                }
+              }
+
+              // Emit live deletions if a previously seen game was deleted or auto-expired
+              for (const [gid, target] of knownGameTargets.entries()) {
+                if (target.peerIds && !activeDmGameIds.has(gid)) {
+                  knownGameTargets.delete(gid);
+                  lastGameSignatures.delete(gid);
+                  send(socket, { type: 'chat:message:deleted', messageId: gid, peerIds: target.peerIds });
+                } else if (target.roomId && !activeRoomGameIds.has(gid)) {
+                  knownGameTargets.delete(gid);
+                  lastGameSignatures.delete(gid);
+                  send(socket, { type: 'room:message:deleted', roomId: target.roomId, messageId: gid });
                 }
               }
               const newBroadcasts = await AdminBroadcast.find({

@@ -19,7 +19,7 @@ export default function ClassicGames({ game, currentUserId, busy, sendMove }: Ga
           : `Waiting for ${game.turnId === game.xUserId ? game.xName : game.oName}`;
 
     return (
-      <div className="game-card-surface mt-1 w-[216px] rounded-2xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] p-3">
+      <div className="game-card-surface touch-manipulation mt-1 w-full max-w-[260px] rounded-2xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] p-3">
         <div className="mb-2 flex items-center justify-between text-[10px]">
           <span className="game-card-title inline-flex items-center gap-1 font-semibold text-[var(--gz-accent-3)]">
             <Grid3x3 className="h-3.5 w-3.5 text-[var(--gz-accent-1)]" />
@@ -77,7 +77,7 @@ export default function ClassicGames({ game, currentUserId, busy, sendMove }: Ga
           : `Waiting for ${game.turnId === game.xUserId ? game.xName : game.oName}`;
 
     return (
-      <div className="game-card-surface mt-1 w-[248px] rounded-2xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] p-3">
+      <div className="game-card-surface touch-manipulation mt-1 w-full max-w-[290px] rounded-2xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] p-3">
         <div className="mb-1.5 flex items-center justify-between gap-2 text-[10px]">
           <span className="game-card-title inline-flex items-center gap-1 font-semibold text-[var(--gz-accent-3)]">
             <Hash className="h-3.5 w-3.5 text-[var(--gz-accent-1)]" />
@@ -149,7 +149,7 @@ export default function ClassicGames({ game, currentUserId, busy, sendMove }: Ga
     const myPick = picks[currentUserId]?.pick || '';
     const emojiMap: Record<string, string> = { rock: '🪨', paper: '📄', scissors: '✂️' };
     return (
-      <div className="game-card-surface mt-1 w-[236px] rounded-2xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] p-3">
+      <div className="game-card-surface touch-manipulation mt-1 w-full max-w-[280px] rounded-2xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] p-3">
         <div className="mb-2 flex items-center justify-between text-[10px]">
           <span className="game-card-title inline-flex items-center gap-1 font-semibold text-[var(--gz-accent-3)]">
             <Hand className="h-3.5 w-3.5 text-[var(--gz-accent-1)]" />
@@ -195,7 +195,7 @@ export default function ClassicGames({ game, currentUserId, busy, sendMove }: Ga
 
   if (game.kind === 'scramble') {
     return (
-      <div className="game-card-surface mt-1 w-[250px] rounded-2xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] p-3">
+      <div className="game-card-surface touch-manipulation mt-1 w-full max-w-[300px] rounded-2xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] p-3">
         <div className="flex items-center justify-between text-[10px]">
           <span className="game-card-title inline-flex items-center gap-1 font-semibold text-[var(--gz-accent-3)]">
             <Sparkles className="h-3.5 w-3.5 text-[var(--gz-accent-1)]" />
@@ -248,7 +248,7 @@ export default function ClassicGames({ game, currentUserId, busy, sendMove }: Ga
     const myVote = votes[currentUserId];
     const totalVotes = Object.keys(votes).length;
     return (
-      <div className="game-card-surface mt-1 w-[260px] rounded-2xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] p-3">
+      <div className="game-card-surface touch-manipulation mt-1 w-full max-w-[310px] rounded-2xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] p-3">
         <div className="mb-1.5 flex items-center justify-between text-[10px]">
           <span className="game-card-title inline-flex items-center gap-1 font-semibold text-[var(--gz-accent-3)]">
             <Vote className="h-3.5 w-3.5 text-[var(--gz-accent-1)]" />

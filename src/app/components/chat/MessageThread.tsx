@@ -218,6 +218,43 @@ export default function MessageThread({
             ? 'You'
             : message.senderUsername;
 
+        if (message.game && onGameMove && !message.text && !message.media && !message.effect) {
+          return (
+            <div
+              key={message.id}
+              data-message-id={message.id}
+              className="scroll-mt-24 mx-auto my-2 flex w-full max-w-[356px] flex-col items-center px-1"
+            >
+              <div className="mb-1 flex items-center gap-2 text-[10px] text-[var(--gz-muted)]">
+                <span className="font-semibold text-[var(--gz-accent-3)]">{displaySenderName}</span>
+                <span>·</span>
+                <span>{new Date(message.sentAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span>
+                {canDelete && (
+                  <button
+                    type="button"
+                    onClick={() => onDeleteMessage(message)}
+                    aria-label="Delete game"
+                    className="rounded-md p-0.5 text-rose-400/80 hover:bg-rose-500/15 hover:text-rose-300"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                  </button>
+                )}
+              </div>
+              <div className="w-full flex justify-center">
+                <GameCard
+                  messageId={message.id}
+                  senderId={message.senderId}
+                  inRoom={inRoom}
+                  game={message.game}
+                  currentUserId={user.id}
+                  onMove={onGameMove}
+                  onAutoDelete={onAutoDeleteGame}
+                />
+              </div>
+            </div>
+          );
+        }
+
         return (
           <div
             key={message.id}

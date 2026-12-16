@@ -9,7 +9,7 @@ export default function CardPartyGames({ game, currentUserId, busy, sendMove }: 
     const statements = game.statements || [];
     const canGuess = !game.revealed && currentUserId === game.oUserId;
     return (
-      <div className="game-card-surface mt-1 w-[264px] rounded-2xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] p-3">
+      <div className="game-card-surface touch-manipulation mt-1 w-full max-w-[320px] overflow-hidden rounded-2xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] p-3">
         <div className="mb-2 flex items-center justify-between gap-2 text-[10px]">
           <span className="game-card-title inline-flex items-center gap-1 font-semibold text-[var(--gz-accent-3)]">
             <MessageSquareQuote className="h-3.5 w-3.5 text-[var(--gz-accent-1)]" />
@@ -42,7 +42,7 @@ export default function CardPartyGames({ game, currentUserId, busy, sendMove }: 
                         : 'border-[var(--gz-border)] bg-[var(--gz-surface)] text-[var(--foreground)] opacity-85'
                 }`}
               >
-                <span className="min-w-0 flex-1">{stmt}</span>
+                <span className="min-w-0 flex-1 break-words whitespace-normal">{stmt}</span>
                 {game.revealed && (
                   <span className="shrink-0 text-[9px] font-bold uppercase">
                     {isLie ? 'Lie' : 'Truth'}
@@ -163,7 +163,7 @@ export default function CardPartyGames({ game, currentUserId, busy, sendMove }: 
         : `Waiting for ${game.turnId === p1 ? game.xName : game.oName}`;
 
     return (
-      <GameBoardFrame title="Uno Lite" Icon={Layers} statusLabel={statusLabel} winner={Boolean(game.winnerId)} widthClass="w-[272px]">
+      <GameBoardFrame title="Uno Lite" Icon={Layers} statusLabel={statusLabel} winner={Boolean(game.winnerId)} widthClass="w-full max-w-[320px]">
         <div className="space-y-2.5">
           <div className="flex items-center justify-between rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface)] px-2.5 py-2">
             <div className="flex items-center gap-2">
