@@ -29,21 +29,33 @@ export async function GET(request: NextRequest) {
     const nextExpiry = new Date(now.getTime() + PEER_TTL_MS);
     const userId = user._id.toString();
 
-    await LiveRoomPeer.updateOne(
-      { roomId, userId },
-      {
-        $set: { expiresAt: nextExpiry, updatedAt: now, username: user.username },
-        $setOnInsert: {
-          roomId,
-          userId,
-          socketId,
-          audio: true,
-          video: false,
-          screen: false,
+    const peerFilter = { roomId, userId };
+    const peerInsert = {
+      roomId,
+      userId,
+      socketId,
+      audio: true,
+      video: false,
+      screen: false,
+    };
+    try {
+      await LiveRoomPeer.updateOne(
+        peerFilter,
+        {
+          $set: { expiresAt: nextExpiry, updatedAt: now, username: user.username },
+          $setOnInsert: peerInsert,
         },
-      },
-      { upsert: true }
-    );
+        { upsert: true }
+      );
+    } catch (err) {
+      if ((err as { code?: number })?.code === 11000) {
+        await LiveRoomPeer.updateOne(peerFilter, {
+          $set: { expiresAt: nextExpiry, updatedAt: now, username: user.username },
+        });
+      } else {
+        throw err;
+      }
+    }
 
     const sinceDate = sinceParam && !Number.isNaN(Date.parse(sinceParam))
       ? new Date(Date.parse(sinceParam) - 2500)
@@ -118,23 +130,26 @@ export async function POST(request: NextRequest) {
     const userId = user._id.toString();
 
     if (action === 'join' || action === 'state') {
-      await LiveRoomPeer.updateOne(
-        { roomId, userId },
-        {
-          $set: {
-            roomId,
-            socketId,
-            userId,
-            username: user.username,
-            audio: Boolean(body.audio),
-            video: Boolean(body.video),
-            screen: Boolean(body.screen),
-            updatedAt: now,
-            expiresAt: new Date(now.getTime() + PEER_TTL_MS),
-          },
-        },
-        { upsert: true }
-      );
+      const peerSet = {
+        roomId,
+        socketId,
+        userId,
+        username: user.username,
+        audio: Boolean(body.audio),
+        video: Boolean(body.video),
+        screen: Boolean(body.screen),
+        updatedAt: now,
+        expiresAt: new Date(now.getTime() + PEER_TTL_MS),
+      };
+      try {
+        await LiveRoomPeer.updateOne({ roomId, userId }, { $set: peerSet }, { upsert: true });
+      } catch (err) {
+        if ((err as { code?: number })?.code === 11000) {
+          await LiveRoomPeer.updateOne({ roomId, userId }, { $set: peerSet });
+        } else {
+          throw err;
+        }
+      }
       return NextResponse.json({ success: true });
     }
 

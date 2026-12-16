@@ -216,10 +216,19 @@ export default function LiveRoomWorkspace({
   const [bubbles, setBubbles] = useState<LiveBubbleItem[]>([]);
   const [spotlightEffect, setSpotlightEffect] = useState<string | null>(null);
   const [mediaError, setMediaError] = useState('');
+  const [peerIceStates, setPeerIceStates] = useState<Record<string, RTCIceConnectionState>>({});
 
   const pcMapRef = useRef<Map<string, RTCPeerConnection>>(new Map());
   const pendingNegotiateRef = useRef<Set<string>>(new Set());
   const iceQueueRef = useRef<Map<string, RTCIceCandidateInit[]>>(new Map());
+  const iceOutboxRef = useRef<Map<string, RTCIceCandidateInit[]>>(new Map());
+  const iceOutboxTimersRef = useRef<Map<string, number>>(new Map());
+  const rtcConfigRef = useRef<RTCConfiguration>(RTC_ICE_SERVERS);
+  const hasTurnRef = useRef<boolean>(Boolean(process.env.NEXT_PUBLIC_TURN_URL));
+  const screenOnRef = useRef<boolean>(screenOn);
+  useEffect(() => {
+    screenOnRef.current = screenOn;
+  }, [screenOn]);
   const peerSocketIdRef = useRef<Map<string, string>>(new Map());
   const signalChainRef = useRef<Map<string, Promise<void>>>(new Map());
   const localStreamRef = useRef<MediaStream | null>(null);
@@ -346,6 +355,11 @@ export default function LiveRoomWorkspace({
     [room.id, socket, token]
   );
 
+  const sendWsRef = useRef(sendWs);
+  useEffect(() => {
+    sendWsRef.current = sendWs;
+  }, [sendWs]);
+
   const pushEphemeralBubble = useCallback((bubble: LiveBubbleItem) => {
     setBubbles(current => [...current.slice(-10), bubble]);
     window.setTimeout(() => {
@@ -448,6 +462,7 @@ export default function LiveRoomWorkspace({
         setMicOn(false);
         setCamOn(false);
         setMediaError('Mic/camera permission unavailable — you can still watch, listen, and send live reactions.');
+        sendWsRef.current({ type: 'live:state', roomId: room.id, audio: false, video: false, screen: screenOnRef.current });
       }
     };
     void startMedia();
@@ -467,8 +482,9 @@ export default function LiveRoomWorkspace({
       const existing = pcMapRef.current.get(remoteUserId);
       if (existing) return existing;
 
-      const pc = new RTCPeerConnection(RTC_ICE_SERVERS);
+      const pc = new RTCPeerConnection(rtcConfigRef.current);
       pcMapRef.current.set(remoteUserId, pc);
+      setPeerIceStates(current => ({ ...current, [remoteUserId]: pc.iceConnectionState }));
 
       // Only the offerer pre-allocates sendrecv transceivers before creating the offer.
       // The answerer binds transceivers in setRemoteDescription(offer) and attaches tracks before createAnswer().
@@ -489,12 +505,26 @@ export default function LiveRoomWorkspace({
 
       pc.onicecandidate = event => {
         if (event.candidate) {
-          sendWs({
-            type: 'rtc:signal',
-            roomId: room.id,
-            targetSocketId: remoteUserId,
-            signal: { type: 'ice', candidate: event.candidate.toJSON() },
-          });
+          const candidateJson = event.candidate.toJSON();
+          const queued = iceOutboxRef.current.get(remoteUserId) ?? [];
+          queued.push(candidateJson);
+          iceOutboxRef.current.set(remoteUserId, queued);
+
+          if (!iceOutboxTimersRef.current.has(remoteUserId)) {
+            const timer = window.setTimeout(() => {
+              iceOutboxTimersRef.current.delete(remoteUserId);
+              const batch = iceOutboxRef.current.get(remoteUserId);
+              if (!batch?.length) return;
+              iceOutboxRef.current.delete(remoteUserId);
+              sendWs({
+                type: 'rtc:signal',
+                roomId: room.id,
+                targetSocketId: remoteUserId,
+                signal: { type: 'ice-batch', candidates: batch },
+              });
+            }, 120);
+            iceOutboxTimersRef.current.set(remoteUserId, timer);
+          }
         }
       };
 
@@ -539,21 +569,33 @@ export default function LiveRoomWorkspace({
       };
 
       pc.oniceconnectionstatechange = () => {
-        if (pc.iceConnectionState === 'failed' && shouldOffer && pc.signalingState === 'stable') {
-          try {
-            pc.restartIce();
-            void (async () => {
-              const offer = await pc.createOffer({ iceRestart: true });
-              await pc.setLocalDescription(offer);
-              sendWs({
-                type: 'rtc:signal',
-                roomId: room.id,
-                targetSocketId: remoteUserId,
-                signal: { type: 'offer', sdp: pc.localDescription! },
-              });
-            })();
-          } catch {
-            // Ignore transient ICE restart error.
+        const nextIceState = pc.iceConnectionState;
+        setPeerIceStates(current => ({ ...current, [remoteUserId]: nextIceState }));
+        if (nextIceState === 'connected' || nextIceState === 'completed') {
+          setMediaError(prev => (prev.includes('P2P connection blocked') ? '' : prev));
+        }
+        if (nextIceState === 'failed') {
+          if (!hasTurnRef.current) {
+            setMediaError(
+              'P2P connection blocked by network/NAT. Configure TURN (CLOUDFLARE_TURN_*, METERED_TURN_*, or TURN_URL) in env for cross-network calls.'
+            );
+          }
+          if (shouldOffer && pc.signalingState === 'stable') {
+            try {
+              pc.restartIce();
+              void (async () => {
+                const offer = await pc.createOffer({ iceRestart: true });
+                await pc.setLocalDescription(offer);
+                sendWs({
+                  type: 'rtc:signal',
+                  roomId: room.id,
+                  targetSocketId: remoteUserId,
+                  signal: { type: 'offer', sdp: pc.localDescription! },
+                });
+              })();
+            } catch {
+              // Ignore transient ICE restart error.
+            }
           }
         }
       };
@@ -623,7 +665,15 @@ export default function LiveRoomWorkspace({
   );
 
   const handleRtcSignal = useCallback(
-    (fromUserId: string, signal: { type: 'offer' | 'answer' | 'ice'; sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit }) => {
+    (
+      fromUserId: string,
+      signal: {
+        type: 'offer' | 'answer' | 'ice' | 'ice-batch';
+        sdp?: RTCSessionDescriptionInit;
+        candidate?: RTCIceCandidateInit;
+        candidates?: RTCIceCandidateInit[];
+      }
+    ) => {
       const pc = createPeerConnection(fromUserId, false);
       const prevChain = signalChainRef.current.get(fromUserId) ?? Promise.resolve();
       const nextChain = prevChain
@@ -686,6 +736,20 @@ export default function LiveRoomWorkspace({
               } else {
                 await pc.addIceCandidate(new RTCIceCandidate(signal.candidate));
               }
+            } else if (signal.type === 'ice-batch' && Array.isArray(signal.candidates)) {
+              if (!pc.remoteDescription) {
+                const queue = iceQueueRef.current.get(fromUserId) ?? [];
+                queue.push(...signal.candidates);
+                iceQueueRef.current.set(fromUserId, queue);
+              } else {
+                for (const candidate of signal.candidates) {
+                  try {
+                    await pc.addIceCandidate(new RTCIceCandidate(candidate));
+                  } catch {
+                    // Ignore stale ICE candidates.
+                  }
+                }
+              }
             }
           } catch {
             // Ignore transient ICE/SDP races.
@@ -708,21 +772,9 @@ export default function LiveRoomWorkspace({
     }
     const clientId = httpClientIdRef.current;
     let active = true;
+    let pollTimer: number | undefined;
 
-    void fetch('/api/live/signal', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        action: 'join',
-        roomId: room.id,
-        socketId: clientId,
-        audio: micOn,
-        video: camOn,
-        screen: screenOn,
-      }),
-    });
-
-    const pollTimer = window.setInterval(async () => {
+    const pollOnce = async () => {
       if (!active) return;
       try {
         const res = await fetch(
@@ -793,7 +845,12 @@ export default function LiveRoomWorkspace({
             if (ev.type === 'rtc:signal' && ev.payload) {
               handleRtcSignal(
                 ev.fromUserId,
-                ev.payload as { type: 'offer' | 'answer' | 'ice'; sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit }
+                ev.payload as {
+                  type: 'offer' | 'answer' | 'ice' | 'ice-batch';
+                  sdp?: RTCSessionDescriptionInit;
+                  candidate?: RTCIceCandidateInit;
+                  candidates?: RTCIceCandidateInit[];
+                }
               );
             } else if (ev.type === 'watch:sync' && ev.payload) {
               applyWatchSync(ev.payload as WatchSyncPayload, ev.fromUsername);
@@ -815,7 +872,44 @@ export default function LiveRoomWorkspace({
       } catch {
         // Ignore transient poll errors.
       }
-    }, 900);
+    };
+
+    void (async () => {
+      // Load ICE/TURN config and register peer before creating the first RTCPeerConnection.
+      const iceAbort = new AbortController();
+      const iceTimeout = window.setTimeout(() => iceAbort.abort(), 1500);
+      await Promise.all([
+        fetch('/api/live/ice', {
+          headers: { Authorization: `Bearer ${token}` },
+          signal: iceAbort.signal,
+        })
+          .then(async res => {
+            if (!res.ok || !active) return;
+            const data = (await res.json()) as { iceServers?: RTCIceServer[]; hasTurn?: boolean };
+            if (Array.isArray(data.iceServers) && data.iceServers.length > 0) {
+              rtcConfigRef.current = { iceServers: data.iceServers, iceCandidatePoolSize: 4 };
+              hasTurnRef.current = Boolean(data.hasTurn);
+            }
+          })
+          .catch(() => {})
+          .finally(() => window.clearTimeout(iceTimeout)),
+        fetch('/api/live/signal', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'join',
+            roomId: room.id,
+            socketId: clientId,
+            audio: micOn,
+            video: camOn,
+            screen: screenOn,
+          }),
+        }).catch(() => {}),
+      ]);
+      if (!active) return;
+      void pollOnce();
+      pollTimer = window.setInterval(() => void pollOnce(), 700);
+    })();
 
     const onPageHide = () => {
       void fetch('/api/live/signal', {
@@ -829,7 +923,7 @@ export default function LiveRoomWorkspace({
 
     return () => {
       active = false;
-      window.clearInterval(pollTimer);
+      if (pollTimer !== undefined) window.clearInterval(pollTimer);
       window.removeEventListener('pagehide', onPageHide);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1416,17 +1510,18 @@ export default function LiveRoomWorkspace({
                         size="lg"
                       />
                     </div>
-                    {!tile.isSelf && tile.stream && (
-                      <audio
-                        autoPlay
-                        ref={el => {
-                          if (el && el.srcObject !== tile.stream) el.srcObject = tile.stream;
-                        }}
-                      />
-                    )}
+                    {!tile.isSelf && tile.stream && <AudioStreamView stream={tile.stream} />}
                     <div>
                       <p className="text-xs font-semibold text-[#f3edf8]">{tile.username}</p>
-                      <p className="mt-0.5 text-[10px] text-[#a79ab6]">{tile.audio ? 'Speaking / Live' : 'Muted'}</p>
+                      <p className="mt-0.5 text-[10px] text-[#a79ab6]">
+                        {!tile.isSelf && (peerIceStates[tile.userId] === 'checking' || peerIceStates[tile.userId] === 'new')
+                          ? 'Connecting…'
+                          : !tile.isSelf && peerIceStates[tile.userId] === 'failed'
+                            ? 'NAT blocked'
+                            : tile.audio
+                              ? 'Speaking / Live'
+                              : 'Muted'}
+                      </p>
                     </div>
                   </div>
                 );

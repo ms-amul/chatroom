@@ -193,6 +193,8 @@ export default function LiveStudioClient({
     let cancelled = false;
     let reconnectTimer: number | undefined;
     let heartbeat: number | undefined;
+    let wsAuthed = false;
+    let wsFailures = 0;
 
     const connect = () => {
       if (cancelled) return;
@@ -208,6 +210,8 @@ export default function LiveStudioClient({
         try {
           const msg = JSON.parse(String(event.data)) as Record<string, unknown>;
           if (msg.type === 'auth:ok') {
+            wsAuthed = true;
+            wsFailures = 0;
             setSocket(ws);
             if (heartbeat) window.clearInterval(heartbeat);
             heartbeat = window.setInterval(() => {
@@ -255,8 +259,10 @@ export default function LiveStudioClient({
           socketRef.current = null;
           setSocket(null);
         }
-        if (!cancelled) {
-          reconnectTimer = window.setTimeout(connect, 1500);
+        if (!wsAuthed) wsFailures += 1;
+        // On serverless deployments (e.g. Vercel) WS upgrades are unavailable; stop retrying after 2 failed handshakes.
+        if (!cancelled && (wsAuthed || wsFailures < 2)) {
+          reconnectTimer = window.setTimeout(connect, wsAuthed ? 1500 : 2500);
         }
       };
     };
