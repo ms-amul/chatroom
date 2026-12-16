@@ -475,9 +475,9 @@ export async function GET(request: NextRequest) {
         typeof message.targetSocketId === 'string' &&
         message.signal
       ) {
-        const target = localPeers.get(message.targetSocketId);
-        if (target) {
-          send(target.socket, {
+        const directTarget = localPeers.get(message.targetSocketId);
+        if (directTarget) {
+          send(directTarget.socket, {
             type: 'rtc:signal',
             roomId: message.roomId,
             fromSocketId: socketId,
@@ -485,6 +485,25 @@ export async function GET(request: NextRequest) {
             fromUsername: user.username,
             signal: message.signal,
           });
+        } else {
+          const roomPeers = liveRooms.get(message.roomId);
+          if (roomPeers) {
+            for (const [peerSocketId, peerState] of roomPeers) {
+              if (peerState.userId === message.targetSocketId) {
+                const target = localPeers.get(peerSocketId);
+                if (target) {
+                  send(target.socket, {
+                    type: 'rtc:signal',
+                    roomId: message.roomId,
+                    fromSocketId: socketId,
+                    fromUserId: user.id,
+                    fromUsername: user.username,
+                    signal: message.signal,
+                  });
+                }
+              }
+            }
+          }
         }
         return;
       }

@@ -29,7 +29,7 @@ export async function GET(request: NextRequest) {
     const nextExpiry = new Date(now.getTime() + PEER_TTL_MS);
 
     await LiveRoomPeer.updateOne(
-      { socketId, roomId },
+      { roomId, userId: user._id.toString() },
       { $set: { expiresAt: nextExpiry, updatedAt: now } }
     );
 
@@ -37,20 +37,21 @@ export async function GET(request: NextRequest) {
       ? new Date(sinceParam)
       : new Date(now.getTime() - 15_000);
 
+    const userId = user._id.toString();
     const [peers, events] = await Promise.all([
       LiveRoomPeer.find({
         roomId,
-        socketId: { $ne: socketId },
+        userId: { $ne: userId },
         expiresAt: { $gt: now },
       })
         .select('socketId userId username audio video screen')
         .lean(),
       LiveSignalEvent.find({
         roomId,
-        fromSocketId: { $ne: socketId },
+        fromUserId: { $ne: userId },
         createdAt: { $gt: sinceDate },
         expiresAt: { $gt: now },
-        $or: [{ targetSocketId: null }, { targetSocketId: socketId }],
+        $or: [{ targetSocketId: null }, { targetSocketId: userId }, { targetSocketId: socketId }],
       })
         .sort({ createdAt: 1 })
         .limit(80)
@@ -107,7 +108,7 @@ export async function POST(request: NextRequest) {
 
     if (action === 'join' || action === 'state') {
       await LiveRoomPeer.updateOne(
-        { socketId },
+        { roomId, userId },
         {
           $set: {
             roomId,
@@ -127,7 +128,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (action === 'leave') {
-      await LiveRoomPeer.deleteOne({ socketId, roomId });
+      await LiveRoomPeer.deleteOne({ roomId, userId });
       return NextResponse.json({ success: true });
     }
 

@@ -28,6 +28,7 @@ const LiveRoomPeerSchema = new Schema<ILiveRoomPeer>(
 );
 
 LiveRoomPeerSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+LiveRoomPeerSchema.index({ roomId: 1, userId: 1 }, { unique: true });
 LiveRoomPeerSchema.index({ roomId: 1, expiresAt: 1 });
 
 export const LiveRoomPeer: Model<ILiveRoomPeer> =

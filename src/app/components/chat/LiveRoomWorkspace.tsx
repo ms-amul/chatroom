@@ -117,6 +117,9 @@ const VideoStreamView = memo(function VideoStreamView({
     if (el.srcObject !== stream) {
       el.srcObject = stream;
     }
+    if (stream) {
+      void el.play().catch(() => {});
+    }
   }, [stream]);
 
   return (
@@ -138,6 +141,9 @@ const AudioStreamView = memo(function AudioStreamView({ stream }: { stream: Medi
     if (!el) return;
     if (el.srcObject !== stream) {
       el.srcObject = stream;
+    }
+    if (stream) {
+      void el.play().catch(() => {});
     }
   }, [stream]);
 
@@ -186,6 +192,7 @@ export default function LiveRoomWorkspace({
   const [mediaError, setMediaError] = useState('');
 
   const pcMapRef = useRef<Map<string, RTCPeerConnection>>(new Map());
+  const pendingNegotiateRef = useRef<Set<string>>(new Set());
   const localStreamRef = useRef<MediaStream | null>(null);
   const screenStreamRef = useRef<MediaStream | null>(null);
   const selfSocketIdRef = useRef<string | null>(null);
@@ -337,7 +344,7 @@ export default function LiveRoomWorkspace({
 
       const videoTrack = screenStreamRef.current?.getVideoTracks()[0] || nextStream?.getVideoTracks()[0] || null;
 
-      for (const [remoteSocketId, pc] of pcMapRef.current.entries()) {
+      for (const [remoteUserId, pc] of pcMapRef.current.entries()) {
         const senders = pc.getSenders();
         const transceivers = pc.getTransceivers();
         const audioSender =
@@ -362,19 +369,22 @@ export default function LiveRoomWorkspace({
         }
 
         if (needsOffer) {
+          if (pc.signalingState !== 'stable') {
+            pendingNegotiateRef.current.add(remoteUserId);
+            continue;
+          }
           void (async () => {
             try {
-              if (pc.signalingState !== 'stable') return;
               const offer = await pc.createOffer();
               await pc.setLocalDescription(offer);
               sendWs({
                 type: 'rtc:signal',
                 roomId: room.id,
-                targetSocketId: remoteSocketId,
+                targetSocketId: remoteUserId,
                 signal: { type: 'offer', sdp: pc.localDescription! },
               });
             } catch {
-              // Ignore transient negotiation race.
+              pendingNegotiateRef.current.add(remoteUserId);
             }
           })();
         }
@@ -421,12 +431,12 @@ export default function LiveRoomWorkspace({
   }, [replaceOutgoingTracks, room.id, room.roomType]);
 
   const createPeerConnection = useCallback(
-    (remoteSocketId: string, shouldOffer: boolean) => {
-      const existing = pcMapRef.current.get(remoteSocketId);
+    (remoteUserId: string, shouldOffer: boolean) => {
+      const existing = pcMapRef.current.get(remoteUserId);
       if (existing) return existing;
 
       const pc = new RTCPeerConnection(RTC_ICE_SERVERS);
-      pcMapRef.current.set(remoteSocketId, pc);
+      pcMapRef.current.set(remoteUserId, pc);
 
       const stream = localStreamRef.current;
       if (stream) {
@@ -447,7 +457,7 @@ export default function LiveRoomWorkspace({
           sendWs({
             type: 'rtc:signal',
             roomId: room.id,
-            targetSocketId: remoteSocketId,
+            targetSocketId: remoteUserId,
             signal: { type: 'ice', candidate: event.candidate.toJSON() },
           });
         }
@@ -455,25 +465,51 @@ export default function LiveRoomWorkspace({
 
       pc.ontrack = event => {
         const inbound = event.streams[0];
-        if (inbound) {
-          setRemoteStreams(current => ({ ...current, [remoteSocketId]: inbound }));
-          return;
-        }
         setRemoteStreams(current => {
-          const existingStream = current[remoteSocketId] || new MediaStream();
-          if (!existingStream.getTracks().some(t => t.id === event.track.id)) {
-            existingStream.addTrack(event.track);
+          const prev = current[remoteUserId];
+          const tracks = new Map<string, MediaStreamTrack>();
+          if (prev) {
+            for (const t of prev.getTracks()) {
+              if (t.readyState !== 'ended') tracks.set(t.id, t);
+            }
           }
-          return { ...current, [remoteSocketId]: existingStream };
+          if (inbound) {
+            for (const t of inbound.getTracks()) {
+              if (t.readyState !== 'ended') tracks.set(t.id, t);
+            }
+          }
+          tracks.set(event.track.id, event.track);
+          return { ...current, [remoteUserId]: new MediaStream([...tracks.values()]) };
         });
+      };
+
+      pc.onsignalingstatechange = () => {
+        if (pc.signalingState === 'stable' && pendingNegotiateRef.current.has(remoteUserId)) {
+          pendingNegotiateRef.current.delete(remoteUserId);
+          void (async () => {
+            try {
+              const offer = await pc.createOffer();
+              await pc.setLocalDescription(offer);
+              sendWs({
+                type: 'rtc:signal',
+                roomId: room.id,
+                targetSocketId: remoteUserId,
+                signal: { type: 'offer', sdp: pc.localDescription! },
+              });
+            } catch {
+              // Ignore transient negotiation race.
+            }
+          })();
+        }
       };
 
       pc.onconnectionstatechange = () => {
         if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
-          pcMapRef.current.delete(remoteSocketId);
+          pcMapRef.current.delete(remoteUserId);
+          pendingNegotiateRef.current.delete(remoteUserId);
           setRemoteStreams(current => {
             const copy = { ...current };
-            delete copy[remoteSocketId];
+            delete copy[remoteUserId];
             return copy;
           });
         }
@@ -487,7 +523,7 @@ export default function LiveRoomWorkspace({
             sendWs({
               type: 'rtc:signal',
               roomId: room.id,
-              targetSocketId: remoteSocketId,
+              targetSocketId: remoteUserId,
               signal: { type: 'offer', sdp: pc.localDescription! },
             });
           } catch {
@@ -531,8 +567,8 @@ export default function LiveRoomWorkspace({
   );
 
   const handleRtcSignal = useCallback(
-    (fromSocketId: string, signal: { type: 'offer' | 'answer' | 'ice'; sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit }) => {
-      const pc = createPeerConnection(fromSocketId, false);
+    (fromUserId: string, signal: { type: 'offer' | 'answer' | 'ice'; sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit }) => {
+      const pc = createPeerConnection(fromUserId, false);
       void (async () => {
         try {
           if (signal.type === 'offer' && signal.sdp) {
@@ -545,7 +581,7 @@ export default function LiveRoomWorkspace({
             sendWs({
               type: 'rtc:signal',
               roomId: room.id,
-              targetSocketId: fromSocketId,
+              targetSocketId: fromUserId,
               signal: { type: 'answer', sdp: pc.localDescription! },
             });
           } else if (signal.type === 'answer' && signal.sdp) {
@@ -614,26 +650,11 @@ export default function LiveRoomWorkspace({
         if (data.serverTime) httpSinceRef.current = data.serverTime;
 
         if (Array.isArray(data.peers)) {
-          setPeers(current => {
-            const byUser = new Map<string, LivePeerInfo>();
-            for (const p of current) {
-              if (data.peers!.some(dp => dp.userId === p.userId)) {
-                byUser.set(p.userId, p);
-              }
-            }
-            for (const dp of data.peers!) {
-              const existing = byUser.get(dp.userId);
-              if (!existing || existing.socketId === dp.socketId) {
-                byUser.set(dp.userId, dp);
-              }
-            }
-            return [...byUser.values()];
-          });
+          setPeers(data.peers);
           for (const peer of data.peers) {
-            if (!pcMapRef.current.has(peer.socketId)) {
-              const myId = selfSocketIdRef.current || clientId;
-              const shouldOffer = myId < peer.socketId;
-              createPeerConnection(peer.socketId, shouldOffer);
+            if (!pcMapRef.current.has(peer.userId)) {
+              const shouldOffer = user.id < peer.userId;
+              createPeerConnection(peer.userId, shouldOffer);
             }
           }
         }
@@ -644,7 +665,7 @@ export default function LiveRoomWorkspace({
             httpSeenIdsRef.current.add(ev.id);
             if (ev.type === 'rtc:signal' && ev.payload) {
               handleRtcSignal(
-                ev.fromSocketId,
+                ev.fromUserId,
                 ev.payload as { type: 'offer' | 'answer' | 'ice'; sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit }
               );
             } else if (ev.type === 'watch:sync' && ev.payload) {
@@ -698,42 +719,44 @@ export default function LiveRoomWorkspace({
         setSelfSocketId(evt.selfSocketId);
         setPeers(evt.peers);
         for (const peer of evt.peers) {
-          const shouldOffer = evt.selfSocketId < peer.socketId;
-          createPeerConnection(peer.socketId, shouldOffer);
+          const shouldOffer = user.id < peer.userId;
+          createPeerConnection(peer.userId, shouldOffer);
         }
         return;
       }
 
       if (evt.type === 'live:peer-joined') {
-        setPeers(current => (current.some(p => p.socketId === evt.peer.socketId) ? current : [...current, evt.peer]));
-        const mySocket = selfSocketIdRef.current;
-        const shouldOffer = Boolean(mySocket && mySocket < evt.peer.socketId);
-        createPeerConnection(evt.peer.socketId, shouldOffer);
+        setPeers(current => {
+          const filtered = current.filter(p => p.userId !== evt.peer.userId);
+          return [...filtered, evt.peer];
+        });
+        const shouldOffer = user.id < evt.peer.userId;
+        createPeerConnection(evt.peer.userId, shouldOffer);
         return;
       }
 
       if (evt.type === 'live:peer-left') {
-        setPeers(current => current.filter(p => p.socketId !== evt.socketId));
-        const pc = pcMapRef.current.get(evt.socketId);
+        setPeers(current => current.filter(p => p.userId !== evt.userId));
+        const pc = pcMapRef.current.get(evt.userId);
         if (pc) {
           pc.close();
-          pcMapRef.current.delete(evt.socketId);
+          pcMapRef.current.delete(evt.userId);
         }
         setRemoteStreams(current => {
           const copy = { ...current };
-          delete copy[evt.socketId];
+          delete copy[evt.userId];
           return copy;
         });
         return;
       }
 
       if (evt.type === 'live:state') {
-        setPeers(current => current.map(p => (p.socketId === evt.peer.socketId ? evt.peer : p)));
+        setPeers(current => current.map(p => (p.userId === evt.peer.userId ? evt.peer : p)));
         return;
       }
 
       if (evt.type === 'rtc:signal') {
-        handleRtcSignal(evt.fromSocketId, evt.signal);
+        handleRtcSignal(evt.fromUserId, evt.signal);
         return;
       }
 
@@ -935,13 +958,13 @@ export default function LiveRoomWorkspace({
     loadYoutubeId(id);
   };
 
-  const activeScreenPeer = peers.find(p => p.screen && remoteStreams[p.socketId]);
+  const activeScreenPeer = peers.find(p => p.screen && remoteStreams[p.userId]);
   const totalParticipants = 1 + peers.length;
   const isTwoPersonSpotlight = room.roomType === 'video' && totalParticipants === 2 && !whiteboardOpen;
 
   const participantTiles = [
     {
-      key: selfSocketId || 'self',
+      key: selfSocketId || user.id,
       userId: user.id,
       username: `${user.username} (You)`,
       isSelf: true,
@@ -950,13 +973,13 @@ export default function LiveRoomWorkspace({
       stream: localStream,
     },
     ...peers.map(p => ({
-      key: p.socketId,
+      key: p.userId,
       userId: p.userId,
       username: p.username,
       isSelf: false,
       audio: p.audio,
       video: p.video,
-      stream: remoteStreams[p.socketId] || null,
+      stream: remoteStreams[p.userId] || null,
     })),
   ];
 
@@ -1040,7 +1063,7 @@ export default function LiveRoomWorkspace({
                   />
                 ) : screenStream || activeScreenPeer ? (
                   <VideoStreamView
-                    stream={screenStream || (activeScreenPeer ? remoteStreams[activeScreenPeer.socketId] : null)}
+                    stream={screenStream || (activeScreenPeer ? remoteStreams[activeScreenPeer.userId] : null)}
                     muted={Boolean(screenStream)}
                     className="object-contain bg-black"
                   />
@@ -1281,7 +1304,7 @@ export default function LiveRoomWorkspace({
             {(screenStream || activeScreenPeer) && (
               <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-[var(--gz-accent-border)] bg-black">
                 <VideoStreamView
-                  stream={screenStream || (activeScreenPeer ? remoteStreams[activeScreenPeer.socketId] : null)}
+                  stream={screenStream || (activeScreenPeer ? remoteStreams[activeScreenPeer.userId] : null)}
                   muted={Boolean(screenStream)}
                   className="object-contain bg-black"
                 />
@@ -1421,6 +1444,24 @@ export default function LiveRoomWorkspace({
                 )}
 
                 <div className="space-y-1.5 border-t border-[var(--gz-border)] pt-2.5">
+                  {!isVoiceOnly && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setGearMenuOpen(false);
+                        void toggleScreenShare();
+                      }}
+                      className={`flex w-full items-center gap-2 rounded-xl border px-2.5 py-2 text-xs font-medium transition-colors ${
+                        screenOn
+                          ? 'border-[var(--gz-accent-1)] bg-[var(--gz-accent-soft-2)] text-[var(--gz-accent-3)]'
+                          : 'border-[var(--gz-border)] bg-[var(--gz-surface-2)] text-[var(--foreground)] hover:bg-[var(--gz-surface-hover)]'
+                      }`}
+                    >
+                      <MonitorUp className="h-3.5 w-3.5 text-[var(--gz-accent-3)]" />
+                      <span>{screenOn ? 'Stop screen share' : 'Share screen'}</span>
+                    </button>
+                  )}
+
                   <button
                     type="button"
                     onClick={() => {
@@ -1520,35 +1561,19 @@ export default function LiveRoomWorkspace({
           </button>
 
           {!isVoiceOnly && (
-            <>
-              <button
-                type="button"
-                onClick={() => void toggleCam()}
-                aria-label={camOn ? 'Turn camera off' : 'Turn camera on'}
-                title={camOn ? 'Turn camera off' : 'Turn camera on'}
-                className={`grid h-9 w-9 place-items-center rounded-xl border transition-colors ${
-                  camOn
-                    ? 'border-[var(--gz-border)] bg-[var(--gz-surface-2)] text-[var(--foreground)] hover:bg-[var(--gz-surface-hover)]'
-                    : 'border-[var(--gz-accent-border)] bg-[var(--gz-accent-soft)] text-[var(--gz-accent-3)]'
-                }`}
-              >
-                {camOn ? <Camera className="h-4 w-4" /> : <CameraOff className="h-4 w-4" />}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => void toggleScreenShare()}
-                aria-label={screenOn ? 'Stop screen share' : 'Share screen'}
-                title={screenOn ? 'Stop screen share' : 'Share screen'}
-                className={`grid h-9 w-9 place-items-center rounded-xl border transition-colors ${
-                  screenOn
-                    ? 'border-[var(--gz-accent-1)] bg-[var(--gz-accent-soft-2)] text-[var(--gz-accent-3)]'
-                    : 'border-[var(--gz-border)] bg-[var(--gz-surface-2)] text-[var(--gz-muted)] hover:bg-[var(--gz-surface-hover)]'
-                }`}
-              >
-                <MonitorUp className="h-4 w-4" />
-              </button>
-            </>
+            <button
+              type="button"
+              onClick={() => void toggleCam()}
+              aria-label={camOn ? 'Turn camera off' : 'Turn camera on'}
+              title={camOn ? 'Turn camera off' : 'Turn camera on'}
+              className={`grid h-9 w-9 place-items-center rounded-xl border transition-colors ${
+                camOn
+                  ? 'border-[var(--gz-border)] bg-[var(--gz-surface-2)] text-[var(--foreground)] hover:bg-[var(--gz-surface-hover)]'
+                  : 'border-[var(--gz-accent-border)] bg-[var(--gz-accent-soft)] text-[var(--gz-accent-3)]'
+              }`}
+            >
+              {camOn ? <Camera className="h-4 w-4" /> : <CameraOff className="h-4 w-4" />}
+            </button>
           )}
         </div>
 
