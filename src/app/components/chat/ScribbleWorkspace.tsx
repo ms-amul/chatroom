@@ -304,8 +304,8 @@ export default function ScribbleWorkspace({
               <RoomGlyph icon={selectedRoom.icon} className="h-3.5 w-3.5" />
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-semibold leading-tight text-[#f0e9df]">{selectedRoom.name}</span>
-              <span className="mt-0.5 block truncate text-[9px] leading-tight text-[#8b867f]">
+              <span className="block truncate text-sm font-semibold leading-tight text-[var(--text-primary)]">{selectedRoom.name}</span>
+              <span className="mt-0.5 block truncate text-[9px] leading-tight text-[var(--text-secondary)]">
                 {scribble?.status === 'playing'
                   ? `Round ${scribble.round}/${scribble.maxRounds} · ${scribble.currentDrawerName} drawing`
                   : scribble?.status === 'ended'
@@ -320,8 +320,8 @@ export default function ScribbleWorkspace({
               <RoomGlyph icon={selectedRoom.icon} className="h-3.5 w-3.5" />
             </span>
             <div className="min-w-0 flex-1">
-              <h2 className="truncate text-sm font-semibold leading-tight text-[#f0e9df]">{selectedRoom.name}</h2>
-              <p className="mt-0.5 truncate text-[9px] leading-tight text-[#8b867f]">
+              <h2 className="truncate text-sm font-semibold leading-tight text-[var(--text-primary)]">{selectedRoom.name}</h2>
+              <p className="mt-0.5 truncate text-[9px] leading-tight text-[var(--text-secondary)]">
                 {scribble?.status === 'playing'
                   ? `Round ${scribble.round}/${scribble.maxRounds} · ${scribble.currentDrawerName} drawing`
                   : scribble?.status === 'ended'
@@ -364,13 +364,13 @@ export default function ScribbleWorkspace({
                       Draw: <span className="tracking-wider uppercase text-[var(--gz-accent-3)]">{scribble.currentWord}</span>
                     </span>
                   ) : (
-                    <span className="font-mono text-sm font-bold tracking-[0.22em] text-[#f0e9df]">
-                      {scribble.wordHint} <span className="text-[11px] font-normal tracking-normal text-[#8b867f]">({scribble.wordLength})</span>
+                    <span className="font-mono text-sm font-bold tracking-[0.22em] text-[var(--text-primary)]">
+                      {scribble.wordHint} <span className="text-[11px] font-normal tracking-normal text-[var(--text-secondary)]">({scribble.wordLength})</span>
                     </span>
                   )}
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="scribble-timer rounded-lg bg-[var(--gz-surface-3)] px-2 py-1 text-xs font-semibold tabular-nums text-[var(--gz-accent-3)]">
+                  <span className="scribble-timer rounded-lg bg-[var(--surface-secondary)] px-2 py-1 text-xs font-semibold tabular-nums text-[var(--accent)]">
                     {secondsLeft}s
                   </span>
                   {(isAdmin || isDrawer) && (
@@ -381,7 +381,7 @@ export default function ScribbleWorkspace({
                         setBusy(true);
                         void postAction({ action: 'next_round' }).finally(() => setBusy(false));
                       }}
-                      className="scribble-next-btn inline-flex items-center gap-1 rounded-lg border border-white/[0.1] bg-white/[0.04] px-2.5 py-1 text-[11px] text-[#e7e1d9] hover:bg-white/[0.08]"
+                      className="scribble-next-btn inline-flex items-center gap-1 rounded-lg border border-[var(--glass-border)] bg-[var(--surface-secondary)] px-2.5 py-1 text-[11px] text-[var(--text-primary)] hover:bg-[var(--glass-bg-hover)]"
                     >
                       <SkipForward className="h-3 w-3" />
                       Next
@@ -395,7 +395,7 @@ export default function ScribbleWorkspace({
                         setBusy(true);
                         void postAction({ action: 'stop' }).finally(() => setBusy(false));
                       }}
-                      className="scribble-stop-btn inline-flex items-center gap-1 rounded-lg border border-rose-400/30 bg-rose-500/15 px-2.5 py-1 text-[11px] font-medium text-rose-200 hover:bg-rose-500/25"
+                      className="scribble-stop-btn inline-flex items-center gap-1 rounded-lg border border-[var(--danger)]/35 bg-[var(--danger)]/12 px-2.5 py-1 text-[11px] font-medium text-[var(--danger)] hover:bg-[var(--danger)]/20"
                     >
                       <Square className="h-3 w-3" />
                       Stop
@@ -404,7 +404,7 @@ export default function ScribbleWorkspace({
                 </div>
               </div>
 
-              <div className="relative overscroll-none touch-none select-none overflow-hidden rounded-2xl border border-white/[0.1] bg-[#0d1015]">
+              <div className="relative overscroll-none touch-none select-none overflow-hidden rounded-2xl border border-[var(--glass-border)] bg-[#0d1015]">
                 <canvas
                   ref={canvasRef}
                   width={1000}
@@ -419,7 +419,7 @@ export default function ScribbleWorkspace({
               </div>
 
               {isDrawer ? (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/[0.08] bg-[#12161c] px-3 py-2">
+                <div className="ios-glass-tile flex flex-wrap items-center justify-between gap-2 rounded-2xl px-3 py-2">
                   <div className="flex flex-wrap items-center gap-1.5">
                     {COLORS.map(color => (
                       <button
@@ -429,7 +429,7 @@ export default function ScribbleWorkspace({
                         aria-label={`Color ${color}`}
                         style={{ backgroundColor: color }}
                         className={`h-6 w-6 rounded-full border-2 transition-transform ${
-                          brushColor === color ? 'scale-110 border-[var(--gz-accent-3)]' : 'border-white/20'
+                          brushColor === color ? 'scale-110 border-[var(--accent)]' : 'border-[var(--glass-border-strong)]'
                         }`}
                       />
                     ))}
@@ -456,7 +456,7 @@ export default function ScribbleWorkspace({
                           brushWidth === w ? 'border-[var(--gz-accent-1)] bg-[var(--gz-accent-soft-2)]' : 'border-[var(--gz-border)]'
                         }`}
                       >
-                        <span className="rounded-full bg-[#e7e1d9]" style={{ width: Math.min(14, w + 2), height: Math.min(14, w + 2) }} />
+                        <span className="rounded-full bg-[var(--text-primary)]" style={{ width: Math.min(14, w + 2), height: Math.min(14, w + 2) }} />
                       </button>
                     ))}
                     <button
@@ -466,7 +466,7 @@ export default function ScribbleWorkspace({
                         setScribble(curr => (curr ? { ...curr, strokes: [] } : curr));
                         void postAction({ action: 'clear' });
                       }}
-                      className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-2.5 py-1 text-[11px] text-[#cfc7bd] hover:bg-white/[0.06]"
+                      className="inline-flex items-center gap-1 rounded-lg border border-[var(--glass-border)] px-2.5 py-1 text-[11px] text-[var(--text-secondary)] hover:bg-[var(--glass-bg-hover)]"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                       Clear
@@ -476,17 +476,17 @@ export default function ScribbleWorkspace({
               ) : (
                 <div className="space-y-2">
                   {scribble.guesses.length > 0 && (
-                    <div className="flex max-h-28 flex-wrap gap-1.5 overflow-y-auto rounded-2xl border border-white/[0.07] bg-[#11151b] p-2.5">
+                    <div className="ios-glass-tile flex max-h-28 flex-wrap gap-1.5 overflow-y-auto rounded-2xl p-2.5">
                       {scribble.guesses.map(g => (
                         <span
                           key={g.id}
                           className={`rounded-lg px-2 py-1 text-[11px] ${
                             g.correct
                               ? 'bg-emerald-500/20 font-semibold text-emerald-500'
-                              : 'scribble-guess-chip border border-transparent bg-white/[0.05] text-[#cfc7bd]'
+                              : 'scribble-guess-chip border border-[var(--glass-border)] bg-[var(--surface-secondary)] text-[var(--text-secondary)]'
                           }`}
                         >
-                          <strong className="text-[#f0e9df]">{g.username}:</strong> {g.text}
+                          <strong className="text-[var(--text-primary)]">{g.username}:</strong> {g.text}
                         </span>
                       ))}
                     </div>
@@ -526,10 +526,10 @@ export default function ScribbleWorkspace({
               <span className="gz-accent-soft mx-auto mb-3 grid h-12 w-12 place-items-center rounded-2xl border">
                 {scribble?.status === 'ended' ? <Trophy className="h-6 w-6" /> : <Brush className="h-6 w-6" />}
               </span>
-              <h3 className="text-base font-semibold text-[#f0e9df]">
+              <h3 className="text-base font-semibold text-[var(--text-primary)]">
                 {scribble?.status === 'ended' ? 'Scribble Game Ended' : 'Scribble Room Lobby'}
               </h3>
-              <p className="mt-1 text-xs text-[#8b867f]">
+              <p className="mt-1 text-xs text-[var(--text-secondary)]">
                 {scribble?.status === 'ended'
                   ? 'Final standings are ready on the Scorecard.'
                   : 'No free chat here — draw & guess together once an admin starts the game.'}
@@ -558,18 +558,18 @@ export default function ScribbleWorkspace({
               )}
 
               {lobbyPlayers.length > 0 && (
-                <div className="mt-5 border-t border-white/[0.08] pt-4 text-left">
-                  <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8b867f]">
+                <div className="mt-5 border-t border-[var(--glass-border)] pt-4 text-left">
+                  <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)]">
                     Joined players ({lobbyPlayers.length})
                   </p>
                   <div className="flex max-h-36 flex-wrap gap-1.5 overflow-y-auto">
                     {lobbyPlayers.map(player => (
                       <span
                         key={player.id}
-                        className="scribble-guess-chip inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.04] px-2.5 py-1 text-[11px] text-[#e7e1d9]"
+                        className="scribble-guess-chip inline-flex items-center gap-1.5 rounded-full border border-[var(--glass-border)] bg-[var(--surface-secondary)] px-2.5 py-1 text-[11px] text-[var(--text-primary)]"
                       >
                         <span
-                          className={`h-1.5 w-1.5 rounded-full ${player.online ? 'bg-emerald-400' : 'bg-[#77736d]'}`}
+                          className={`h-1.5 w-1.5 rounded-full ${player.online ? 'bg-emerald-500' : 'bg-[var(--text-muted)]'}`}
                           aria-hidden="true"
                         />
                         <span>{player.username}</span>
@@ -582,7 +582,7 @@ export default function ScribbleWorkspace({
           )}
 
           {error && (
-            <p role="alert" className="text-center text-xs text-rose-300">
+            <p role="alert" className="text-center text-xs text-[var(--danger)]">
               {error}
             </p>
           )}
@@ -591,7 +591,7 @@ export default function ScribbleWorkspace({
 
       {scorecardOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+          className="profile-overlay fixed inset-0 z-50 flex items-center justify-center p-4"
           role="presentation"
           onMouseDown={event => {
             if (event.target === event.currentTarget) setScorecardOpen(false);
@@ -601,36 +601,36 @@ export default function ScribbleWorkspace({
             role="dialog"
             aria-modal="true"
             aria-label="Live Scorecard"
-            className="w-full max-w-sm rounded-3xl border border-[var(--gz-border-strong)] bg-[var(--gz-surface)] p-5 shadow-2xl"
+            className="ios-glass-panel w-full max-w-sm rounded-3xl p-5 shadow-2xl"
           >
             <header className="mb-4 flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Trophy className="h-4 w-4 text-[var(--gz-accent-3)]" />
-                <h3 className="text-sm font-semibold text-[#f0e9df]">Live Scorecard</h3>
+                <Trophy className="h-4 w-4 text-[var(--accent)]" />
+                <h3 className="text-sm font-semibold text-[var(--text-primary)]">Live Scorecard</h3>
               </div>
               <button
                 type="button"
                 onClick={() => setScorecardOpen(false)}
                 aria-label="Close scorecard"
-                className="rounded-xl border border-white/[0.08] p-1.5 text-[#aaa39a] hover:bg-white/[0.05]"
+                className="rounded-xl border border-[var(--glass-border)] p-1.5 text-[var(--text-muted)] hover:bg-[var(--glass-bg-hover)]"
               >
                 <X className="h-4 w-4" />
               </button>
             </header>
             {rankedScores.length === 0 ? (
-              <p className="py-6 text-center text-xs text-[#8b867f]">No scores recorded yet.</p>
+              <p className="py-6 text-center text-xs text-[var(--text-secondary)]">No scores recorded yet.</p>
             ) : (
               <div className="space-y-2">
                 {rankedScores.map((entry, idx) => (
                   <div
                     key={entry.id}
-                    className="flex items-center justify-between rounded-2xl border border-white/[0.07] bg-white/[0.03] px-3.5 py-2.5 text-xs"
+                    className="ios-glass-tile flex items-center justify-between rounded-2xl px-3.5 py-2.5 text-xs"
                   >
                     <span className="flex items-center gap-2.5">
                       <span className="gz-accent-soft grid h-6 w-6 place-items-center rounded-full text-[10px] font-bold">
                         {idx + 1}
                       </span>
-                      <span className="font-medium text-[#f0e9df]">{entry.username}</span>
+                      <span className="font-medium text-[var(--text-primary)]">{entry.username}</span>
                     </span>
                     <span className="font-bold tabular-nums text-[var(--gz-accent-3)]">{entry.score} pts</span>
                   </div>

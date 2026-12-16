@@ -6,13 +6,19 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { MessageSquare, RotateCcw, Send, Settings, Share2, Users } from 'lucide-react';
 import type { ChatroomUser } from '@/app/components/AuthPanel';
 import { bindAudioUnlockOnce } from '@/lib/soundEngine';
-import { createInitialLiveUno, type LiveUnoState } from './games/LiveFullUno';
-import { createInitialLiveLudo, type LiveLudoState } from './games/LiveFullLudo';
-import { createInitialLiveSnakes, type LiveSnakesState } from './games/LiveSnakesLadders';
+import {
+  createInitialLiveLudo,
+  createInitialLiveSnakes,
+  createInitialLiveUno,
+  type LiveLudoState,
+  type LiveSnakesState,
+  type LiveUnoState,
+} from '@/lib/liveGameInit';
 import type { SpaceSyncPayload } from './games/LiveSpaceFighter';
-import LiveGameLobby from './games/LiveGameLobby';
-import LiveGameToast, { type GameToastEvent } from './games/LiveGameToast';
+import type { GameToastEvent } from './games/LiveGameToast';
 
+const LiveGameLobby = dynamic(() => import('./games/LiveGameLobby'), { loading: () => null });
+const LiveGameToast = dynamic(() => import('./games/LiveGameToast'), { loading: () => null });
 const LiveFullUno = dynamic(() => import('./games/LiveFullUno'), { loading: () => null });
 const LiveFullLudo = dynamic(() => import('./games/LiveFullLudo'), { loading: () => null });
 const LiveSpaceFighter = dynamic(() => import('./games/LiveSpaceFighter'), { loading: () => null });
@@ -410,7 +416,7 @@ export default function LiveGameWorkspace({
         {bubbles.map(b => (
           <div
             key={b.id}
-            className="live-ephemeral-bubble rounded-2xl border border-[var(--gz-accent-border)] bg-[var(--gz-surface)] px-3 py-1.5 text-xs text-[var(--foreground)] shadow-lg"
+            className="live-ephemeral-bubble ios-glass-pill rounded-2xl border-[var(--accent-border)] px-3 py-1.5 text-xs text-[var(--text-primary)]"
           >
             <span className="mr-1.5 text-[10px] font-semibold text-[var(--gz-accent-3)]">{b.senderUsername}:</span>
             <span>{b.text}</span>
@@ -508,7 +514,7 @@ export default function LiveGameWorkspace({
               }}
               className="ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs text-[var(--foreground)]"
             >
-              <RotateCcw className="h-4 w-4 text-emerald-400" />
+              <RotateCcw className="h-4 w-4 text-[var(--success)]" />
               Back to Lobby
             </button>
           )}
@@ -523,7 +529,7 @@ export default function LiveGameWorkspace({
       )}
 
       {/* Bottom Ephemeral Bubble Bar + Gear */}
-      <footer className="chat-footer-dock flex items-center gap-2 border-t border-[var(--gz-border)] px-3 py-2.5">
+      <footer className="chat-footer-dock flex items-center gap-2 border-t border-[var(--glass-border)] px-3 py-2.5">
         <button
           type="button"
           onClick={() => setGearOpen(o => !o)}
@@ -545,7 +551,7 @@ export default function LiveGameWorkspace({
             type="submit"
             disabled={!bubbleDraft.trim()}
             aria-label="Send bubble message"
-            className="ios-send-btn grid h-9 w-9 shrink-0 place-items-center rounded-xl text-white disabled:opacity-40"
+            className="ios-send-btn grid h-9 w-9 shrink-0 place-items-center rounded-xl disabled:opacity-40"
           >
             <Send className="h-3.5 w-3.5" />
           </button>

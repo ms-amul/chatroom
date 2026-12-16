@@ -64,7 +64,7 @@ export default function VoiceMessagePlayer({
   return (
     <div
       onClick={event => event.stopPropagation()}
-      className="mt-1 flex w-[228px] max-w-full items-center gap-2.5 rounded-2xl border border-white/10 bg-black/20 px-2.5 py-2 sm:w-[252px]"
+      className="mt-1 flex w-[228px] max-w-full items-center gap-2.5 rounded-2xl border border-[var(--glass-border)] bg-[var(--surface-secondary)] px-2.5 py-2 sm:w-[252px]"
     >
       <audio
         ref={audioRef}
@@ -105,7 +105,7 @@ export default function VoiceMessagePlayer({
         type="button"
         onClick={togglePlay}
         aria-label={playing ? 'Pause voice message' : 'Play voice message'}
-        className="ios-send-btn grid h-8 w-8 shrink-0 place-items-center rounded-full text-white shadow-sm transition-transform active:scale-95"
+        className="ios-send-btn grid h-8 w-8 shrink-0 place-items-center rounded-full shadow-sm transition-transform active:scale-95"
       >
         {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="ml-0.5 h-3.5 w-3.5" />}
       </button>
@@ -140,11 +140,11 @@ export default function VoiceMessagePlayer({
             aria-label="Seek voice message"
             className="h-1.5 min-w-0 flex-1 cursor-pointer appearance-none rounded-full accent-[var(--gz-accent-1)]"
             style={{
-              background: `linear-gradient(to right, var(--gz-accent-1) ${progress}%, rgba(255,255,255,0.18) ${progress}%)`,
+              background: `linear-gradient(to right, var(--accent) ${progress}%, var(--glass-border-strong) ${progress}%)`,
             }}
           />
         </div>
-        <div className="flex items-center justify-between text-[9.5px] font-medium tabular-nums opacity-75">
+        <div className="flex items-center justify-between text-[9.5px] font-medium tabular-nums text-[var(--text-secondary)]">
           <span>{fmtSec(currentTime)}</span>
           <span>{duration > 0 ? fmtSec(duration) : '0:00'}</span>
         </div>

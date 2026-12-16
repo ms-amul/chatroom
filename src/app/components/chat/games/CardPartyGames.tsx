@@ -105,9 +105,9 @@ export default function CardPartyGames({ game, currentUserId, busy, sendMove }: 
                 }}
                 className={`flex w-full items-center justify-between gap-2 rounded-xl border px-2.5 py-2 text-left text-[11px] transition-colors ${
                   isLie
-                    ? 'border-rose-500/60 bg-rose-500/15 text-rose-400'
+                    ? 'border-[var(--danger)]/55 bg-[var(--danger)]/15 text-[var(--danger)]'
                     : isPicked
-                      ? 'border-amber-400/50 bg-amber-500/10 text-[var(--foreground)]'
+                      ? 'border-[var(--warning)]/50 bg-[var(--warning)]/12 text-[var(--text-primary)]'
                       : canGuess
                         ? 'border-[var(--gz-border-strong)] bg-[var(--gz-surface)] text-[var(--foreground)] hover:border-[var(--gz-accent-1)] hover:bg-[var(--gz-accent-soft)]'
                         : 'border-[var(--gz-border)] bg-[var(--gz-surface)] text-[var(--foreground)] opacity-85'
@@ -192,10 +192,10 @@ export default function CardPartyGames({ game, currentUserId, busy, sendMove }: 
                   <span
                     className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
                       myVal > 21
-                        ? 'bg-rose-500/20 text-rose-400'
+                        ? 'bg-[var(--danger)]/18 text-[var(--danger)]'
                         : myVal === 21
-                          ? 'bg-emerald-500/20 text-emerald-400'
-                          : 'bg-[var(--gz-accent-soft)] text-[var(--gz-accent-3)]'
+                          ? 'bg-[var(--success)]/18 text-[var(--success)]'
+                          : 'bg-[var(--accent-soft)] text-[var(--accent-text)]'
                     }`}
                   >
                     {myVal}
@@ -220,7 +220,7 @@ export default function CardPartyGames({ game, currentUserId, busy, sendMove }: 
                     type="button"
                     disabled={busy}
                     onClick={() => void sendMove({ bjAction: 'hit' })}
-                    className="ios-send-btn rounded-xl py-2.5 text-xs font-bold text-white disabled:opacity-50"
+                    className="ios-send-btn rounded-xl py-2.5 text-xs font-bold disabled:opacity-50"
                   >
                     Hit (+ Card)
                   </button>

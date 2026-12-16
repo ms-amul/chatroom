@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { CornerUpLeft, EyeOff, Flame, LoaderCircle, Play, Sparkles, Trash2, Zap } from 'lucide-react';
 import type { ChatroomUser } from '@/app/components/AuthPanel';
 import MemberBadges from '@/app/components/MemberBadges';
+import SmartImage from '@/app/components/SmartImage';
 import UserAvatar from '@/app/components/UserAvatar';
 import { hasAdminAccess } from '@/lib/badges';
 import type { ReplyQuote } from '@/lib/reply';
@@ -45,7 +46,7 @@ export function TypingIndicator({ typers }: { typers: string[] }) {
         : `${typers[0]} & ${typers.length - 1} others are typing`;
   return (
     <div className="typing-bubble-in flex items-center pt-2" role="status" aria-live="polite">
-      <div className="received-message-bubble inline-flex items-center gap-2 rounded-2xl rounded-bl-md border border-white/[0.07] bg-[#171b20] px-3 py-2 text-[11px] text-[#b9b2a8]">
+      <div className="received-message-bubble inline-flex items-center gap-2 rounded-2xl rounded-bl-md border px-3 py-2 text-[11px] text-[var(--text-secondary)]">
         <span className="flex items-center gap-1" aria-hidden="true">
           <span className="typing-dot h-1.5 w-1.5 rounded-full bg-emerald-400" />
           <span className="typing-dot typing-dot-2 h-1.5 w-1.5 rounded-full bg-emerald-400" />
@@ -170,7 +171,9 @@ export default function MessageThread({
         const actionControls = isSelected ? (
           <div
             onClick={event => event.stopPropagation()}
-            className="reply-actions reply-actions-in absolute -top-3.5 right-1.5 z-20 flex shrink-0 items-center gap-0.5 rounded-full border border-[var(--gz-border-strong)] bg-[var(--gz-surface)] px-1 py-0.5 shadow-lg"
+            className={`reply-actions reply-actions-in absolute bottom-full z-40 mb-1.5 flex shrink-0 items-center gap-0.5 rounded-full p-1 ${
+              mine ? 'right-0' : 'left-0'
+            }`}
           >
             <button
               type="button"
@@ -183,25 +186,30 @@ export default function MessageThread({
               }
               aria-label="Reply to message"
               title="Reply"
-              className="rounded-full p-1 text-[var(--gz-muted)] transition-colors hover:bg-[var(--gz-accent-soft)] hover:text-[var(--gz-accent-3)]"
+              className="inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[11px] font-medium transition-colors hover:bg-[var(--accent-soft)] hover:text-[var(--accent-text)]"
             >
-              <CornerUpLeft className="h-3.5 w-3.5" />
+              <CornerUpLeft className="h-3.5 w-3.5 text-[var(--accent-text)]" />
+              <span>Reply</span>
             </button>
             {canDelete && (
-              <button
-                type="button"
-                disabled={deletingMessageId === message.id}
-                onClick={() => onDeleteMessage(message)}
-                aria-label="Delete message"
-                title="Delete message"
-                className="rounded-full p-1 text-[var(--gz-muted)] transition-colors hover:bg-rose-400/[.14] hover:text-rose-300 disabled:opacity-40"
-              >
-                {deletingMessageId === message.id ? (
-                  <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Trash2 className="h-3.5 w-3.5" />
-                )}
-              </button>
+              <>
+                <span aria-hidden="true" className="h-3.5 w-px bg-[var(--glass-border-strong)]" />
+                <button
+                  type="button"
+                  disabled={deletingMessageId === message.id}
+                  onClick={() => onDeleteMessage(message)}
+                  aria-label="Delete message"
+                  title="Delete message"
+                  className="inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[11px] font-medium text-[var(--danger)] transition-colors hover:bg-[var(--danger)]/15 disabled:opacity-40"
+                >
+                  {deletingMessageId === message.id ? (
+                    <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Trash2 className="h-3.5 w-3.5" />
+                  )}
+                  <span>Delete</span>
+                </button>
+              </>
             )}
           </div>
         ) : null;
@@ -236,7 +244,7 @@ export default function MessageThread({
                     type="button"
                     onClick={() => onDeleteMessage(message)}
                     aria-label="Delete game"
-                    className="rounded-md p-0.5 text-rose-400/80 hover:bg-rose-500/15 hover:text-rose-300"
+                    className="rounded-md p-0.5 text-[var(--danger)]/85 hover:bg-[var(--danger)]/15 hover:text-[var(--danger)]"
                   >
                     <Trash2 className="h-3 w-3" />
                   </button>
@@ -261,7 +269,9 @@ export default function MessageThread({
           <div
             key={message.id}
             data-message-id={message.id}
-            className={`scroll-mt-24 flex items-start gap-2 ${mine ? 'justify-end' : 'justify-start'}`}
+            className={`msg-row-opt relative scroll-mt-24 flex items-start gap-2 ${isSelected ? 'z-30' : 'z-0'} ${
+              mine ? 'justify-end' : 'justify-start'
+            }`}
           >
             {inRoom && !mine && (
               isAnonymous ? (
@@ -289,8 +299,7 @@ export default function MessageThread({
                 </button>
               )
             )}
-            <div className={`relative flex min-w-0 max-w-[80%] flex-col sm:max-w-[66%] ${mine ? 'items-end' : 'items-start'}`}>
-              {actionControls}
+            <div className={`flex min-w-0 max-w-[80%] flex-col sm:max-w-[66%] ${mine ? 'items-end' : 'items-start'}`}>
               {inRoom && (
                 <div className={`mb-1 flex min-w-0 items-center gap-1.5 px-0.5 ${mine ? 'justify-end' : 'justify-start'}`}>
                   {!isAnonymous && (
@@ -319,31 +328,33 @@ export default function MessageThread({
                   )}
                 </div>
               )}
-              <div
-                onClick={
-                  interactive
-                    ? event => {
-                        if ((event.target as HTMLElement).closest('button, a, audio')) return;
-                        onSelectMessage(current => (current === message.id ? null : message.id));
-                      }
-                    : undefined
-                }
-                className={`w-fit max-w-full cursor-pointer break-words rounded-2xl px-3.5 py-2 transition-shadow duration-200 ${
-                  mine
-                    ? 'sent-message-bubble rounded-br-sm'
-                    : isAnonymous
-                      ? 'received-message-bubble rounded-bl-sm border border-[var(--gz-accent-border)] bg-[var(--gz-surface-2)] text-[var(--foreground)]'
-                      : 'received-message-bubble rounded-bl-sm border border-[var(--gz-border)] bg-[var(--gz-surface-2)] text-[var(--foreground)]'
-                } ${
-                  isJumpHighlighted
-                    ? 'ring-2 ring-[var(--gz-accent-3)]'
-                    : isReplyingToThis
-                      ? 'ring-1 ring-[var(--gz-accent-1)]'
-                      : isSelected
-                        ? 'ring-1 ring-white/[0.2]'
-                        : ''
-                }`}
-              >
+              <div className="relative w-fit max-w-full">
+                {actionControls}
+                <div
+                  onClick={
+                    interactive
+                      ? event => {
+                          if ((event.target as HTMLElement).closest('button, a, audio')) return;
+                          onSelectMessage(current => (current === message.id ? null : message.id));
+                        }
+                      : undefined
+                  }
+                  className={`w-fit max-w-full cursor-pointer break-words rounded-2xl px-3.5 py-2 transition-shadow duration-200 ${
+                    mine
+                      ? 'sent-message-bubble rounded-br-sm'
+                      : isAnonymous
+                        ? 'received-message-bubble rounded-bl-sm border border-[var(--gz-accent-border)] bg-[var(--gz-surface-2)] text-[var(--foreground)]'
+                        : 'received-message-bubble rounded-bl-sm border border-[var(--gz-border)] bg-[var(--gz-surface-2)] text-[var(--foreground)]'
+                  } ${
+                    isJumpHighlighted
+                      ? 'ring-2 ring-[var(--accent)]'
+                      : isReplyingToThis
+                        ? 'ring-1 ring-[var(--accent)]'
+                        : isSelected
+                          ? 'ring-1 ring-[var(--accent-border)]'
+                          : ''
+                  }`}
+                >
 
               {message.replyTo &&
                 (replyTargetExists ? (
@@ -354,15 +365,15 @@ export default function MessageThread({
                       jumpToMessage(message.replyTo!.id);
                     }}
                     title="Scroll to replied message"
-                    className="mb-1.5 block w-full cursor-pointer rounded-r-lg border-l-2 border-[var(--gz-accent-1)] bg-black/[0.14] px-2 py-1 text-left text-[11px] leading-4 transition-colors hover:bg-black/[0.24]"
+                    className="mb-1.5 block w-full cursor-pointer rounded-r-lg border-l-2 border-[var(--accent)] bg-[var(--accent-soft)] px-2 py-1 text-left text-[11px] leading-4 transition-colors hover:bg-[var(--accent-soft-2)]"
                   >
-                    <p className="truncate text-[10px] font-semibold text-[var(--gz-accent-3)]">@{message.replyTo.senderUsername}</p>
-                    <p className="truncate opacity-80">{message.replyTo.text}</p>
+                    <p className="truncate text-[10px] font-semibold text-[var(--accent-text)]">@{message.replyTo.senderUsername}</p>
+                    <p className="truncate text-[var(--text-secondary)]">{message.replyTo.text}</p>
                   </button>
                 ) : (
-                  <div className="mb-1.5 rounded-r-lg border-l-2 border-[var(--gz-accent-border)] bg-black/[0.1] px-2 py-1 text-[11px] leading-4 opacity-70">
-                    <p className="truncate text-[10px] font-semibold text-[var(--gz-accent-3)]">@{message.replyTo.senderUsername}</p>
-                    <p className="truncate">{message.replyTo.text}</p>
+                  <div className="mb-1.5 rounded-r-lg border-l-2 border-[var(--accent-border)] bg-[var(--surface-secondary)] px-2 py-1 text-[11px] leading-4 opacity-80">
+                    <p className="truncate text-[10px] font-semibold text-[var(--accent-text)]">@{message.replyTo.senderUsername}</p>
+                    <p className="truncate text-[var(--text-secondary)]">{message.replyTo.text}</p>
                   </div>
                 ))}
 
@@ -375,17 +386,17 @@ export default function MessageThread({
                         event.stopPropagation();
                         onPlayEffect?.(message.effect!);
                       }}
-                      className="mt-0.5 inline-flex items-center gap-2 rounded-xl border border-amber-300/25 bg-black/[.14] px-2.5 py-1.5 text-left transition-colors hover:border-amber-300/45 hover:bg-black/[.22]"
+                      className="mt-0.5 inline-flex items-center gap-2 rounded-xl border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 py-1.5 text-left transition-colors hover:bg-[var(--accent-soft-2)]"
                       aria-label={`Replay ${message.effect} screen effect`}
                       title="Tap to replay · expires in 5 minutes"
                     >
                       <span className="text-xl leading-none">{message.effect}</span>
                       <span className="min-w-0">
-                        <span className="flex items-center gap-1 text-[11px] font-semibold">
-                          <Sparkles className="h-3 w-3 text-[#efa64b]" />
+                        <span className="flex items-center gap-1 text-[11px] font-semibold text-[var(--text-primary)]">
+                          <Sparkles className="h-3 w-3 text-[var(--accent-text)]" />
                           Screen effect
                         </span>
-                        <span className="block text-[9px] opacity-70">Auto-expires · tap to replay</span>
+                        <span className="block text-[9px] text-[var(--text-secondary)]">Auto-expires · tap to replay</span>
                       </span>
                     </button>
                   )}
@@ -401,12 +412,16 @@ export default function MessageThread({
                             title: ytPlaylistId && !ytId ? 'YouTube playlist' : ytPlaylistId ? 'YouTube video + playlist' : 'YouTube video',
                           })
                         }
-                        className="youtube-link-card mt-1 flex w-[min(68vw,280px)] items-center gap-3 overflow-hidden rounded-xl border border-current/10 bg-black/[.06] p-2 text-left"
+                        className="youtube-link-card mt-1 flex w-[min(68vw,280px)] items-center gap-3 overflow-hidden rounded-xl border border-[var(--glass-border)] bg-[var(--surface-secondary)] p-2 text-left"
                       >
                         {ytId ? (
-                          <img
+                          <SmartImage
                             src={`https://i.ytimg.com/vi/${ytId}/mqdefault.jpg`}
                             alt=""
+                            width={96}
+                            height={54}
+                            sizes="96px"
+                            quality={65}
                             className="aspect-video w-24 rounded-lg object-cover"
                           />
                         ) : (
@@ -437,10 +452,12 @@ export default function MessageThread({
                         className="group relative mt-1 block overflow-hidden rounded-xl border border-current/15 bg-black/[.12]"
                         aria-label="Expand GIF"
                       >
-                        <img
+                        <SmartImage
                           src={giphyUrl}
                           alt="GIF shared in chat"
-                          loading="lazy"
+                          width={220}
+                          height={165}
+                          unoptimized
                           className="max-h-56 w-auto max-w-[min(64vw,240px)] rounded-xl object-cover"
                         />
                         <span className="pointer-events-none absolute bottom-1.5 right-1.5 rounded-md bg-black/65 px-1.5 py-0.5 text-[9px] font-bold tracking-wider text-white/90">
@@ -469,7 +486,7 @@ export default function MessageThread({
                       if (media.viewOnce) {
                         if (media.viewOnceConsumed) {
                           return (
-                            <div className="mt-1 inline-flex items-center gap-2 rounded-xl border border-current/15 bg-black/[.16] px-3 py-2 text-xs opacity-70">
+                            <div className="mt-1 inline-flex items-center gap-2 rounded-xl border border-[var(--glass-border)] bg-[var(--surface-secondary)] px-3 py-2 text-xs text-[var(--text-secondary)]">
                               <EyeOff className="h-3.5 w-3.5 shrink-0" />
                               <span>View once photo · Opened</span>
                             </div>
@@ -477,8 +494,8 @@ export default function MessageThread({
                         }
                         if (mine) {
                           return (
-                            <div className="mt-1 inline-flex items-center gap-2 rounded-xl border border-amber-300/25 bg-black/[.16] px-3 py-2 text-xs">
-                              <Flame className="h-3.5 w-3.5 shrink-0 text-[#f59e0b]" />
+                            <div className="mt-1 inline-flex items-center gap-2 rounded-xl border border-[var(--warning)]/35 bg-[var(--warning)]/10 px-3 py-2 text-xs text-[var(--text-primary)]">
+                              <Flame className="h-3.5 w-3.5 shrink-0 text-[var(--warning)]" />
                               <span>View once photo · 10s</span>
                             </div>
                           );
@@ -490,10 +507,10 @@ export default function MessageThread({
                               event.stopPropagation();
                               onExpandMedia(media);
                             }}
-                            className="mt-1 inline-flex items-center gap-2.5 rounded-2xl border border-indigo-400/45 bg-gradient-to-br from-violet-500/20 via-indigo-500/15 to-blue-600/20 px-3.5 py-2 text-left transition-colors hover:border-sky-300/70"
+                            className="mt-1 inline-flex items-center gap-2.5 rounded-2xl border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3.5 py-2 text-left transition-colors hover:border-[var(--accent)]"
                             aria-label="Open view-once photo"
                           >
-                            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-amber-400/25 text-[#fbbf24]">
+                            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[var(--warning)]/20 text-[var(--warning)]">
                               <Flame className="h-4 w-4" />
                             </span>
                             <span className="min-w-0">
@@ -510,7 +527,15 @@ export default function MessageThread({
                           className="mt-1 block overflow-hidden rounded-xl border border-current/15 bg-black/[.08]"
                           aria-label="Expand image"
                         >
-                          <img src={mediaSrc} alt="Image shared in chat" className="h-36 w-36 object-cover" />
+                          <SmartImage
+                            src={mediaSrc}
+                            alt="Image shared in chat"
+                            width={144}
+                            height={144}
+                            sizes="144px"
+                            unoptimized={mediaSrc.startsWith('/api/chat/media/')}
+                            className="h-36 w-36 object-cover"
+                          />
                         </button>
                       );
                     }
@@ -523,9 +548,10 @@ export default function MessageThread({
                     );
                   })()}
                 </div>
-                <div className={`mb-0.5 flex shrink-0 items-center gap-0.5 text-[8px] leading-none ${mine ? 'sent-message-time' : 'text-[#88827b]'}`}>
+                <div className={`mb-0.5 flex shrink-0 items-center gap-0.5 text-[9px] leading-none ${mine ? 'sent-message-time' : 'text-[var(--text-muted)]'}`}>
                   <time>{new Date(message.sentAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</time>
                 </div>
+              </div>
               </div>
               </div>
             </div>

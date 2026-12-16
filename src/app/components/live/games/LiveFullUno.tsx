@@ -455,7 +455,7 @@ export default function LiveFullUno({
                 }`}
               >
                 <span className="max-w-[90px] truncate font-semibold text-[var(--foreground)]">{playerNames[pid] || 'Player'}</span>
-                <span className="rounded-full bg-black/25 px-1.5 py-0.5 text-[10px] font-bold text-[var(--gz-accent-3)]">
+                <span className="rounded-full border border-[var(--glass-border)] bg-[var(--surface-primary)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--accent-text)]">
                   {count}
                 </span>
                 {catchable && (
@@ -473,7 +473,7 @@ export default function LiveFullUno({
       </div>
 
       {/* Arena Center */}
-      <div className="flex flex-col items-center justify-center gap-3 rounded-3xl border border-[var(--gz-border)] bg-gradient-to-b from-[var(--gz-surface-2)] to-[var(--gz-surface)] p-4 sm:p-6 shadow-xl">
+      <div className="ios-glass-panel flex flex-col items-center justify-center gap-3 rounded-3xl p-4 sm:p-6">
         {state.winnerId ? (
           <div className="flex flex-col items-center gap-2.5 text-center">
             <Trophy className="h-11 w-11 text-emerald-400" />
@@ -481,7 +481,7 @@ export default function LiveFullUno({
             <button
               type="button"
               onClick={onRestart}
-              className="ios-send-btn inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold text-white"
+              className="ios-send-btn inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold"
             >
               <RotateCcw className="h-3.5 w-3.5" /> Play Again
             </button>
@@ -518,7 +518,7 @@ export default function LiveFullUno({
 
       {/* Wild Color Modal */}
       {wildChoiceIdx !== null && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
+        <div className="profile-overlay fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="ios-glass-panel w-full max-w-xs rounded-3xl p-4 text-center">
             <p className="mb-3 text-xs font-bold text-[var(--foreground)]">Choose Wild Color</p>
             <div className="grid grid-cols-2 gap-2.5">
@@ -553,8 +553,8 @@ export default function LiveFullUno({
               myHand.length <= 2 && !unoShouted[currentUserId]
                 ? 'animate-bounce bg-rose-500 text-white shadow-lg'
                 : unoShouted[currentUserId]
-                  ? 'border border-emerald-400/50 bg-emerald-500/20 text-emerald-300'
-                  : 'border border-[var(--gz-border)] bg-[var(--gz-surface)] text-[var(--gz-muted)] opacity-45'
+                  ? 'border border-[var(--success)]/45 bg-[var(--success)]/16 text-[var(--success)]'
+                  : 'border border-[var(--glass-border)] bg-[var(--surface-primary)] text-[var(--text-secondary)] opacity-55'
             }`}
           >
             <BellRing className="h-3.5 w-3.5" />

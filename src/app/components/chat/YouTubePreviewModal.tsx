@@ -18,7 +18,7 @@ export default function YouTubePreviewModal({
 }: YouTubePreviewModalProps) {
   return (
     <div
-      className="profile-overlay fixed inset-0 z-[75] grid place-items-center bg-black/75 p-4"
+      className="profile-overlay fixed inset-0 z-[75] grid place-items-center p-4"
       role="presentation"
       onMouseDown={event => {
         if (event.target === event.currentTarget) onClose();
@@ -28,16 +28,16 @@ export default function YouTubePreviewModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="youtube-preview-title"
-        className="profile-panel w-full max-w-2xl overflow-hidden rounded-3xl border border-white/[.1] bg-[#101317] shadow-2xl"
+        className="profile-panel ios-glass-panel w-full max-w-2xl overflow-hidden rounded-3xl"
       >
-        <header className="flex items-center justify-between gap-3 p-4">
+        <header className="ios-glass-panel-header flex items-center justify-between gap-3 p-4">
           <div className="flex min-w-0 items-center gap-2">
             <Youtube className="h-4 w-4 shrink-0 text-red-400" />
-            <h2 id="youtube-preview-title" className="truncate text-sm font-semibold">
+            <h2 id="youtube-preview-title" className="truncate text-sm font-semibold text-[var(--text-primary)]">
               {video.title}
             </h2>
           </div>
-          <button onClick={onClose} aria-label="Close YouTube preview" className="rounded-lg p-2 text-[#aaa39a] hover:bg-white/[.05]">
+          <button onClick={onClose} aria-label="Close YouTube preview" className="rounded-lg p-2 text-[var(--text-secondary)] hover:bg-[var(--accent-soft)]">
             <X className="h-4 w-4" />
           </button>
         </header>
@@ -51,7 +51,7 @@ export default function YouTubePreviewModal({
           />
         </div>
         <footer className="flex flex-wrap justify-end gap-2 p-4">
-          <button onClick={() => onShare(video)} className="h-9 rounded-xl border border-white/[.1] px-3 text-[11px] text-[#d4cdc4]">
+          <button onClick={() => onShare(video)} className="h-9 rounded-xl border border-[var(--glass-border-strong)] px-3 text-[11px] text-[var(--text-primary)] hover:bg-[var(--accent-soft)]">
             Share to chat
           </button>
           <button

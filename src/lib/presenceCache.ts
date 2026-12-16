@@ -15,6 +15,9 @@ const PresenceSchema = new mongoose.Schema({
   userId: { type: mongoose.Schema.Types.ObjectId, required: true, index: true },
   socketId: { type: String, required: true, unique: true },
   username: { type: String, required: true },
+  activeRoomId: { type: String, default: '' },
+  inLiveGame: { type: Boolean, default: false },
+  updatedAt: { type: Date, default: Date.now },
   expiresAt: { type: Date, required: true, expires: 0 },
 });
 
@@ -76,19 +79,42 @@ export async function getCachedPresenceSnapshot(forceRefresh = false): Promise<C
   }
 
   const pending = (async () => {
-    const [activeIds, rooms] = await Promise.all([
-      ChatPresenceModel.find({ expiresAt: { $gt: new Date() } }).distinct('userId'),
-      ChatRoom.find({ deletedAt: null }).select('_id isStaff members').lean(),
+    const [presenceRows, rooms] = await Promise.all([
+      ChatPresenceModel.find({ expiresAt: { $gt: new Date() } })
+        .select('userId activeRoomId inLiveGame updatedAt')
+        .sort({ updatedAt: 1 })
+        .lean(),
+      ChatRoom.find({ deletedAt: null, isAdult: { $ne: true } }).select('_id isStaff members').lean(),
     ]);
-    const userIds = activeIds.map((id: mongoose.Types.ObjectId) => id.toString());
-    const onlineSet = new Set(userIds);
+    const onlineSet = new Set<string>();
+    const liveUsers = new Set<string>();
+    const userActiveRoom = new Map<string, string>();
+    for (const row of presenceRows) {
+      const uid = String(row.userId);
+      onlineSet.add(uid);
+      if (row.inLiveGame) {
+        liveUsers.add(uid);
+      }
+      if (typeof row.activeRoomId === 'string' && row.activeRoomId) {
+        userActiveRoom.set(uid, row.activeRoomId);
+      }
+    }
+    const userIds = [...onlineSet];
     const serializedRooms = rooms.map(room => {
+      const roomId = room._id.toString();
       const memberIds = (room.members || []).map((id: mongoose.Types.ObjectId) => id.toString());
+      const memberSet = new Set(memberIds);
+      let onlineCount = 0;
+      for (const uid of onlineSet) {
+        if (!liveUsers.has(uid) && userActiveRoom.get(uid) === roomId && memberSet.has(uid)) {
+          onlineCount += 1;
+        }
+      }
       return {
-        id: room._id.toString(),
+        id: roomId,
         isStaff: Boolean(room.isStaff),
         memberIds,
-        onlineCount: memberIds.filter((id: string) => onlineSet.has(id)).length,
+        onlineCount,
       };
     });
     const nextSnapshot: CachedPresenceSnapshot = {

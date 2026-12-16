@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import {
   ArrowLeft,
   ArrowRight,
+  Check,
   Dices,
   Layers,
   Link2,
@@ -23,14 +24,21 @@ import {
 } from 'lucide-react';
 import type { ChatroomUser } from '@/app/components/AuthPanel';
 import InitialLoader from '@/app/components/InitialLoader';
+import MemberBadges from '@/app/components/MemberBadges';
+import ThemeToggleButton from '@/app/components/ThemeToggleButton';
 import UserAvatar from '@/app/components/UserAvatar';
-import CollaborativeWhiteboard, { type WhiteboardEvent } from '@/app/components/chat/CollaborativeWhiteboard';
-import LiveRoomWorkspace from '@/app/components/chat/LiveRoomWorkspace';
+import type { WhiteboardEvent } from '@/app/components/chat/CollaborativeWhiteboard';
 import type { LiveGameMode } from '@/app/components/live/LiveGameWorkspace';
 import type { ChatRoomInfo, Contact } from '@/app/components/chat/types';
 
 const AuthPanel = dynamic(() => import('@/app/components/AuthPanel'), {
   loading: () => <InitialLoader label="Preparing sign in" />,
+});
+const CollaborativeWhiteboard = dynamic(() => import('@/app/components/chat/CollaborativeWhiteboard'), {
+  loading: () => <InitialLoader label="Loading whiteboard" />,
+});
+const LiveRoomWorkspace = dynamic(() => import('@/app/components/chat/LiveRoomWorkspace'), {
+  loading: () => <InitialLoader label="Connecting live room" />,
 });
 const LiveGameWorkspace = dynamic(() => import('@/app/components/live/LiveGameWorkspace'), {
   loading: () => <InitialLoader label="Loading live game arena" />,
@@ -211,7 +219,7 @@ export default function LiveStudioClient({
           fetch('/api/chat/presence', {
             method: 'POST',
             headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-            body: JSON.stringify({ clientId: presenceClientIdRef.current }),
+            body: JSON.stringify({ clientId: presenceClientIdRef.current, inLiveGame: true, activeRoomId: '' }),
           }),
         ]);
         const [usersData, presenceData] = await Promise.all([usersRes.json(), presenceRes.json()]);
@@ -235,6 +243,14 @@ export default function LiveStudioClient({
     return () => {
       active = false;
       window.clearInterval(timer);
+      if (presenceClientIdRef.current) {
+        void fetch('/api/chat/presence', {
+          method: 'DELETE',
+          keepalive: true,
+          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ clientId: presenceClientIdRef.current }),
+        });
+      }
     };
   }, [token, user?.id]);
 
@@ -532,14 +548,14 @@ export default function LiveStudioClient({
     };
 
     return (
-      <main className="min-h-[100dvh] bg-[#080912] px-3.5 py-5 text-[#eceff8] sm:px-6 sm:py-8">
+      <main className="min-h-[100dvh] bg-[var(--background)] px-3.5 py-5 text-[var(--text-primary)] sm:px-6 sm:py-8">
         <div className="mx-auto max-w-4xl">
           <header className="mb-5 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Link
                 href="/"
                 aria-label="Back to Home"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-white/10 bg-white/[.04] text-[#c5b7d4] hover:text-white"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-[var(--glass-border)] bg-[var(--surface-secondary)] text-[var(--text-secondary)] hover:bg-[var(--glass-bg-hover)] hover:text-[var(--text-primary)]"
               >
                 <ArrowLeft className="h-4 w-4" />
               </Link>
@@ -550,13 +566,14 @@ export default function LiveStudioClient({
                 <MessageCircle className="h-3.5 w-3.5" /> Chat
               </Link>
             </div>
+            <ThemeToggleButton compact />
           </header>
 
           <div className="mb-5 max-w-xl">
             <h1 className="text-lg font-semibold tracking-tight sm:text-2xl">
               Live Spaces
             </h1>
-            <p className="mt-1 text-xs leading-5 text-[#95a0c4]">
+            <p className="mt-1 text-xs leading-5 text-[var(--text-secondary)]">
               Create a room, share the link, or invite online friends.
             </p>
           </div>
@@ -588,7 +605,7 @@ export default function LiveStudioClient({
                           </span>
                         )}
                       </div>
-                      <p className="mt-0.5 text-[11px] leading-4 text-[#95a0c4]">
+                      <p className="mt-0.5 text-[11px] leading-4 text-[var(--text-secondary)]">
                         {info.subtitle}
                         {requiresTurn ? ' · Requires TURN server for cross-network relay' : ''}
                       </p>
@@ -600,7 +617,7 @@ export default function LiveStudioClient({
                       e.stopPropagation();
                       createRoom(key);
                     }}
-                    className="ios-send-btn inline-flex h-9 w-full items-center justify-center gap-2 rounded-xl text-xs font-semibold text-white"
+                    className="ios-send-btn inline-flex h-9 w-full items-center justify-center gap-2 rounded-xl text-xs font-semibold"
                   >
                     Create {info.label} <ArrowRight className="h-3.5 w-3.5" />
                   </button>
@@ -625,7 +642,7 @@ export default function LiveStudioClient({
             <button
               type="submit"
               disabled={!joinInput.trim()}
-              className="ios-send-btn h-9 shrink-0 rounded-xl px-4 text-xs font-semibold text-white disabled:opacity-45"
+              className="ios-send-btn h-9 shrink-0 rounded-xl px-4 text-xs font-semibold disabled:opacity-45"
             >
               Join
             </button>
@@ -732,83 +749,129 @@ export default function LiveStudioClient({
         )}
       </div>
 
-      {/* Invite Sidebar (Persistent on lg, Slide-over on mobile) */}
+      {/* Invite Friends Drawer (Solid theme surface, zero bleed-through) */}
+      {inviteOpen && (
+        <button
+          type="button"
+          onClick={() => setInviteOpen(false)}
+          aria-label="Close invite panel"
+          className="profile-overlay fixed inset-0 z-40 cursor-default lg:hidden"
+        />
+      )}
       <aside
-        className={`fixed inset-y-0 right-0 z-50 flex w-[min(86vw,276px)] flex-col border-l border-[var(--gz-border)] bg-[var(--gz-surface)] transition-transform duration-200 lg:relative lg:translate-x-0 ${
-          inviteOpen ? 'translate-x-0' : 'translate-x-full'
+        className={`fixed inset-y-0 right-0 z-50 flex w-[min(82vw,288px)] shrink-0 flex-col border-l border-[var(--glass-border)] bg-[var(--surface-primary)] transition-transform duration-200 lg:relative lg:translate-x-0 lg:shadow-none ${
+          inviteOpen ? 'translate-x-0 shadow-[-18px_0_48px_rgba(0,0,0,0.22)]' : 'translate-x-full shadow-none'
         }`}
       >
-        <div className="flex items-center justify-between border-b border-[var(--gz-border)] px-4 py-3">
-          <div className="flex items-center gap-2">
-            <Users className="h-4 w-4 text-[var(--gz-accent-3)]" />
-            <h2 className="text-xs font-semibold">Invite to {info.label}</h2>
+        <div className="flex items-center justify-between border-b border-[var(--glass-border)] px-3.5 py-2.5">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="gz-accent-soft grid h-7 w-7 shrink-0 place-items-center rounded-lg border">
+              <Users className="h-3.5 w-3.5" />
+            </span>
+            <div className="min-w-0">
+              <h2 className="truncate text-xs font-semibold text-[var(--text-primary)]">Invite Friends</h2>
+              <p className="truncate text-[9.5px] text-[var(--text-secondary)]">{info.label}</p>
+            </div>
           </div>
           <button
             type="button"
             onClick={() => setInviteOpen(false)}
-            className="rounded-lg p-1 text-[var(--gz-muted)] hover:bg-[var(--gz-surface-hover)] lg:hidden"
+            className="rounded-lg p-1.5 text-[var(--text-secondary)] transition-colors hover:bg-[var(--accent-soft)] hover:text-[var(--text-primary)] lg:hidden"
             aria-label="Close invite sidebar"
           >
-            <X className="h-4 w-4" />
+            <X className="h-3.5 w-3.5" />
           </button>
         </div>
 
-        <div className="p-3">
+        <div className="shrink-0 px-3 pb-2 pt-2.5">
           <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--gz-muted)]" />
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
             <input
               value={inviteSearch}
               onChange={e => setInviteSearch(e.target.value)}
-              placeholder="Search people…"
-              className="gz-accent-ring h-9 w-full rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] pl-8 pr-3 text-base text-[var(--foreground)] outline-none placeholder:text-[var(--gz-muted)] sm:text-xs"
+              placeholder="Search online friends…"
+              className="gz-accent-ring h-8 w-full rounded-lg border border-[var(--glass-border)] bg-[var(--surface-secondary)] pl-8 pr-2.5 text-base text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)] sm:text-xs"
             />
           </div>
           {inviteFeedback && (
-            <p className="gz-accent-soft mt-2 rounded-lg border px-2.5 py-1.5 text-[11px]">
+            <p className="mt-2 rounded-lg border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 py-1 text-[10.5px] font-medium text-[var(--accent-text)]">
               {inviteFeedback}
             </p>
           )}
         </div>
 
-        <div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-3 pb-4">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-emerald-400">
-            Online ({onlineContacts.length})
-          </p>
+        <div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-3 pb-3">
+          <div className="flex items-center justify-between px-0.5">
+            <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--success)]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[var(--success)] animate-pulse" />
+              Online now
+            </span>
+            <span className="text-[10px] tabular-nums text-[var(--text-muted)]">{onlineContacts.length}</span>
+          </div>
+
           {onlineContacts.length > 0 ? (
             <div className="space-y-1.5">
-              {onlineContacts.map(person => (
-                <div
-                  key={person.id}
-                  className="flex items-center justify-between gap-2 rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-2.5 py-2"
-                >
-                  <div className="flex min-w-0 items-center gap-2">
-                    <UserAvatar
-                      username={person.username}
-                      src={person.profileImage}
-                      gender={person.gender}
-                      size="xs"
-                    />
-                    <div className="min-w-0">
-                      <p className="truncate text-xs font-medium">{person.username}</p>
-                      <p className="text-[9px] text-[var(--gz-muted)]">
-                        {person.status === 'dnd' ? 'DND' : 'Free'}
-                      </p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleInviteUser(person)}
-                    className="gz-accent-pill shrink-0 rounded-lg px-2.5 py-1 text-[10px] font-semibold"
+              {onlineContacts.map(person => {
+                const sent = invitedIds.has(person.id);
+                const isDnd = person.status === 'dnd';
+                return (
+                  <div
+                    key={person.id}
+                    className="flex items-center justify-between gap-2.5 rounded-lg border border-[var(--glass-border)] bg-[var(--surface-secondary)] px-2.5 py-2 transition-colors hover:border-[var(--accent-border)]"
                   >
-                    {invitedIds.has(person.id) ? 'Sent' : 'Invite'}
-                  </button>
-                </div>
-              ))}
+                    <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                      <span className="relative inline-flex shrink-0 items-center justify-center">
+                        <UserAvatar
+                          username={person.username}
+                          src={person.profileImage}
+                          gender={person.gender}
+                          size="sm"
+                        />
+                        <span
+                          className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[var(--surface-secondary)] ${
+                            isDnd ? 'bg-[var(--danger)]' : 'bg-[var(--success)]'
+                          }`}
+                        />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex min-w-0 items-center gap-1 overflow-hidden">
+                          <MemberBadges badges={person.badges} role={person.role} size="xs" />
+                          <p className="truncate text-xs font-semibold leading-tight text-[var(--text-primary)]">{person.username}</p>
+                        </div>
+                        <p className={`mt-0.5 truncate text-[10px] font-medium leading-tight ${isDnd ? 'text-[var(--danger)]' : 'text-[var(--success)]'}`}>
+                          {isDnd ? 'Do not disturb' : 'Available'}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={sent}
+                      onClick={() => handleInviteUser(person)}
+                      className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2.5 text-[10px] font-semibold transition-all ${
+                        sent
+                          ? 'border border-[var(--success)]/35 bg-[var(--success)]/12 text-[var(--success)]'
+                          : 'ios-send-btn shadow-sm'
+                      }`}
+                    >
+                      {sent ? (
+                        <>
+                          <Check className="h-3 w-3" />
+                          Sent
+                        </>
+                      ) : (
+                        'Invite'
+                      )}
+                    </button>
+                  </div>
+                );
+              })}
             </div>
           ) : (
-            <p className="rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-3 py-3 text-[11px] text-[var(--gz-muted)]">
-              No other users online right now.
-            </p>
+            <div className="rounded-lg border border-dashed border-[var(--glass-border)] bg-[var(--surface-secondary)] px-3 py-5 text-center">
+              <Users className="mx-auto mb-1.5 h-5 w-5 text-[var(--text-muted)]" />
+              <p className="text-[11px] font-medium text-[var(--text-primary)]">No friends online</p>
+              <p className="mt-0.5 text-[10px] text-[var(--text-muted)]">Share the room link directly to invite them.</p>
+            </div>
           )}
         </div>
       </aside>

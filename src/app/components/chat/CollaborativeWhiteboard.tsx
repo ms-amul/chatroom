@@ -258,7 +258,7 @@ export default function CollaborativeWhiteboard({
                             setGearOpen(false);
                             onDeleteRoom();
                           }}
-                          className="flex w-full items-center gap-2 rounded-xl border border-rose-400/25 bg-rose-500/10 px-2.5 py-2 text-xs font-medium text-rose-300 hover:bg-rose-500/20"
+                          className="flex w-full items-center gap-2 rounded-xl border border-[var(--danger)]/35 bg-[var(--danger)]/10 px-2.5 py-2 text-xs font-medium text-[var(--danger)] hover:bg-[var(--danger)]/20"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                           <span>Delete / Leave room</span>

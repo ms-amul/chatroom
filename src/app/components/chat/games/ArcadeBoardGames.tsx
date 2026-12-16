@@ -95,7 +95,7 @@ export default function ArcadeBoardGames({ game, currentUserId, busy, sendMove }
                 type="button"
                 disabled={busy}
                 onClick={() => void sendMove({ ludoRoll: true })}
-                className="ios-send-btn shrink-0 rounded-lg px-2.5 py-1 text-[10px] font-semibold text-white disabled:opacity-50"
+                className="ios-send-btn shrink-0 rounded-lg px-2.5 py-1 text-[10px] font-semibold disabled:opacity-50"
               >
                 Roll
               </button>
@@ -119,8 +119,8 @@ export default function ArcadeBoardGames({ game, currentUserId, busy, sendMove }
                   }`}
                 >
                   <span className="font-semibold text-[var(--gz-accent-3)]">You #{idx + 1}</span>
-                  <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-black/25">
-                    <span className="block h-full rounded-full bg-[var(--gz-accent-1)] transition-all" style={{ width: `${(pos / 16) * 100}%` }} />
+                  <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--surface-elevated)]">
+                    <span className="block h-full rounded-full bg-[var(--accent)] transition-all" style={{ width: `${(pos / 16) * 100}%` }} />
                   </span>
                   <span className="w-8 text-right font-mono">{pos === 16 ? 'HOME' : `${pos}/16`}</span>
                 </button>
@@ -131,10 +131,10 @@ export default function ArcadeBoardGames({ game, currentUserId, busy, sendMove }
               return (
                 <div
                   key={`opp-${idx}`}
-                  className="flex items-center gap-2 rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface)] px-2.5 py-1 text-[10px] text-[var(--gz-muted)] opacity-85"
+                  className="flex items-center gap-2 rounded-xl border border-[var(--glass-border)] bg-[var(--surface-primary)] px-2.5 py-1 text-[10px] text-[var(--text-secondary)] opacity-85"
                 >
                   <span className="truncate font-medium">{oppName} #{idx + 1}</span>
-                  <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-black/25">
+                  <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--surface-elevated)]">
                     <span className="block h-full rounded-full bg-amber-400 transition-all" style={{ width: `${(pos / 16) * 100}%` }} />
                   </span>
                   <span className="w-8 text-right font-mono">{pos === 16 ? 'HOME' : `${pos}/16`}</span>
@@ -185,10 +185,10 @@ export default function ArcadeBoardGames({ game, currentUserId, busy, sendMove }
                 }}
                 className={`grid aspect-square place-items-center rounded-md text-xs font-bold transition-colors ${
                   !dark
-                    ? 'bg-white/[0.04]'
+                    ? 'bg-[var(--surface-secondary)]'
                     : isSelected
-                      ? 'bg-[var(--gz-accent-soft-2)] ring-2 ring-[var(--gz-accent-1)]'
-                      : 'bg-black/25 hover:bg-black/35'
+                      ? 'bg-[var(--accent-soft-2)] ring-2 ring-[var(--accent)]'
+                      : 'bg-[var(--surface-elevated)] hover:bg-[var(--accent-soft)]'
                 }`}
               >
                 {cell && (
@@ -232,7 +232,7 @@ export default function ArcadeBoardGames({ game, currentUserId, busy, sendMove }
                 type="button"
                 disabled={busy || !myTurn}
                 onClick={() => void sendMove({ col })}
-                className="grid aspect-square place-items-center rounded-full border border-[var(--gz-border)] bg-black/25 transition-colors hover:border-[var(--gz-accent-1)]"
+                className="grid aspect-square place-items-center rounded-full border border-[var(--glass-border)] bg-[var(--surface-secondary)] transition-colors hover:border-[var(--accent)]"
               >
                 {cell && (
                   <span

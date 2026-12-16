@@ -535,7 +535,7 @@ export default function LiveSpaceFighter({
             onPointerCancel={() => {
               boostRef.current = false;
             }}
-            className="flex h-16 w-16 touch-none flex-col items-center justify-center gap-0.5 rounded-2xl border border-sky-400/50 bg-sky-500/20 text-sky-300 active:scale-95"
+            className="flex h-16 w-16 touch-none flex-col items-center justify-center gap-0.5 rounded-2xl border border-sky-500/45 bg-sky-500/15 text-sky-500 active:scale-95"
             aria-label="Boost thrusters"
           >
             <Flame className="h-5 w-5" />
@@ -555,7 +555,7 @@ export default function LiveSpaceFighter({
             onPointerCancel={() => {
               firingRef.current = false;
             }}
-            className="ios-send-btn flex h-20 w-20 touch-none flex-col items-center justify-center gap-0.5 rounded-full text-white shadow-xl active:scale-95"
+            className="ios-send-btn flex h-20 w-20 touch-none flex-col items-center justify-center gap-0.5 rounded-full shadow-xl active:scale-95"
             aria-label="Hold to fire plasma laser"
           >
             <Crosshair className="h-6 w-6" />

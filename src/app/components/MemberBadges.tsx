@@ -1,3 +1,4 @@
+import SmartImage from '@/app/components/SmartImage';
 import { BADGE_ASSETS, BADGE_LABELS, BADGE_STYLES, OWNER_ASSET, type MemberBadge } from '@/lib/badges';
 
 interface MemberBadgesProps {
@@ -20,6 +21,7 @@ export default function MemberBadges({
   if (visible.length === 0) return null;
 
   const iconSize = size === 'xs' ? 'h-3.5 w-3.5' : 'h-4 w-4';
+  const iconPx = size === 'xs' ? 14 : 16;
 
   return (
     <span className="inline-flex shrink-0 items-center gap-1 align-middle">
@@ -37,11 +39,11 @@ export default function MemberBadges({
               aria-label={label}
               className="inline-flex shrink-0 items-center justify-center"
             >
-              <img
+              <SmartImage
                 src={asset}
                 alt={label}
-                loading="lazy"
-                decoding="async"
+                width={iconPx}
+                height={iconPx}
                 className={`${iconSize} shrink-0 select-none object-contain`}
               />
             </span>
@@ -56,7 +58,7 @@ export default function MemberBadges({
               aria-label={label}
               className="member-badge badge-admin inline-flex h-6 items-center gap-1.5 rounded-full bg-gradient-to-r from-orange-300/20 to-amber-500/5 px-2.5 text-[11px] font-bold leading-none text-amber-100 ring-1 ring-inset ring-amber-300/25"
             >
-              <img src={asset} alt="" loading="lazy" decoding="async" className="h-3.5 w-3.5 shrink-0 object-contain" />
+              <SmartImage src={asset} alt="" width={14} height={14} className="h-3.5 w-3.5 shrink-0 object-contain" />
               {label}
             </span>
           );
@@ -69,7 +71,7 @@ export default function MemberBadges({
             aria-label={label}
             className={`member-badge badge-${badge} animate-badge-glow inline-flex h-6 items-center gap-1.5 rounded-full bg-gradient-to-r px-2.5 text-[11px] font-semibold leading-none ring-1 ring-inset ${BADGE_STYLES[badge]}`}
           >
-            <img src={asset} alt="" loading="lazy" decoding="async" className="h-3.5 w-3.5 shrink-0 object-contain" />
+            <SmartImage src={asset} alt="" width={14} height={14} className="h-3.5 w-3.5 shrink-0 object-contain" />
             {label}
           </span>
         );

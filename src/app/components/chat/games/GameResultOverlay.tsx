@@ -33,16 +33,16 @@ export default function GameResultOverlay({ outcome, winnerName, onClose }: Game
       role="status"
       aria-live="polite"
       onClick={onClose}
-      className="fixed inset-0 z-[95] flex items-center justify-center bg-black/45 p-4"
+      className="profile-overlay fixed inset-0 z-[95] flex items-center justify-center p-4"
     >
       <div
         onClick={event => event.stopPropagation()}
         className={`ios-glass-panel relative w-full max-w-xs overflow-hidden rounded-3xl border p-5 text-center shadow-2xl transition-transform ${
           isWin
-            ? 'game-win-glow border-emerald-400/50 bg-[var(--gz-surface)]'
+            ? 'game-win-glow border-[var(--success)]/50'
             : isDraw
-              ? 'border-[var(--gz-accent-border)] bg-[var(--gz-surface)]'
-              : 'border-rose-400/40 bg-[var(--gz-surface)]'
+              ? 'border-[var(--accent-border)]'
+              : 'border-[var(--danger)]/45'
         }`}
       >
         <button

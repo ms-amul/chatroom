@@ -54,12 +54,12 @@ const GAME_LOBBY_META: Record<
 };
 
 const SEAT_AVATAR_TINTS = [
-  'bg-violet-500/20 text-violet-300 border-violet-400/40',
-  'bg-sky-500/20 text-sky-300 border-sky-400/40',
-  'bg-emerald-500/20 text-emerald-300 border-emerald-400/40',
-  'bg-rose-500/20 text-rose-300 border-rose-400/40',
-  'bg-amber-500/20 text-amber-300 border-amber-400/40',
-  'bg-indigo-500/20 text-indigo-300 border-indigo-400/40',
+  'bg-violet-500/18 text-violet-500 border-violet-500/35',
+  'bg-sky-500/18 text-sky-500 border-sky-500/35',
+  'bg-emerald-500/18 text-emerald-500 border-emerald-500/35',
+  'bg-rose-500/18 text-rose-500 border-rose-500/35',
+  'bg-amber-500/18 text-amber-500 border-amber-500/35',
+  'bg-indigo-500/18 text-indigo-500 border-indigo-500/35',
 ];
 
 export default function LiveGameLobby({
@@ -126,8 +126,8 @@ export default function LiveGameLobby({
               <Users className="h-3.5 w-3.5 text-[var(--gz-accent-3)]" />
               Players in Lobby
             </span>
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-400">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[var(--success)]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[var(--success)] animate-pulse" />
               Live sync
             </span>
           </div>
@@ -160,11 +160,11 @@ export default function LiveGameLobby({
                     </div>
                     <div className="mt-0.5 flex items-center gap-1 text-[10px] text-[var(--gz-muted)]">
                       {isPlayerHost ? (
-                        <span className="inline-flex items-center gap-0.5 font-semibold text-amber-400">
+                        <span className="inline-flex items-center gap-0.5 font-semibold text-[var(--warning)]">
                           <Crown className="h-2.5 w-2.5" /> Host
                         </span>
                       ) : (
-                        <span className="text-emerald-400">Joined · Ready</span>
+                        <span className="text-[var(--success)]">Joined · Ready</span>
                       )}
                     </div>
                   </div>
@@ -212,7 +212,7 @@ export default function LiveGameLobby({
               type="button"
               disabled={!canStart}
               onClick={onStartMatch}
-              className="ios-send-btn flex h-10 w-full items-center justify-center gap-2 rounded-2xl px-4 text-xs font-bold text-white transition-opacity disabled:cursor-not-allowed disabled:opacity-45"
+              className="ios-send-btn flex h-10 w-full items-center justify-center gap-2 rounded-2xl px-4 text-xs font-bold transition-opacity disabled:cursor-not-allowed disabled:opacity-45"
             >
               <Play className="h-3.5 w-3.5 fill-current" />
               {canStart ? `Start Match (${visiblePlayers.length} Players)` : 'Waiting for at least 2 players'}

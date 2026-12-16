@@ -181,8 +181,8 @@ export default function ViewOnceLightbox({ media, onConsume, onClose }: ViewOnce
       </div>
 
       <div className="absolute inset-x-0 top-3 flex items-center justify-between px-4 sm:px-6">
-        <div className="inline-flex items-center gap-2 rounded-full border border-amber-300/35 bg-[#15181d] px-3 py-1.5 text-xs text-[#f0e9df]">
-          <Flame className="h-3.5 w-3.5 text-[#f59e0b]" />
+        <div className="inline-flex items-center gap-2 rounded-full border border-[var(--warning)]/40 bg-black/75 px-3 py-1.5 text-xs text-slate-100">
+          <Flame className="h-3.5 w-3.5 text-[var(--warning)]" />
           <span className="font-semibold">View once</span>
           {!loading && !error && <span className="tabular-nums text-amber-300">· {secondsLeft}s</span>}
         </div>
@@ -198,7 +198,7 @@ export default function ViewOnceLightbox({ media, onConsume, onClose }: ViewOnce
 
       {loading ? (
         <div className="flex flex-col items-center gap-3 text-xs text-[#b8b1a7]">
-          <LoaderCircle className="h-6 w-6 animate-spin text-[#efa64b]" />
+          <LoaderCircle className="h-6 w-6 animate-spin text-[var(--accent)]" />
         </div>
       ) : error ? (
         <div className="max-w-xs rounded-2xl border border-rose-400/25 bg-rose-500/10 p-5 text-center text-xs text-rose-200">

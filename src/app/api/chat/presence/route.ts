@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import { NextRequest, NextResponse } from 'next/server';
 import { getRequestUser } from '@/lib/auth';
 import {
@@ -21,17 +22,29 @@ export async function POST(request: NextRequest) {
     const body = await request.json().catch(() => ({}));
     const clientId = typeof body.clientId === 'string' && /^[a-zA-Z0-9-]{12,64}$/.test(body.clientId) ? body.clientId : '';
     if (!clientId) return NextResponse.json({ error: 'Invalid presence client.' }, { status: 400 });
+    const rawRoomId = typeof body.activeRoomId === 'string' && mongoose.isValidObjectId(body.activeRoomId) ? body.activeRoomId : '';
+    const inLiveGame = Boolean(body.inLiveGame);
 
     const userId = user._id.toString();
     const now = Date.now();
     const expiresAt = new Date(now + PRESENCE_LEASE_MS);
     const prevSnapshot = await getCachedPresenceSnapshot();
     const wasOffline = !prevSnapshot.onlineSet.has(userId);
+    const prevRoomCounts = roomCountsForUser(prevSnapshot, userId);
 
     await Promise.all([
       ChatPresenceModel.updateOne(
         { socketId: `http:${userId}:${clientId}` },
-        { $set: { userId: user._id, username: user.username, expiresAt } },
+        {
+          $set: {
+            userId: user._id,
+            username: user.username,
+            activeRoomId: inLiveGame ? '' : rawRoomId,
+            inLiveGame,
+            updatedAt: new Date(now),
+            expiresAt,
+          },
+        },
         { upsert: true }
       ),
       User.updateOne(
@@ -40,14 +53,21 @@ export async function POST(request: NextRequest) {
       ),
     ]);
 
-    const snapshot = await getCachedPresenceSnapshot(wasOffline);
+    const prevSig = prevRoomCounts.map(c => `${c.roomId}:${c.onlineCount}`).join(',');
+    const snapshot = await getCachedPresenceSnapshot(true);
     const roomOnlineCounts = roomCountsForUser(snapshot, userId);
+    const nextSig = roomOnlineCounts.map(c => `${c.roomId}:${c.onlineCount}`).join(',');
 
-    if (wasOffline) {
+    if (wasOffline || prevSig !== nextSig) {
       for (const peer of localPeers.values()) {
-        if (peer.userId !== userId) {
+        if (wasOffline && peer.userId !== userId) {
           sendSocketEvent(peer.socket, { type: 'presence:update', userId, online: true });
         }
+        sendSocketEvent(peer.socket, {
+          type: 'presence:list',
+          userIds: snapshot.userIds,
+          roomOnlineCounts: roomCountsForUser(snapshot, peer.userId),
+        });
       }
     }
 
@@ -83,8 +103,9 @@ export async function DELETE(request: NextRequest) {
 
     await ChatPresenceModel.updateOne(
       { socketId: `http:${userId}:${clientId}` },
-      { $set: { expiresAt: new Date(Date.now() + PRESENCE_GRACE_MS) } }
+      { $set: { activeRoomId: '', inLiveGame: false, expiresAt: new Date(Date.now() + PRESENCE_GRACE_MS) } }
     );
+    invalidatePresenceCache();
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error('Chatroom HTTP presence cleanup failed:', error);

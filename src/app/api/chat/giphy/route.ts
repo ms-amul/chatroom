@@ -13,6 +13,8 @@ interface GiphyApiGif {
   id?: string;
   title?: string;
   images?: {
+    fixed_width_small?: GiphyImageVariant;
+    preview_gif?: GiphyImageVariant;
     fixed_width_downsampled?: GiphyImageVariant;
     fixed_width?: GiphyImageVariant;
     downsized_medium?: GiphyImageVariant;
@@ -82,6 +84,8 @@ export async function GET(request: NextRequest) {
     const gifs: GiphyGifResult[] = (data.data || [])
       .map(item => {
         const preview =
+          item.images?.fixed_width_small?.url ||
+          item.images?.preview_gif?.url ||
           item.images?.fixed_width_downsampled?.url ||
           item.images?.fixed_width?.url ||
           item.images?.downsized_medium?.url ||
@@ -89,15 +93,22 @@ export async function GET(request: NextRequest) {
           '';
         const full =
           item.images?.fixed_width?.url ||
+          item.images?.fixed_width_downsampled?.url ||
           item.images?.downsized_medium?.url ||
           item.images?.original?.url ||
           preview;
         const width = Number.parseInt(
-          item.images?.fixed_width?.width || item.images?.fixed_width_downsampled?.width || '200',
+          item.images?.fixed_width?.width ||
+            item.images?.fixed_width_small?.width ||
+            item.images?.fixed_width_downsampled?.width ||
+            '200',
           10
         );
         const height = Number.parseInt(
-          item.images?.fixed_width?.height || item.images?.fixed_width_downsampled?.height || '200',
+          item.images?.fixed_width?.height ||
+            item.images?.fixed_width_small?.height ||
+            item.images?.fixed_width_downsampled?.height ||
+            '200',
           10
         );
         if (!item.id || !preview || !full) return null;

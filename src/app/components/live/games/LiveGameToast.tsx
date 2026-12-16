@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import SmartImage from '@/app/components/SmartImage';
 
 export type GameToastMood = 'tease' | 'hype' | 'oops' | 'win';
 
@@ -97,21 +98,21 @@ export default function LiveGameToast({
 
   const moodBorder =
     event.mood === 'win'
-      ? 'border-emerald-400/60 shadow-[0_12px_36px_rgba(16,185,129,0.28)]'
+      ? 'border-[var(--success)]/55 shadow-[0_12px_36px_rgba(35,139,100,0.24)]'
       : event.mood === 'tease'
-        ? 'border-amber-400/55 shadow-[0_12px_36px_rgba(245,158,11,0.25)]'
+        ? 'border-[var(--warning)]/55 shadow-[0_12px_36px_rgba(184,114,34,0.22)]'
         : event.mood === 'oops'
-          ? 'border-rose-400/55 shadow-[0_12px_36px_rgba(244,63,94,0.25)]'
-          : 'border-[var(--gz-accent-border)] shadow-[0_12px_36px_var(--gz-accent-glow)]';
+          ? 'border-[var(--danger)]/55 shadow-[0_12px_36px_rgba(217,83,79,0.22)]'
+          : 'border-[var(--accent-border)] shadow-[0_12px_36px_var(--accent-glow)]';
 
   return (
     <div className="pointer-events-none fixed left-1/2 top-4 z-40 w-[min(92vw,320px)] -translate-x-1/2">
       <div
-        className={`card-deal-in flex items-center gap-3 rounded-2xl border bg-[var(--gz-surface)]/95 px-3 py-2 backdrop-blur-md ${moodBorder}`}
+        className={`card-deal-in ios-glass-popover flex items-center gap-3 rounded-2xl border px-3 py-2 ${moodBorder}`}
       >
         <div className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-xl bg-transparent">
           {stickerUrl ? (
-            <img src={stickerUrl} alt="" className="h-12 w-12 object-contain" />
+            <SmartImage src={stickerUrl} alt="" width={48} height={48} unoptimized className="h-12 w-12 object-contain" />
           ) : (
             <span className="game-dice-tumble text-2xl leading-none">{event.fallbackEmoji}</span>
           )}

@@ -3,7 +3,8 @@
 import dynamic from 'next/dynamic';
 import { memo, useEffect, useRef, useState } from 'react';
 import { Dices } from 'lucide-react';
-import { isGameFinished, type ChatGameState } from '@/lib/games';
+import type { ChatGameState } from '@/lib/games';
+import { isGameFinished } from '@/lib/gameStatus';
 import { playGameSound } from '@/lib/soundEngine';
 import type { GameOutcome } from './games/GameResultOverlay';
 
@@ -123,8 +124,8 @@ const GameCard = memo(function GameCard({
         <span
           className={`game-coin-toss grid h-10 w-10 shrink-0 place-items-center rounded-full border-2 text-sm font-bold shadow-sm ${
             isHeads
-              ? 'border-amber-400/70 bg-amber-400/20 text-amber-300'
-              : 'border-[var(--gz-accent-border)] bg-[var(--gz-accent-soft-2)] text-[var(--gz-accent-3)]'
+              ? 'border-[var(--warning)]/60 bg-[var(--warning)]/15 text-[var(--warning)]'
+              : 'border-[var(--accent-border)] bg-[var(--accent-soft-2)] text-[var(--accent-text)]'
           }`}
         >
           {isHeads ? '👑' : '⚡'}

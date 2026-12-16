@@ -58,7 +58,7 @@ export default function RoomSettingsModal({
 }: RoomSettingsModalProps) {
   return (
     <div
-      className="profile-overlay fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 sm:items-center sm:p-5"
+      className="profile-overlay fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-5"
       onMouseDown={event => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -67,23 +67,23 @@ export default function RoomSettingsModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="room-settings-title"
-        className="profile-panel max-h-[90dvh] w-full overflow-y-auto rounded-t-3xl border border-white/[0.09] bg-[#101317] p-5 shadow-2xl sm:max-w-lg sm:rounded-3xl"
+        className="profile-panel ios-glass-panel max-h-[90dvh] w-full overflow-y-auto rounded-t-3xl sm:max-w-lg sm:rounded-3xl"
       >
-        <header className="mb-5 flex items-center justify-between">
+        <header className="ios-glass-panel-header sticky top-0 z-10 flex items-center justify-between bg-[var(--surface-primary)] px-5 py-4">
           <div>
-            <p className="text-[9px] uppercase tracking-[.16em] text-[var(--gz-accent-3)]">Owner tools</p>
-            <h2 id="room-settings-title" className="text-sm font-semibold">
+            <p className="text-[9px] font-semibold uppercase tracking-[.16em] text-[var(--accent-text)]">Owner tools</p>
+            <h2 id="room-settings-title" className="text-sm font-semibold text-[var(--text-primary)]">
               #{selectedRoom.name} settings
             </h2>
           </div>
-          <button onClick={onClose} className="rounded-lg p-2 text-[#aaa39a] hover:bg-white/[.05]" aria-label="Close">
+          <button onClick={onClose} className="rounded-lg p-2 text-[var(--text-secondary)] hover:bg-[var(--accent-soft)] hover:text-[var(--text-primary)]" aria-label="Close">
             <X className="h-4 w-4" />
           </button>
         </header>
 
-        <form onSubmit={onSubmit} className="space-y-4">
+        <form onSubmit={onSubmit} className="space-y-4 p-5">
           <fieldset>
-            <legend className="mb-2 text-[11px] text-[#c5bfb7]">Room icon</legend>
+            <legend className="mb-2 text-[11px] text-[var(--text-secondary)]">Room icon</legend>
             <div className="grid grid-cols-4 gap-2 sm:grid-cols-8">
               {(Object.keys(roomIcons) as RoomIconKey[]).map(icon => (
                 <button
@@ -107,42 +107,42 @@ export default function RoomSettingsModal({
           </fieldset>
 
           <label className="block">
-            <span className="mb-1.5 block text-[11px] text-[#c5bfb7]">Banner text</span>
+            <span className="mb-1.5 block text-[11px] text-[var(--text-secondary)]">Banner text</span>
             <input
               maxLength={180}
               value={roomSettingsBannerTextDraft}
               onChange={event => onBannerTextChange(event.target.value)}
               placeholder="Announcement for this room"
-              className="h-10 w-full rounded-xl border border-white/[.08] bg-[#171b20] px-3 text-xs outline-none focus:border-blue-400/50"
+              className="gz-accent-ring h-10 w-full rounded-xl border border-[var(--glass-border-strong)] bg-[var(--surface-secondary)] px-3 text-xs text-[var(--text-primary)] outline-none"
             />
           </label>
 
           <label className="block">
-            <span className="mb-1.5 block text-[11px] text-[#c5bfb7]">Banner image (HTTPS URL)</span>
+            <span className="mb-1.5 block text-[11px] text-[var(--text-secondary)]">Banner image (HTTPS URL)</span>
             <input
               type="url"
               maxLength={500}
               value={roomSettingsBannerImageDraft}
               onChange={event => onBannerImageChange(event.target.value)}
               placeholder="https://…"
-              className="h-10 w-full rounded-xl border border-white/[.08] bg-[#171b20] px-3 text-xs outline-none focus:border-blue-400/50"
+              className="gz-accent-ring h-10 w-full rounded-xl border border-[var(--glass-border-strong)] bg-[var(--surface-secondary)] px-3 text-xs text-[var(--text-primary)] outline-none"
             />
           </label>
 
           {selectedRoom.isStaff && (
-            <div className="rounded-xl border border-white/[.08] bg-white/[0.02] p-3">
+            <div className="rounded-xl border border-[var(--glass-border)] bg-[var(--surface-secondary)] p-3">
               <div className="mb-2 flex items-center justify-between gap-2">
-                <span className="text-[11px] font-medium text-[#c5bfb7]">Staff Room members</span>
-                <span className="text-[10px] tabular-nums text-[#8b867f]">{roomSettingsMembersDraft.length} selected</span>
+                <span className="text-[11px] font-medium text-[var(--text-secondary)]">Staff Room members</span>
+                <span className="text-[10px] tabular-nums text-[var(--text-muted)]">{roomSettingsMembersDraft.length} selected</span>
               </div>
               <div className="relative mb-2.5">
-                <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#77736d]" />
+                <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
                 <input
                   value={roomSettingsMemberSearch}
                   onChange={event => onMemberSearchChange(event.target.value)}
                   placeholder="Search users to add…"
                   aria-label="Search users for Staff Room"
-                  className="h-9 w-full rounded-lg border border-white/[.08] bg-[#171b20] pl-8 pr-3 text-xs text-[#eee9e2] outline-none placeholder:text-[#77736d] focus:border-blue-400/45"
+                  className="gz-accent-ring h-9 w-full rounded-lg border border-[var(--glass-border-strong)] bg-[var(--surface-primary)] pl-8 pr-3 text-xs text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)]"
                 />
               </div>
               <div className="max-h-44 space-y-1 overflow-y-auto pr-1">
@@ -158,7 +158,7 @@ export default function RoomSettingsModal({
                     return (
                       <label
                         key={contact.id}
-                        className="flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-xs text-[#d4cdc4] hover:bg-white/[.04]"
+                        className="flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-xs text-[var(--text-primary)] hover:bg-[var(--accent-soft)]"
                       >
                         <span className="flex min-w-0 items-center gap-2">
                           <input
@@ -186,10 +186,10 @@ export default function RoomSettingsModal({
 
           {!selectedRoom.isDefault && (
             <>
-              <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-white/[.07] bg-white/[.02] p-3 text-xs text-[#d4cdc4]">
+              <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-[var(--glass-border)] bg-[var(--surface-secondary)] p-3 text-xs text-[var(--text-primary)]">
                 <span>
                   <span className="block font-medium">Room chat notifications</span>
-                  <span className="mt-0.5 block text-[10px] text-[#8b867f]">
+                  <span className="mt-0.5 block text-[10px] text-[var(--text-secondary)]">
                     Ring bell and alert members when new messages arrive here
                   </span>
                 </span>
@@ -197,13 +197,13 @@ export default function RoomSettingsModal({
                   type="checkbox"
                   checked={roomSettingsNotificationsDraft}
                   onChange={event => onNotificationsChange(event.target.checked)}
-                  className="h-4 w-4 shrink-0 accent-[var(--gz-accent-1)]"
+                  className="h-4 w-4 shrink-0 accent-[var(--accent)]"
                 />
               </label>
-              <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-white/[.07] bg-white/[.02] p-3 text-xs text-[#d4cdc4]">
+              <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-[var(--glass-border)] bg-[var(--surface-secondary)] p-3 text-xs text-[var(--text-primary)]">
                 <span>
                   <span className="block font-medium">Respectful language filter</span>
-                  <span className="mt-0.5 block text-[10px] text-[#8b867f]">
+                  <span className="mt-0.5 block text-[10px] text-[var(--text-secondary)]">
                     Block adult words and abuses (EN / HI / TE) client-side before sending
                   </span>
                 </span>
@@ -211,7 +211,7 @@ export default function RoomSettingsModal({
                   type="checkbox"
                   checked={roomSettingsFilterDraft}
                   onChange={event => onFilterChange(event.target.checked)}
-                  className="h-4 w-4 shrink-0 accent-[var(--gz-accent-1)]"
+                  className="h-4 w-4 shrink-0 accent-[var(--accent)]"
                 />
               </label>
             </>
@@ -219,7 +219,7 @@ export default function RoomSettingsModal({
 
           {!selectedRoom.isStaff && selectedRoom.visibility === 'private' && (
             <label className="block">
-              <span className="mb-1.5 block text-[11px] text-[#c5bfb7]">New room password (optional)</span>
+              <span className="mb-1.5 block text-[11px] text-[var(--text-secondary)]">New room password (optional)</span>
               <input
                 type="password"
                 minLength={4}
@@ -228,20 +228,20 @@ export default function RoomSettingsModal({
                 value={roomSettingsPasswordDraft}
                 onChange={event => onPasswordChange(event.target.value)}
                 placeholder="Leave blank to keep current password"
-                className="h-10 w-full rounded-xl border border-white/[.08] bg-[#171b20] px-3 text-xs outline-none focus:border-blue-400/50"
+                className="gz-accent-ring h-10 w-full rounded-xl border border-[var(--glass-border-strong)] bg-[var(--surface-secondary)] px-3 text-xs text-[var(--text-primary)] outline-none"
               />
             </label>
           )}
 
           {roomSettingsError && (
-            <p role="alert" className="text-xs text-rose-300">
+            <p role="alert" className="text-xs text-[var(--danger)]">
               {roomSettingsError}
             </p>
           )}
 
           <button
             disabled={roomSettingsSaving}
-            className="ios-send-btn h-10 w-full rounded-xl text-xs font-semibold text-white disabled:opacity-50"
+            className="ios-send-btn h-10 w-full rounded-xl text-xs font-semibold disabled:opacity-50"
           >
             {roomSettingsSaving ? 'Saving…' : 'Save room settings'}
           </button>

@@ -17,7 +17,8 @@ import type { ChatroomUser } from '@/app/components/AuthPanel';
 import InitialLoader from '@/app/components/InitialLoader';
 import { useThemePreference } from '@/app/components/ThemeProvider';
 import { hasAdminAccess, sortUsersByRank } from '@/lib/badges';
-import { applyGameMove, isGameFinished, sanitizeGameForClient, type ChatGameKind } from '@/lib/games';
+import type { ChatGameKind } from '@/lib/games';
+import { isGameFinished } from '@/lib/gameStatus';
 import {
   DEFAULT_NOTIFICATION_PREFS,
   loadNotificationPrefs,
@@ -25,13 +26,11 @@ import {
   type NotificationCategory,
   type NotificationPreferences,
 } from '@/lib/notificationPrefs';
-import { compressMediaForUpload } from '@/lib/clientMediaCompression';
 import type { UserGender, UserStatus } from '@/lib/profile';
 import type { ReplyQuote } from '@/lib/reply';
 import type { ScribbleGuess, ScribblePublicState, ScribbleStroke } from '@/lib/scribble';
 import ChatComposer, { type VoiceRecordingState } from './chat/ChatComposer';
 import ChatSidebar from './chat/ChatSidebar';
-import DirectChatOverlay from './chat/DirectChatOverlay';
 import NotificationBell from './chat/NotificationBell';
 import RoomWorkspace from './chat/RoomWorkspace';
 import {
@@ -54,6 +53,7 @@ const AuthPanel = dynamic(() => import('@/app/components/AuthPanel'), {
   loading: () => <InitialLoader label="Preparing sign in" />,
 });
 
+const DirectChatOverlay = dynamic(() => import('./chat/DirectChatOverlay'), { loading: () => null });
 const ScreenEffectOverlay = dynamic(() => import('./chat/ScreenEffectOverlay'), { loading: () => null });
 const ProfileModal = dynamic(() => import('./chat/ProfileModal'), { loading: () => null });
 const RoomCreateModal = dynamic(() => import('./chat/RoomCreateModal'), { loading: () => null });
@@ -1146,7 +1146,10 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
         const response = await fetch('/api/chat/presence', {
           method: 'POST',
           headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ clientId: presenceClientId }),
+          body: JSON.stringify({
+            clientId: presenceClientId,
+            activeRoomId: selectedIdRef.current ? '' : activeRoomIdRef.current,
+          }),
         });
         if (!response.ok) return;
         const data = await response.json();
@@ -1568,6 +1571,29 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
   }, [token, user, playNotificationSound, scheduleTypingPrune, showScreenEffect]);
 
   useEffect(() => {
+    if (!token || !presenceClientIdRef.current) return;
+    const currentRoomId = selectedId ? '' : activeRoomId;
+    void fetch('/api/chat/presence', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ clientId: presenceClientIdRef.current, activeRoomId: currentRoomId }),
+    })
+      .then(res => (res.ok ? res.json() : null))
+      .then(data => {
+        if (data && Array.isArray(data.roomOnlineCounts)) {
+          const counts = new Map(
+            (data.roomOnlineCounts as Array<{ roomId: string; onlineCount: number }>).map(item => [
+              item.roomId,
+              item.onlineCount,
+            ])
+          );
+          setRooms(current => current.map(room => ({ ...room, onlineCount: counts.get(room.id) ?? 0 })));
+        }
+      })
+      .catch(() => undefined);
+  }, [activeRoomId, selectedId, token]);
+
+  useEffect(() => {
     if (contactsLoading || roomsLoading || historyLoading) return;
     const list = messageListRef.current;
     if (!list) return;
@@ -1688,7 +1714,6 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
         ...activeRoom,
         joined: true,
         memberCount: activeRoom.memberCount + (activeRoom.visibility === 'public' ? 1 : 0),
-        onlineCount: activeRoom.onlineCount + 1,
       };
       setRooms(current => current.map(item => (item.id === activeRoom.id ? activeRoom : item)));
     }
@@ -1758,7 +1783,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       if (!response.ok) throw new Error(data.error || 'Unable to enter this room.');
       const room = rooms.find(item => item.id === roomPassTarget);
       if (!room) throw new Error('Room no longer exists.');
-      const joined = { ...room, joined: true, memberCount: room.memberCount, onlineCount: room.onlineCount + 1 };
+      const joined = { ...room, joined: true, memberCount: room.memberCount };
       setRooms(current => current.map(item => (item.id === room.id ? joined : item)));
       setRoomPassTarget(null);
       setRoomPassDraft('');
@@ -2513,6 +2538,8 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       const roomId = selectedRoom?.id;
       let previousMessage: ChatMessage | undefined;
 
+      const { applyGameMove, sanitizeGameForClient } = await import('@/lib/games');
+
       // Optimistic local state update for deterministic games (tictactoe, rps, poll)
       if (scope === 'dm' && peerId) {
         setMessages(current => {
@@ -2727,6 +2754,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
         return;
       }
       setMessageError('');
+      const { compressMediaForUpload } = await import('@/lib/clientMediaCompression');
       const preparedFile = await compressMediaForUpload(file);
       if (preparedFile.size > 1_048_576) {
         setMessageError('Media could not be compressed under 1 MB. Nothing was uploaded.');
@@ -3106,7 +3134,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
   );
 
   return (
-    <main className="chat-shell relative flex h-[100dvh] overflow-hidden bg-[#090b0e] text-[#eee9e2]">
+    <main className="chat-shell relative flex h-[100dvh] overflow-hidden text-[var(--text-primary)]">
       <ChatSidebar
         sidebarOpen={sidebarOpen}
         onCloseSidebar={() => setSidebarOpen(false)}
@@ -3152,14 +3180,14 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
             <div className="flex items-center gap-1.5">
               <a
                 href={`/live/${encodeURIComponent(liveInviteBanner.roomCode)}`}
-                className="ios-send-btn rounded-lg px-2.5 py-1 text-[11px] font-semibold text-white"
+                className="ios-send-btn rounded-lg px-2.5 py-1 text-[11px] font-semibold"
               >
                 Join
               </a>
               <button
                 type="button"
                 onClick={() => setLiveInviteBanner(null)}
-                className="rounded-lg border border-white/10 px-2 py-1 text-[11px] text-[#95a0c4] hover:text-white"
+                className="rounded-lg border border-[var(--glass-border)] px-2 py-1 text-[11px] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               >
                 Dismiss
               </button>
@@ -3218,22 +3246,22 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
           )
         ) : !selectedContact ? (
           <div className="flex h-full flex-col items-center justify-center overflow-y-auto px-5 py-8 text-center">
-            <span className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-white/[0.08] bg-white/[0.025] text-[#efa64b]">
+            <span className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-[var(--glass-border)] bg-[var(--surface-secondary)] text-[var(--accent-text)]">
               <MessageCircle className="h-6 w-6" />
             </span>
-            <h2 className="text-base font-semibold text-[#e7e1d9]">Your conversations</h2>
-            <p className="mt-1 max-w-xs text-sm text-[#8b867f]">Choose someone to open your conversation.</p>
+            <h2 className="text-base font-semibold text-[var(--text-primary)]">Your conversations</h2>
+            <p className="mt-1 max-w-xs text-sm text-[var(--text-secondary)]">Choose someone to open your conversation.</p>
             <div className="mt-4 md:hidden">
               <button
                 onClick={() => setSidebarOpen(true)}
-                className="inline-flex items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.025] px-3 py-2 text-xs text-[#d5cec5] hover:bg-white/[0.06]"
+                className="inline-flex items-center gap-2 rounded-xl border border-[var(--glass-border-strong)] bg-[var(--surface-secondary)] px-3 py-2 text-xs text-[var(--text-primary)] hover:bg-[var(--accent-soft)]"
               >
                 <Menu className="h-4 w-4" />
                 Open chats
               </button>
             </div>
             {unreadTotal > 0 && (
-              <p className="mt-2 text-xs text-[#efa64b]">
+              <p className="mt-2 text-xs text-[var(--accent-text)]">
                 {unreadTotal} unread message{unreadTotal === 1 ? '' : 's'} from past conversations
               </p>
             )}
@@ -3283,23 +3311,23 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
           <div
             role="status"
             aria-live="polite"
-            className="pointer-events-auto fixed bottom-20 right-4 z-50 w-[min(92vw,340px)] rounded-2xl border border-amber-300/40 bg-[#14181f] p-3.5 shadow-[0_18px_45px_rgba(0,0,0,0.55)]"
+            className="ios-glass-panel pointer-events-auto fixed bottom-20 right-4 z-50 w-[min(92vw,340px)] rounded-2xl p-3.5"
           >
             <div className="flex items-start justify-between gap-2.5">
               <div className="flex min-w-0 items-start gap-2.5">
-                <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-xl border border-amber-300/35 bg-amber-400/15 text-[#efa64b]">
+                <span className="gz-accent-soft mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-xl border">
                   <Bell className="h-3.5 w-3.5" />
                 </span>
                 <div className="min-w-0">
-                  <p className="truncate text-xs font-semibold text-[#f5ebd9]">{adminBroadcast.title}</p>
-                  <p className="mt-0.5 text-[11px] leading-4 text-[#cfc7bd]">{adminBroadcast.body}</p>
+                  <p className="truncate text-xs font-semibold text-[var(--text-primary)]">{adminBroadcast.title}</p>
+                  <p className="mt-0.5 text-[11px] leading-4 text-[var(--text-secondary)]">{adminBroadcast.body}</p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setAdminBroadcast(null)}
                 aria-label="Dismiss announcement"
-                className="shrink-0 rounded-lg p-1 text-[#8b867f] hover:bg-white/[0.06] hover:text-white"
+                className="shrink-0 rounded-lg p-1 text-[var(--text-muted)] hover:bg-[var(--accent-soft)] hover:text-[var(--text-primary)]"
               >
                 <X className="h-3.5 w-3.5" />
               </button>

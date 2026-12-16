@@ -114,7 +114,7 @@ export default function QuickDoodleModal({ onSendDoodle, onClose }: QuickDoodleM
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 p-0 sm:items-center sm:p-5"
+      className="profile-overlay fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-5"
       role="presentation"
       onMouseDown={event => {
         if (event.target === event.currentTarget && !sending) onClose();
@@ -124,7 +124,7 @@ export default function QuickDoodleModal({ onSendDoodle, onClose }: QuickDoodleM
         role="dialog"
         aria-modal="true"
         aria-labelledby="doodle-modal-title"
-        className="ios-glass-panel w-full rounded-t-3xl border border-[var(--gz-border)] bg-[var(--gz-surface)] p-4 sm:max-w-md sm:rounded-3xl sm:p-5"
+        className="profile-panel ios-glass-panel w-full rounded-t-3xl p-4 sm:max-w-md sm:rounded-3xl sm:p-5"
       >
         <header className="mb-3 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
@@ -171,7 +171,7 @@ export default function QuickDoodleModal({ onSendDoodle, onClose }: QuickDoodleM
                 onClick={() => setColor(c)}
                 aria-label={`Select color ${c}`}
                 className={`h-6 w-6 rounded-full border-2 transition-transform ${
-                  color === c ? 'scale-110 border-[var(--gz-accent-1)]' : 'border-white/20'
+                  color === c ? 'scale-110 border-[var(--accent)]' : 'border-[var(--glass-border-strong)]'
                 }`}
                 style={{ backgroundColor: c }}
               />
@@ -234,7 +234,7 @@ export default function QuickDoodleModal({ onSendDoodle, onClose }: QuickDoodleM
             type="button"
             disabled={!hasStrokes || sending}
             onClick={() => void handleSend()}
-            className="ios-send-btn inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold text-white disabled:opacity-45"
+            className="ios-send-btn inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold disabled:opacity-45"
           >
             {sending ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
             {sending ? 'Sending…' : 'Send doodle'}

@@ -128,13 +128,13 @@ export default function ChatComposer({
   useEffect(() => {
     const input = composerRef.current;
     if (!input) return;
-    const minHeight = window.innerWidth < 640 ? 40 : 38;
+    const minHeight = 32;
     input.style.height = `${minHeight}px`;
     const scrollHeight = input.scrollHeight;
-    const nextHeight = Math.min(Math.max(scrollHeight, minHeight), 128);
+    const nextHeight = Math.min(Math.max(scrollHeight, minHeight), 112);
     input.style.height = `${nextHeight}px`;
-    input.style.overflowY = scrollHeight > 128 ? 'auto' : 'hidden';
-    if (scrollHeight > 128 && document.activeElement === input) {
+    input.style.overflowY = scrollHeight > 112 ? 'auto' : 'hidden';
+    if (scrollHeight > 112 && document.activeElement === input) {
       input.scrollTop = input.scrollHeight;
     }
   }, [draft, composerRef]);
@@ -182,7 +182,7 @@ export default function ChatComposer({
   };
 
   return (
-    <div className="chat-footer-dock shrink-0 px-3 pb-[max(0.625rem,env(safe-area-inset-bottom))] pt-2.5 sm:px-6 sm:pb-3.5">
+    <div className="chat-footer-dock shrink-0 px-2.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 sm:px-5 sm:pb-2.5">
       <form onSubmit={onSend} className="mx-auto max-w-3xl">
         {topBanner}
         {replyTarget && (
@@ -236,18 +236,18 @@ export default function ChatComposer({
         )}
 
         <div
-          className={`chat-composer ios-glass-composer flex min-w-0 items-end gap-2 rounded-2xl p-1.5 transition-colors ${
+          className={`chat-composer ios-glass-composer flex min-w-0 items-end gap-1.5 rounded-lg p-1.5 transition-colors ${
             recordingState !== 'idle' ? 'recording-composer-active' : ''
           } ${!showEffects && anonymousMode ? 'composer-anonymous-lightning' : ''}`}
         >
           {recordingState === 'idle' ? (
             <>
-              <div className="relative mb-0.5" data-composer-menu>
+              <div className="relative flex shrink-0 items-center" data-composer-menu>
                 <button
                   type="button"
                   disabled={disabled}
                   onClick={onToggleShareMenu}
-                  className="ios-glass-menu-tile grid h-9 w-9 shrink-0 place-items-center rounded-xl text-[var(--gz-muted)] hover:text-[var(--gz-accent-3)] disabled:cursor-not-allowed disabled:opacity-35"
+                  className="ios-glass-menu-tile grid h-8 w-8 shrink-0 place-items-center rounded-md text-[var(--gz-muted)] hover:text-[var(--gz-accent-3)] disabled:cursor-not-allowed disabled:opacity-35"
                   aria-label="Share image, voice message, or YouTube video"
                   aria-expanded={shareMenuOpen}
                   title="Share media, voice, or YouTube"
@@ -257,7 +257,7 @@ export default function ChatComposer({
                 {shareMenuOpen && (
                   <div
                     role="menu"
-                    className="share-media-menu ios-glass-popover absolute bottom-12 left-0 z-30 w-60 space-y-1.5 rounded-2xl p-1.5"
+                    className="share-media-menu ios-glass-popover absolute bottom-11 left-0 z-30 w-56 space-y-1 rounded-2xl p-1.5 shadow-2xl"
                   >
                     <button
                       type="button"
@@ -266,12 +266,12 @@ export default function ChatComposer({
                         onToggleShareMenu();
                         imageInputRef.current?.click();
                       }}
-                      className="ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs text-[#e7e1d9]"
+                      className="ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs text-[var(--text-primary)]"
                     >
-                      <ImagePlus className="h-4 w-4 text-[var(--gz-accent-3)]" />
+                      <ImagePlus className="h-4 w-4 text-[var(--accent-text)]" />
                       <span>
                         <span className="block font-medium">Image or GIF</span>
-                        <span className="mt-0.5 block text-[9px] text-[#8b867f]">
+                        <span className="mt-0.5 block text-[10px] text-[var(--text-secondary)]">
                           {showEffects ? 'Stored 3 days · up to 1 MB' : 'Stored 3 hours · up to 1 MB'}
                         </span>
                       </span>
@@ -283,12 +283,12 @@ export default function ChatComposer({
                         onToggleShareMenu();
                         onStartRecording();
                       }}
-                      className="ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs text-[#e7e1d9]"
+                      className="ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs text-[var(--text-primary)]"
                     >
-                      <Mic className="h-4 w-4 text-emerald-400" />
+                      <Mic className="h-4 w-4 text-[var(--success)]" />
                       <span>
                         <span className="block font-medium">Voice message</span>
-                        <span className="mt-0.5 block text-[9px] text-[#8b867f]">
+                        <span className="mt-0.5 block text-[10px] text-[var(--text-secondary)]">
                           {showEffects ? 'Record audio · 3d storage' : 'Record audio · 3h storage'}
                         </span>
                       </span>
@@ -300,12 +300,12 @@ export default function ChatComposer({
                         onToggleShareMenu();
                         onOpenGiphyModal();
                       }}
-                      className="ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs text-[#e7e1d9]"
+                      className="ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs text-[var(--text-primary)]"
                     >
-                      <Sticker className="h-4 w-4 text-cyan-300" />
+                      <Sticker className="h-4 w-4 text-sky-400" />
                       <span>
                         <span className="block font-medium">GIPHY GIFs</span>
-                        <span className="mt-0.5 block text-[9px] text-[#8b867f]">Search &amp; send trending GIFs</span>
+                        <span className="mt-0.5 block text-[10px] text-[var(--text-secondary)]">Search &amp; send trending GIFs</span>
                       </span>
                     </button>
                     <button
@@ -315,12 +315,12 @@ export default function ChatComposer({
                         onToggleShareMenu();
                         onOpenYouTubeModal();
                       }}
-                      className="ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs text-[#e7e1d9]"
+                      className="ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs text-[var(--text-primary)]"
                     >
                       <Youtube className="h-4 w-4 text-red-400" />
                       <span>
                         <span className="block font-medium">Find YouTube video</span>
-                        <span className="mt-0.5 block text-[9px] text-[#8b867f]">Search and paste a video link</span>
+                        <span className="mt-0.5 block text-[10px] text-[var(--text-secondary)]">Search and paste a video link</span>
                       </span>
                     </button>
                     <button
@@ -330,13 +330,13 @@ export default function ChatComposer({
                         onToggleShareMenu();
                         onOpenGamesModal();
                       }}
-                      className="ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs text-[#e7e1d9]"
+                      className="ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs text-[var(--text-primary)]"
                     >
-                      <Gamepad2 className="h-4 w-4 text-[var(--gz-accent-3)]" />
+                      <Gamepad2 className="h-4 w-4 text-[var(--accent-text)]" />
                       <span>
                         <span className="block font-medium">Play games</span>
-                        <span className="mt-0.5 block text-[9px] text-[#8b867f]">
-                          {showEffects ? 'Tic-Tac-Toe, RPS, Dice, Coin' : 'Word Scramble, Trivia, Dice, Poll'}
+                        <span className="mt-0.5 block text-[10px] text-[var(--text-secondary)]">
+                          {showEffects ? 'Tic-Tac-Toe, RPS, Dice, Coin' : 'Word Scramble, Dice, Poll'}
                         </span>
                       </span>
                     </button>
@@ -348,16 +348,16 @@ export default function ChatComposer({
                           onToggleShareMenu();
                           onToggleAnonymousMode();
                         }}
-                        className={`ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs text-[#e7e1d9] ${
-                          anonymousMode ? 'border-[var(--gz-accent-1)] bg-[var(--gz-accent-soft-2)]' : ''
+                        className={`ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs text-[var(--text-primary)] ${
+                          anonymousMode ? 'border-[var(--accent)] bg-[var(--accent-soft-2)]' : ''
                         }`}
                       >
-                        <Zap className="h-4 w-4 text-[var(--gz-accent-3)]" />
+                        <Zap className="h-4 w-4 text-[var(--accent-text)]" />
                         <span>
                           <span className="block font-medium">
                             {anonymousMode ? 'Exit anonymous mode' : 'Anonymous confession'}
                           </span>
-                          <span className="mt-0.5 block text-[9px] text-[#8b867f]">
+                          <span className="mt-0.5 block text-[10px] text-[var(--text-secondary)]">
                             Hide your name in this room
                           </span>
                         </span>
@@ -371,12 +371,12 @@ export default function ChatComposer({
                           onToggleShareMenu();
                           onOpenDoodleModal();
                         }}
-                        className="ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs text-[#e7e1d9]"
+                        className="ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs text-[var(--text-primary)]"
                       >
-                        <Pencil className="h-4 w-4 text-sky-300" />
+                        <Pencil className="h-4 w-4 text-sky-400" />
                         <span>
                           <span className="block font-medium">Quick Doodle</span>
-                          <span className="mt-0.5 block text-[9px] text-[#8b867f]">Sketch &amp; send · View once</span>
+                          <span className="mt-0.5 block text-[10px] text-[var(--text-secondary)]">Sketch &amp; send · View once</span>
                         </span>
                       </button>
                     )}
@@ -388,12 +388,12 @@ export default function ChatComposer({
                           onToggleShareMenu();
                           onStartWatchTogether();
                         }}
-                        className="ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs text-[#e7e1d9]"
+                        className="ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs text-[var(--text-primary)]"
                       >
-                        <Tv className="h-4 w-4 text-emerald-300" />
+                        <Tv className="h-4 w-4 text-[var(--success)]" />
                         <span>
                           <span className="block font-medium">Watch Together</span>
-                          <span className="mt-0.5 block text-[9px] text-[#8b867f]">2-person synced YouTube &amp; cam</span>
+                          <span className="mt-0.5 block text-[10px] text-[var(--text-secondary)]">2-person synced YouTube &amp; cam</span>
                         </span>
                       </button>
                     )}
@@ -405,12 +405,12 @@ export default function ChatComposer({
                           onToggleShareMenu();
                           onToggleEffectsMenu();
                         }}
-                        className="ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs text-[#e7e1d9]"
+                        className="ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs text-[var(--text-primary)]"
                       >
-                        <Sparkles className="h-4 w-4 text-pink-300" />
+                        <Sparkles className="h-4 w-4 text-pink-400" />
                         <span>
                           <span className="block font-medium">Screen effects</span>
-                          <span className="mt-0.5 block text-[9px] text-[#8b867f]">Confetti, love, angry · 5m DM</span>
+                          <span className="mt-0.5 block text-[10px] text-[var(--text-secondary)]">Confetti, love, angry · 5m DM</span>
                         </span>
                       </button>
                     )}
@@ -420,9 +420,9 @@ export default function ChatComposer({
                   <div
                     role="menu"
                     aria-label="Special effects"
-                    className="effects-popover ios-glass-popover absolute bottom-12 left-0 z-30 w-60 rounded-2xl p-2"
+                    className="effects-popover ios-glass-popover absolute bottom-11 left-0 z-30 w-56 rounded-2xl p-2 shadow-2xl"
                   >
-                    <p className="mb-1.5 px-1 text-[9px] font-semibold uppercase tracking-[0.14em] text-[#c8874e]">
+                    <p className="mb-1.5 px-1 text-[9px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-text)]">
                       DM screen effects · 5m
                     </p>
                     <div className="grid grid-cols-4 gap-1.5">
@@ -465,7 +465,7 @@ export default function ChatComposer({
                 }
                 rows={1}
                 maxLength={2000}
-                className="chat-composer-input min-h-[40px] max-h-32 flex-1 resize-none overflow-hidden bg-transparent px-3 py-2 text-base leading-6 text-[#eee9e2] outline-none placeholder:text-[#79736d] disabled:cursor-not-allowed disabled:opacity-55 sm:min-h-[38px] sm:text-sm sm:leading-5"
+                className="chat-composer-input h-8 min-h-[32px] max-h-28 flex-1 resize-none overflow-hidden bg-transparent px-2 py-1.5 text-base leading-5 text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)] disabled:cursor-not-allowed disabled:opacity-55 sm:min-h-[32px] sm:text-sm sm:leading-5"
                 aria-label="Message"
               />
 
@@ -474,26 +474,26 @@ export default function ChatComposer({
                 onPointerDown={event => event.preventDefault()}
                 disabled={disabled || !draft.trim()}
                 aria-label="Send message"
-                className="ios-send-btn mb-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-[filter,opacity,box-shadow] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-35"
+                className="ios-send-btn flex h-8 w-8 shrink-0 items-center justify-center rounded-md transition-[filter,opacity,box-shadow] disabled:cursor-not-allowed disabled:opacity-35"
               >
-                <Send className="h-4 w-4" />
+                <Send className="h-3.5 w-3.5" />
               </button>
             </>
           ) : (
-            <div className="flex min-h-[40px] min-w-0 flex-1 items-center gap-2 overflow-hidden pl-2 sm:min-h-[38px]" role="status" aria-live="polite">
+            <div className="flex min-h-[32px] min-w-0 flex-1 items-center gap-2 overflow-hidden pl-2" role="status" aria-live="polite">
               <span
                 className={`h-2 w-2 shrink-0 rounded-full ${
-                  recordingState === 'recording' ? 'bg-rose-500 animate-pulse' : 'bg-[var(--gz-accent-3)] animate-pulse'
+                  recordingState === 'recording' ? 'bg-rose-500 animate-pulse' : 'bg-[var(--accent)] animate-pulse'
                 }`}
               />
-              <span className="shrink-0 tabular-nums text-xs font-semibold text-[#eee9e2]">
+              <span className="shrink-0 tabular-nums text-xs font-semibold text-[var(--text-primary)]">
                 {recordingState === 'requesting'
                   ? 'Starting…'
                   : recordingState === 'uploading'
                     ? 'Sending…'
                     : formatRecordingSeconds(recordingSeconds)}
               </span>
-              <span className="hidden shrink-0 text-[11px] text-[#a49a8d] sm:inline">
+              <span className="hidden shrink-0 text-[11px] text-[var(--text-secondary)] sm:inline">
                 {recordingState === 'recording' ? 'Recording' : ''}
               </span>
               <div className="flex h-6 min-w-0 flex-1 items-center justify-center gap-[3px] overflow-hidden px-1" aria-hidden="true">
@@ -516,9 +516,9 @@ export default function ChatComposer({
                 disabled={recordingState === 'uploading'}
                 aria-label="Cancel voice recording"
                 title="Cancel recording"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-rose-500/35 bg-rose-500/15 text-rose-400 transition-colors hover:bg-rose-500/25 hover:text-rose-300 disabled:cursor-not-allowed disabled:opacity-40"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-[var(--danger)]/35 bg-[var(--danger)]/12 text-[var(--danger)] transition-colors hover:bg-[var(--danger)]/20 disabled:cursor-not-allowed disabled:opacity-40"
               >
-                <X className="h-4 w-4 stroke-[2.3]" />
+                <X className="h-3.5 w-3.5 stroke-[2.3]" />
               </button>
               <button
                 type="button"
@@ -526,22 +526,22 @@ export default function ChatComposer({
                 disabled={recordingState !== 'recording'}
                 aria-label="Send voice recording"
                 title="Send voice message"
-                className="ios-send-btn flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-[filter,opacity,box-shadow] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
+                className="ios-send-btn flex h-8 w-8 shrink-0 items-center justify-center rounded-md transition-[filter,opacity,box-shadow] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
               >
-                {recordingState === 'uploading' ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                {recordingState === 'uploading' ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
               </button>
             </div>
           )}
         </div>
 
-        <div className="flex items-center justify-between gap-2 px-1 pt-1.5 text-[9px] text-[#8b867f]">
+        <div className="flex items-center justify-between gap-2 px-0.5 pt-1 text-[10px] text-[var(--text-secondary)]">
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={onOpenSidebar}
               aria-label="Open sidebar"
               title="Open chats and rooms"
-              className="composer-menu-btn inline-flex h-7 w-9 items-center justify-center rounded-lg border border-[var(--gz-accent-border)] text-[var(--gz-accent-3)] transition-colors hover:border-[var(--gz-accent-1)] md:hidden"
+              className="composer-menu-btn inline-flex h-6 w-8 items-center justify-center rounded-md border border-[var(--accent-border)] text-[var(--accent-text)] transition-colors hover:border-[var(--accent)] md:hidden"
             >
               <Menu className="h-3.5 w-3.5 stroke-[2.2]" />
             </button>
@@ -558,7 +558,7 @@ export default function ChatComposer({
                       onClick={onRestoreYouTube}
                       aria-label="Open YouTube player"
                       title={`${youtubePlayer.title} · Expand player`}
-                      className="relative inline-flex h-6 w-6 items-center justify-center rounded-full text-red-400 transition-colors hover:bg-white/[.08]"
+                      className="relative inline-flex h-6 w-6 items-center justify-center rounded-full text-red-400 transition-colors hover:bg-[var(--accent-soft)]"
                     >
                       <Youtube className="h-3.5 w-3.5" />
                       {youtubePlaying && (
@@ -571,7 +571,7 @@ export default function ChatComposer({
                         onClick={onPrevYouTube}
                         aria-label="Previous YouTube track"
                         title="Previous track"
-                        className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[var(--gz-text-2)] transition-colors hover:bg-white/[.08] hover:text-[var(--gz-text-1)]"
+                        className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:bg-[var(--accent-soft)] hover:text-[var(--text-primary)]"
                       >
                         <SkipBack className="h-3 w-3" />
                       </button>
@@ -581,7 +581,7 @@ export default function ChatComposer({
                       onClick={onToggleYouTubePlay}
                       aria-label={youtubePlaying ? 'Pause YouTube' : 'Play YouTube'}
                       title={youtubePlaying ? 'Pause' : 'Play'}
-                      className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[var(--gz-text-1)] transition-colors hover:bg-white/[.08]"
+                      className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[var(--text-primary)] transition-colors hover:bg-[var(--accent-soft)]"
                     >
                       {youtubePlaying ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
                     </button>
@@ -591,7 +591,7 @@ export default function ChatComposer({
                         onClick={onNextYouTube}
                         aria-label="Next YouTube track"
                         title="Next track"
-                        className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[var(--gz-text-2)] transition-colors hover:bg-white/[.08] hover:text-[var(--gz-text-1)]"
+                        className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:bg-[var(--accent-soft)] hover:text-[var(--text-primary)]"
                       >
                         <SkipForward className="h-3 w-3" />
                       </button>
@@ -605,11 +605,11 @@ export default function ChatComposer({
                     onClick={() => onRestoreChat(chat)}
                     aria-label={`Restore chat with ${chat.username}`}
                     title={`${chat.username} · Click to restore chat`}
-                    className="dock-item-in relative inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition-transform hover:scale-105 active:scale-95"
+                    className="dock-item-in relative inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full"
                   >
                     <UserAvatar username={chat.username} src={chat.profileImage} gender={chat.gender} size="xs" />
                     {chat.unreadCount > 0 && (
-                      <span className="absolute -right-0.5 -top-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-amber-400 px-0.5 text-[8px] font-bold text-[#25170c]">
+                      <span className="absolute -right-0.5 -top-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-[var(--accent)] px-0.5 text-[8px] font-bold text-[var(--cta-text)]">
                         {chat.unreadCount}
                       </span>
                     )}
@@ -618,12 +618,12 @@ export default function ChatComposer({
               </div>
             )}
             <span className="ios-glass-chip hidden rounded-full px-2.5 py-0.5 sm:inline">
-              Enter to send <span className="text-[#625e58]">&middot;</span> Shift + Enter for a new line
+              Enter to send <span className="text-[var(--text-muted)]">&middot;</span> Shift + Enter for a new line
             </span>
           </div>
           <span className="ios-glass-chip ml-auto rounded-full px-2 py-0.5 tabular-nums">
             {draft.length}
-            <span className="text-[#625e58]">/2000</span>
+            <span className="text-[var(--text-muted)]">/2000</span>
           </span>
         </div>
       </form>

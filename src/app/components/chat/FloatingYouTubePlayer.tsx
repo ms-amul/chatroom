@@ -182,7 +182,7 @@ export default function FloatingYouTubePlayer({
       className={
         youtubePlayerMinimized
           ? 'pointer-events-none fixed bottom-0 right-0 z-[1] h-[200px] w-[320px] overflow-hidden opacity-[0.002]'
-          : `youtube-floating-player fixed z-[65] w-[min(92vw,360px)] overflow-hidden rounded-2xl border border-white/[.14] bg-[#101317] shadow-2xl ${
+          : `youtube-floating-player ios-glass-panel fixed z-[65] w-[min(92vw,360px)] overflow-hidden rounded-2xl shadow-2xl ${
               youtubePos ? '' : 'bottom-4 right-4'
             }`
       }
@@ -197,14 +197,14 @@ export default function FloatingYouTubePlayer({
         }
         title="Drag player"
       >
-        <GripHorizontal className="h-3.5 w-3.5 shrink-0 text-[#77736d]" />
-        <Youtube className="h-3.5 w-3.5 shrink-0 text-red-400" />
-        <span className="min-w-0 flex-1 truncate text-[10px] font-medium text-[#d4cdc4]">{youtubePlayer.title}</span>
+        <GripHorizontal className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />
+        <Youtube className="h-3.5 w-3.5 shrink-0 text-red-500" />
+        <span className="min-w-0 flex-1 truncate text-[10px] font-medium text-[var(--text-primary)]">{youtubePlayer.title}</span>
         {hasPlaylist && (
           <button
             type="button"
             onClick={onPrev}
-            className="rounded-md p-1 text-[#aaa39a] hover:bg-white/[.08] hover:text-white"
+            className="rounded-md p-1 text-[var(--text-secondary)] hover:bg-[var(--glass-bg-hover)] hover:text-[var(--text-primary)]"
             aria-label="Previous video"
             title="Previous track"
           >
@@ -224,7 +224,7 @@ export default function FloatingYouTubePlayer({
           <button
             type="button"
             onClick={onNext}
-            className="rounded-md p-1 text-[#aaa39a] hover:bg-white/[.08] hover:text-white"
+            className="rounded-md p-1 text-[var(--text-secondary)] hover:bg-[var(--glass-bg-hover)] hover:text-[var(--text-primary)]"
             aria-label="Next video"
             title="Next track"
           >

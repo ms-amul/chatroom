@@ -105,7 +105,7 @@ export default function GamePickerModal({ mode, onStartGame, onClose }: GamePick
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 sm:items-center sm:p-5"
+      className="profile-overlay fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-5"
       role="presentation"
       onMouseDown={event => {
         if (event.target === event.currentTarget) onClose();
@@ -115,18 +115,18 @@ export default function GamePickerModal({ mode, onStartGame, onClose }: GamePick
         role="dialog"
         aria-modal="true"
         aria-labelledby="game-picker-title"
-        className="ios-glass-panel max-h-[86dvh] w-full overflow-y-auto rounded-t-3xl border border-[var(--gz-border)] bg-[var(--gz-surface)] p-5 sm:max-w-lg sm:rounded-3xl sm:p-6"
+        className="profile-panel ios-glass-panel max-h-[86dvh] w-full overflow-y-auto rounded-t-3xl sm:max-w-lg sm:rounded-3xl"
       >
-        <header className="mb-5 flex items-center justify-between gap-3">
+        <header className="ios-glass-panel-header sticky top-0 z-10 flex items-center justify-between gap-3 bg-[var(--surface-primary)] px-5 py-4 sm:px-6">
           <div className="flex items-center gap-3">
             <span className="gz-accent-soft grid h-10 w-10 place-items-center rounded-2xl border">
               <Gamepad2 className="h-4.5 w-4.5" />
             </span>
             <div>
-              <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-[var(--gz-accent-3)]">
+              <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-[var(--accent-text)]">
                 {mode === 'dm' ? 'Personal chat arcade' : 'Room group games'}
               </p>
-              <h2 id="game-picker-title" className="text-sm font-semibold text-[var(--foreground)]">
+              <h2 id="game-picker-title" className="text-sm font-semibold text-[var(--text-primary)]">
                 {truthsOpen ? 'Two Truths & a Lie' : pollOpen ? 'Create group poll' : 'Pick a live game'}
               </h2>
             </div>
@@ -135,11 +135,13 @@ export default function GamePickerModal({ mode, onStartGame, onClose }: GamePick
             type="button"
             onClick={onClose}
             aria-label="Close games"
-            className="rounded-xl border border-[var(--gz-border)] p-2 text-[var(--gz-muted)] hover:bg-[var(--gz-surface-2)] hover:text-[var(--foreground)]"
+            className="rounded-xl border border-[var(--glass-border)] p-2 text-[var(--text-secondary)] hover:bg-[var(--accent-soft)] hover:text-[var(--text-primary)]"
           >
             <X className="h-4 w-4" />
           </button>
         </header>
+
+        <div className="p-5 sm:p-6">
 
         {!pollOpen && !truthsOpen ? (
           mode === 'dm' ? (
@@ -187,8 +189,8 @@ export default function GamePickerModal({ mode, onStartGame, onClose }: GamePick
                   onClick={() => setLieIndex(idx)}
                   className={`h-10 shrink-0 rounded-xl border px-3 text-[10px] font-semibold transition-colors ${
                     lieIndex === idx
-                      ? 'border-rose-500/60 bg-rose-500/20 text-rose-400'
-                      : 'border-[var(--gz-border)] bg-[var(--gz-surface-2)] text-[var(--gz-muted)]'
+                      ? 'border-[var(--danger)]/55 bg-[var(--danger)]/15 text-[var(--danger)]'
+                      : 'border-[var(--glass-border)] bg-[var(--surface-secondary)] text-[var(--text-secondary)]'
                   }`}
                 >
                   {lieIndex === idx ? 'Lie' : 'Truth'}
@@ -203,7 +205,7 @@ export default function GamePickerModal({ mode, onStartGame, onClose }: GamePick
               >
                 Back
               </button>
-              <button type="submit" className="ios-send-btn rounded-xl px-4 py-2 text-xs font-semibold text-white">
+              <button type="submit" className="ios-send-btn rounded-xl px-4 py-2 text-xs font-semibold">
                 Send game
               </button>
             </div>
@@ -263,12 +265,13 @@ export default function GamePickerModal({ mode, onStartGame, onClose }: GamePick
               >
                 Back
               </button>
-              <button type="submit" className="ios-send-btn rounded-xl px-4 py-2 text-xs font-semibold text-white">
+              <button type="submit" className="ios-send-btn rounded-xl px-4 py-2 text-xs font-semibold">
                 Send poll
               </button>
             </div>
           </form>
         )}
+        </div>
       </section>
     </div>
   );

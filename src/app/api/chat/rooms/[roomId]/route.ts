@@ -148,7 +148,7 @@ export async function DELETE(request: NextRequest, { params }: Context) {
   const { roomId } = await params;
   if (!mongoose.isValidObjectId(roomId)) return NextResponse.json({ error: 'Invalid room.' }, { status: 400 });
   await connectDB();
-  const result = await ChatRoom.updateOne({ _id: roomId, isDefault: false, isStaff: { $ne: true }, isAdult: { $ne: true }, deletedAt: null }, { $set: { deletedAt: new Date() } });
+  const result = await ChatRoom.updateOne({ _id: roomId, isDefault: false, isStaff: { $ne: true }, deletedAt: null }, { $set: { deletedAt: new Date() } });
   if (!result.modifiedCount) return NextResponse.json({ error: 'Room not found or default rooms cannot be deleted.' }, { status: 404 });
   return NextResponse.json({ success: true });
 }

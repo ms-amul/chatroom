@@ -88,7 +88,7 @@ export default function NotificationBell({
         <div
           role="dialog"
           aria-label="Unread notifications"
-          className={`notification-popover absolute right-0 z-40 w-[min(88vw,320px)] overflow-hidden rounded-2xl border border-[var(--gz-accent-border)] p-1.5 shadow-[0_16px_36px_rgba(0,0,0,0.4)] ${
+          className={`notification-popover ios-glass-popover absolute right-0 z-40 w-[min(88vw,320px)] overflow-hidden rounded-2xl p-1.5 ${
             embedded ? 'top-11' : 'mt-2'
           }`}
         >
@@ -100,7 +100,7 @@ export default function NotificationBell({
               type="button"
               onClick={onCloseNotif}
               aria-label="Close notifications"
-              className="rounded-md p-1 text-[#aaa39a] hover:bg-white/[.08] hover:text-[#eee9e2]"
+              className="rounded-md p-1 text-[var(--text-secondary)] hover:bg-[var(--accent-soft)] hover:text-[var(--text-primary)]"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -109,7 +109,7 @@ export default function NotificationBell({
             {unreadRooms.length > 0 && (
               <div className="space-y-1">
                 {unreadContacts.length > 0 && (
-                  <p className="px-2 pt-0.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-[#8b867f]">Rooms</p>
+                  <p className="px-2 pt-0.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)]">Rooms</p>
                 )}
                 {unreadRooms.map(({ room, summary }) => {
                   const shownSenders = summary.senders.slice(0, 4);
@@ -129,8 +129,8 @@ export default function NotificationBell({
                           <RoomGlyph icon={room.icon} className="h-3.5 w-3.5" />
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-xs font-semibold text-[#eee9e2]">#{room.name}</span>
-                          <span className="block truncate text-[9px] text-[#8b867f]">
+                          <span className="block truncate text-xs font-semibold text-[var(--text-primary)]">#{room.name}</span>
+                          <span className="block truncate text-[10px] text-[var(--text-secondary)]">
                             {room.visibility === 'private' ? 'Private room' : 'Public room'} · {summary.senders.length}{' '}
                             {summary.senders.length === 1 ? 'member' : 'members'}
                           </span>
@@ -144,7 +144,7 @@ export default function NotificationBell({
                           {shownSenders.map(sender => {
                             const contact = contactById.get(sender.userId);
                             return (
-                              <span key={sender.userId} className="rounded-full ring-2 ring-[#15181d]">
+                              <span key={sender.userId} className="rounded-full ring-2 ring-[var(--surface-primary)]">
                                 <UserAvatar
                                   username={sender.username}
                                   src={contact?.profileImage}
@@ -155,12 +155,12 @@ export default function NotificationBell({
                             );
                           })}
                           {extraSenders > 0 && (
-                            <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-white/[.12] px-1 text-[8px] font-semibold text-[#e7e1d9] ring-2 ring-[#15181d]">
+                            <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--surface-elevated)] px-1 text-[8px] font-semibold text-[var(--text-primary)] ring-2 ring-[var(--surface-primary)]">
                               +{extraSenders}
                             </span>
                           )}
                         </div>
-                        <p className="min-w-0 flex-1 truncate text-[10px] text-[#aba49b]">
+                        <p className="min-w-0 flex-1 truncate text-[10px] text-[var(--text-secondary)]">
                           <span className="font-semibold text-[var(--gz-accent-3)]">{summary.latestSenderUsername}:</span>{' '}
                           {summary.latestText}
                         </p>
@@ -174,7 +174,7 @@ export default function NotificationBell({
             {unreadContacts.length > 0 && (
               <div className="space-y-1">
                 {unreadRooms.length > 0 && (
-                  <p className="px-2 pt-1 text-[9px] font-semibold uppercase tracking-[0.14em] text-[#8b867f]">
+                  <p className="px-2 pt-1 text-[9px] font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)]">
                     Personal messages
                   </p>
                 )}
@@ -192,17 +192,17 @@ export default function NotificationBell({
                       <UserAvatar username={sender.username} src={sender.profileImage} gender={sender.gender} size="sm" />
                       <span
                         className={
-                          'absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-[#15181d] ' +
-                          (onlineIds.has(sender.id) ? 'bg-emerald-400' : 'bg-[#77736d]')
+                          'absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-[var(--surface-primary)] ' +
+                          (onlineIds.has(sender.id) ? 'bg-emerald-400' : 'bg-[var(--text-muted)]')
                         }
                       />
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-1">
                         <MemberBadges badges={sender.badges} role={sender.role} />
-                        <span className="truncate text-xs font-semibold text-[#eee9e2]">{sender.username}</span>
+                        <span className="truncate text-xs font-semibold text-[var(--text-primary)]">{sender.username}</span>
                       </span>
-                      {sender.lastMessage && <span className="mt-0.5 block truncate text-[10px] text-[#8b867f]">{sender.lastMessage}</span>}
+                      {sender.lastMessage && <span className="mt-0.5 block truncate text-[10px] text-[var(--text-secondary)]">{sender.lastMessage}</span>}
                     </span>
                     <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-rose-600 px-1.5 text-[10px] font-bold tabular-nums text-white">
                       {sender.unreadCount}

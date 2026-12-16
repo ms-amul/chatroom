@@ -5,8 +5,8 @@ import { z } from 'zod';
 import { getRequestUser } from '@/lib/auth';
 import { hasAdminAccess } from '@/lib/badges';
 import { connectDB } from '@/lib/mongodb';
-import { ensureAdultRoomMembership, ensureLoungeMembership, ensureStaffRoomMembership, hasValidRoomPass, type RoomPassLike } from '@/lib/chatRooms';
-import { getCachedPresenceSnapshot } from '@/lib/presenceCache';
+import { ensureLoungeMembership, ensureStaffRoomMembership, hasValidRoomPass, type RoomPassLike } from '@/lib/chatRooms';
+import { getCachedPresenceSnapshot, roomCountsForUser } from '@/lib/presenceCache';
 import ChatRoom from '@/models/ChatRoom';
 
 export const dynamic = 'force-dynamic';
@@ -45,13 +45,13 @@ interface SerializableRoom extends RoomPassLike {
   bannerImageUrl?: string;
 }
 
-function serializeRoom(room: SerializableRoom, userId: string, canManage: boolean, onlineIds: Set<string>) {
+function serializeRoom(room: SerializableRoom, userId: string, canManage: boolean, activeCount: number) {
   const joined = hasValidRoomPass(room, userId);
   const memberIds = room.members.map(id => id.toString());
   return {
     id: String(room._id), name: room.name, description: room.description || '', visibility: room.visibility,
     icon: room.icon || 'hash', memberCount: new Set(memberIds).size,
-    onlineCount: room.members.filter(id => onlineIds.has(id.toString())).length,
+    onlineCount: activeCount,
     joined, requiresPassword: Boolean(room.passwordHash), isDefault: Boolean(room.isDefault),
     isStaff: Boolean(room.isStaff),
     isAdult: Boolean(room.isAdult),
@@ -74,19 +74,23 @@ export async function GET(request: NextRequest) {
     const isAdmin = hasAdminAccess(current);
     await Promise.all([
       ensureLoungeMembership(userId.toString()),
-      ensureAdultRoomMembership(userId.toString()),
       ensureStaffRoomMembership(userId.toString(), isAdmin),
     ]);
     const rooms = await ChatRoom.find({
       deletedAt: null,
+      isAdult: { $ne: true },
       roomType: { $nin: ['video', 'voice', 'watch'] },
       $or: [{ expiresAt: null }, { expiresAt: { $gt: new Date() } }],
     })
       .select('+passwordHash')
       .sort({ isDefault: -1, isStaff: -1, name: 1 })
       .lean();
-    const { onlineSet: onlineIds } = await getCachedPresenceSnapshot();
-    return NextResponse.json({ success: true, rooms: rooms.map(room => serializeRoom(room, userId.toString(), isAdmin, onlineIds)) });
+    const snapshot = await getCachedPresenceSnapshot();
+    const countMap = new Map(roomCountsForUser(snapshot, userId.toString()).map(entry => [entry.roomId, entry.onlineCount]));
+    return NextResponse.json({
+      success: true,
+      rooms: rooms.map(room => serializeRoom(room, userId.toString(), isAdmin, countMap.get(String(room._id)) ?? 0)),
+    });
   } catch (error) {
     console.error('Chatroom rooms list failed:', error);
     return NextResponse.json({ error: 'Unable to load rooms.' }, { status: 500 });
@@ -115,7 +119,7 @@ export async function POST(request: NextRequest) {
       invitedMembers: [], members: [adminId], createdBy: adminId,
       expiresAt: new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000)
     });
-    return NextResponse.json({ success: true, room: serializeRoom(room, adminId.toString(), true, new Set([adminId.toString()])) }, { status: 201 });
+    return NextResponse.json({ success: true, room: serializeRoom(room, adminId.toString(), true, 0) }, { status: 201 });
   } catch (error) {
     console.error('Chatroom room create failed:', error);
     return NextResponse.json({ error: 'Unable to create room.' }, { status: 500 });

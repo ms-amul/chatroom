@@ -84,6 +84,7 @@ export async function GET(request: NextRequest) {
     let lastRoomMessageId = realtimeCursorAt(Date.now() - 10_000);
     let lastBroadcastId = realtimeCursorAt(Date.now() - 10_000);
     let previousOnlineIds = new Set<string>();
+    let lastRoomCountsSig = '';
     let lastRosterSignature = '';
     let lastLeaseWriteAt = 0;
     const lastGameSignatures = new Map<string, string>();
@@ -143,6 +144,7 @@ export async function GET(request: NextRequest) {
           const initialPresence = await getCachedPresenceSnapshot(true);
           previousOnlineIds = new Set(initialPresence.onlineSet);
           const initialRoomCounts = roomCountsForUser(initialPresence, user.id);
+          lastRoomCountsSig = initialRoomCounts.map(c => `${c.roomId}:${c.onlineCount}`).join(',');
           const initialRoster = await getCachedUserRoster(user.id);
           lastRosterSignature = initialRoster.signature;
           lastMessageId = realtimeCursorAt(Date.now() - 10_000);
@@ -176,8 +178,11 @@ export async function GET(request: NextRequest) {
                 }
               }
               previousOnlineIds = new Set(onlineIds);
-              if (presenceChanged) {
-                send(socket, { type: 'presence:list', userIds: snapshot.userIds, roomOnlineCounts: roomCountsForUser(snapshot, user.id) });
+              const nextRoomCounts = roomCountsForUser(snapshot, user.id);
+              const nextRoomCountsSig = nextRoomCounts.map(c => `${c.roomId}:${c.onlineCount}`).join(',');
+              if (presenceChanged || nextRoomCountsSig !== lastRoomCountsSig) {
+                lastRoomCountsSig = nextRoomCountsSig;
+                send(socket, { type: 'presence:list', userIds: snapshot.userIds, roomOnlineCounts: nextRoomCounts });
               }
 
               const roster = await getCachedUserRoster(user.id);
@@ -392,7 +397,14 @@ export async function GET(request: NextRequest) {
           const roomDoc = await ChatRoom.findOne({ _id: message.roomId, members: user.id, deletedAt: null })
             .select('_id members isStaff passwordHash passwordUpdatedAt passwordPasses')
             .lean();
-          if (roomDoc && hasValidRoomPass(roomDoc, user.id)) localPeers.get(socketId)?.joinedRooms.add(message.roomId);
+          if (roomDoc && hasValidRoomPass(roomDoc, user.id)) {
+            localPeers.get(socketId)?.joinedRooms.add(message.roomId);
+            await ChatPresenceModel.updateOne(
+              { socketId },
+              { $set: { activeRoomId: message.roomId, inLiveGame: false, updatedAt: new Date() } }
+            );
+            invalidatePresenceCache();
+          }
         } catch (error) {
           console.error('Unable to join live room:', error);
         }
@@ -536,6 +548,10 @@ export async function GET(request: NextRequest) {
         };
         const existingPeers = [...roomPeers.values()].filter(p => p.socketId !== socketId);
         roomPeers.set(socketId, peerState);
+        void ChatPresenceModel.updateOne(
+          { socketId },
+          { $set: { inLiveGame: true, activeRoomId: '', updatedAt: new Date() } }
+        ).then(() => invalidatePresenceCache());
         send(socket, { type: 'live:peers', roomId, selfSocketId: socketId, peers: existingPeers });
         for (const other of existingPeers) {
           const target = localPeers.get(other.socketId);
@@ -548,6 +564,10 @@ export async function GET(request: NextRequest) {
 
       if (message.type === 'live:leave' && typeof message.roomId === 'string') {
         removePeerFromLiveRoom(message.roomId, socketId);
+        void ChatPresenceModel.updateOne(
+          { socketId },
+          { $set: { inLiveGame: false, updatedAt: new Date() } }
+        ).then(() => invalidatePresenceCache());
         return;
       }
 

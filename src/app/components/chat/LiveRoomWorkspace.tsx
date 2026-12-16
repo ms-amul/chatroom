@@ -1,6 +1,7 @@
 'use client';
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import {
   Camera,
@@ -23,8 +24,10 @@ import {
 } from 'lucide-react';
 import type { ChatroomUser } from '@/app/components/AuthPanel';
 import UserAvatar from '@/app/components/UserAvatar';
-import CollaborativeWhiteboard, { type WhiteboardEvent } from './CollaborativeWhiteboard';
+import type { WhiteboardEvent } from './CollaborativeWhiteboard';
 import { youtubeVideoId, type ChatRoomInfo, type Contact } from './types';
+
+const CollaborativeWhiteboard = dynamic(() => import('./CollaborativeWhiteboard'), { loading: () => null });
 
 type AspectPreset = '16:9' | '4:3' | '1:1' | '9:16';
 
@@ -1271,7 +1274,7 @@ export default function LiveRoomWorkspace({
       )}
 
       {mediaError && (
-        <div className="border-b border-rose-500/20 bg-rose-500/10 px-4 py-1.5 text-[11px] text-rose-200">
+        <div className="border-b border-[var(--danger)]/25 bg-[var(--danger)]/10 px-4 py-1.5 text-[11px] text-[var(--danger)]">
           {mediaError}
         </div>
       )}
@@ -1388,7 +1391,7 @@ export default function LiveRoomWorkspace({
                     }}
                     aria-label={watchPlaying ? 'Pause video' : 'Play video'}
                     title={watchPlaying ? 'Pause for everyone' : 'Play for everyone'}
-                    className="ios-send-btn grid h-7 w-7 shrink-0 place-items-center rounded-lg text-white"
+                    className="ios-send-btn grid h-7 w-7 shrink-0 place-items-center rounded-lg"
                   >
                     {watchPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
                   </button>
@@ -1560,8 +1563,8 @@ export default function LiveRoomWorkspace({
                     </div>
                     {!tile.isSelf && tile.stream && <AudioStreamView stream={tile.stream} />}
                     <div>
-                      <p className="text-xs font-semibold text-[#f3edf8]">{tile.username}</p>
-                      <p className="mt-0.5 text-[10px] text-[#a79ab6]">
+                      <p className="text-xs font-semibold text-[var(--text-primary)]">{tile.username}</p>
+                      <p className="mt-0.5 text-[10px] text-[var(--text-secondary)]">
                         {!tile.isSelf && peerIceStates[tile.userId] === 'new'
                           ? 'Signaling…'
                           : !tile.isSelf && peerIceStates[tile.userId] === 'checking'
@@ -1682,7 +1685,7 @@ export default function LiveRoomWorkspace({
                 className="ios-glass-popover absolute bottom-12 left-0 z-30 w-64 space-y-3 rounded-2xl p-3 shadow-2xl"
               >
                 <div>
-                  <p className="mb-1.5 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-400">
+                  <p className="mb-1.5 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--success)]">
                     <Users className="h-3 w-3" />
                     Joined ({participantTiles.length})
                   </p>
@@ -1721,7 +1724,7 @@ export default function LiveRoomWorkspace({
                           onClick={() => setAspectRatio(ratio)}
                           className={`rounded-lg py-1 text-[10px] font-semibold transition-colors ${
                             aspectRatio === ratio
-                              ? 'ios-send-btn text-white'
+                              ? 'ios-send-btn'
                               : 'text-[var(--gz-muted)] hover:text-[var(--foreground)]'
                           }`}
                         >
@@ -1776,7 +1779,7 @@ export default function LiveRoomWorkspace({
                       }}
                       className="flex w-full items-center gap-2 rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-2.5 py-2 text-xs font-medium text-[var(--foreground)] hover:bg-[var(--gz-surface-hover)]"
                     >
-                      {copiedLink ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Share2 className="h-3.5 w-3.5 text-[var(--gz-accent-3)]" />}
+                      {copiedLink ? <Check className="h-3.5 w-3.5 text-[var(--success)]" /> : <Share2 className="h-3.5 w-3.5 text-[var(--accent-text)]" />}
                       <span>{copiedLink ? 'Link copied' : 'Share room link'}</span>
                     </button>
                   )}
@@ -1824,7 +1827,7 @@ export default function LiveRoomWorkspace({
                         sendWs({ type: 'live:leave', roomId: room.id });
                         onDeleteRoom();
                       }}
-                      className="flex w-full items-center gap-2 rounded-xl border border-rose-400/25 bg-rose-500/10 px-2.5 py-2 text-xs font-medium text-rose-300 hover:bg-rose-500/20"
+                      className="flex w-full items-center gap-2 rounded-xl border border-[var(--danger)]/35 bg-[var(--danger)]/10 px-2.5 py-2 text-xs font-medium text-[var(--danger)] hover:bg-[var(--danger)]/20"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                       <span>Delete / Leave room</span>
@@ -1842,8 +1845,8 @@ export default function LiveRoomWorkspace({
             title={micOn ? 'Mute mic' : 'Unmute mic'}
             className={`grid h-9 w-9 place-items-center rounded-xl border transition-colors ${
               micOn
-                ? 'border-[var(--gz-border)] bg-[var(--gz-surface-2)] text-[var(--foreground)] hover:bg-[var(--gz-surface-hover)]'
-                : 'border-rose-500/45 bg-rose-500/20 text-rose-300'
+                ? 'border-[var(--glass-border)] bg-[var(--surface-secondary)] text-[var(--text-primary)] hover:bg-[var(--glass-bg-hover)]'
+                : 'border-[var(--danger)]/45 bg-[var(--danger)]/15 text-[var(--danger)]'
             }`}
           >
             {micOn ? <Mic className="h-4 w-4" /> : <MicOff className="h-4 w-4" />}
@@ -1885,7 +1888,7 @@ export default function LiveRoomWorkspace({
             <button
               type="submit"
               disabled={!bubbleDraft.trim()}
-              className="ios-send-btn grid h-7 w-7 shrink-0 place-items-center rounded-lg text-white disabled:opacity-40"
+              className="ios-send-btn grid h-7 w-7 shrink-0 place-items-center rounded-lg disabled:opacity-40"
               aria-label="Send live bubble"
             >
               <Send className="h-3.5 w-3.5" />

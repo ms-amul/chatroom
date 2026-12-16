@@ -29,6 +29,7 @@ import {
   X,
 } from 'lucide-react';
 import MemberBadges from '@/app/components/MemberBadges';
+import ThemeToggleButton from '@/app/components/ThemeToggleButton';
 import UserAvatar from '@/app/components/UserAvatar';
 import type { AdminGameEntry, AdminGameSource, AdminGameStatus, AdminGamesSummary } from '@/lib/adminGames';
 import { BADGE_LABELS, MEMBER_BADGES, hasAdminAccess, type MemberBadge } from '@/lib/badges';
@@ -157,7 +158,7 @@ function ActivityChart({ activity }: { activity: ActivityDay[] }) {
           );
         })}
       </svg>
-      <div className="mt-1 flex justify-between px-1 text-[10px] text-[#817c75]">
+        <div className="mt-1 flex justify-between px-1 text-[10px] text-[var(--text-muted)]">
         <span>
           {activity[0]?.date &&
             new Date(`${activity[0].date}T00:00:00Z`).toLocaleDateString(undefined, {
@@ -181,7 +182,7 @@ function ActivityChart({ activity }: { activity: ActivityDay[] }) {
 }
 
 function GameKindIcon({ source, kind }: { source: AdminGameSource; kind: string }) {
-  if (source === 'scribble') return <Palette className="h-4 w-4 text-violet-300" />;
+  if (source === 'scribble') return <Palette className="h-4 w-4 text-[var(--accent)]" />;
   if (kind === 'uno') return <Layers className="h-4 w-4 text-rose-400" />;
   if (kind === 'ludo' || kind === 'dice' || kind === 'snakes') return <Dices className="h-4 w-4 text-emerald-400" />;
   if (source === 'live') return <Sparkles className="h-4 w-4 text-sky-400" />;
@@ -198,18 +199,18 @@ const SOURCE_LABELS: Record<AdminGameSource, string> = {
 const STATUS_BADGES: Record<AdminGameStatus, { label: string; cls: string; dot: string }> = {
   running: {
     label: 'Running',
-    cls: 'border-emerald-400/35 bg-emerald-500/15 text-emerald-300',
-    dot: 'bg-emerald-400 animate-pulse',
+    cls: 'border-[var(--success)]/35 bg-[var(--success)]/12 text-[var(--success)]',
+    dot: 'bg-[var(--success)] animate-pulse',
   },
   stale: {
     label: 'Stale',
-    cls: 'border-amber-400/35 bg-amber-500/15 text-amber-300',
-    dot: 'bg-amber-400',
+    cls: 'border-[var(--warning)]/35 bg-[var(--warning)]/12 text-[var(--warning)]',
+    dot: 'bg-[var(--warning)]',
   },
   done: {
     label: 'Done',
-    cls: 'border-white/15 bg-white/[0.06] text-[#9b958d]',
-    dot: 'bg-[#9b958d]',
+    cls: 'border-[var(--glass-border)] bg-[var(--surface-secondary)] text-[var(--text-secondary)]',
+    dot: 'bg-[var(--text-muted)]',
   },
 };
 
@@ -569,8 +570,8 @@ export default function AdminPage() {
 
   if (loading) {
     return (
-      <main className="grid min-h-[100dvh] place-items-center bg-[#070811]">
-        <LoaderCircle className="h-6 w-6 animate-spin text-[var(--gz-accent-3)]" />
+      <main className="grid min-h-[100dvh] place-items-center bg-[var(--background)]">
+        <LoaderCircle className="h-6 w-6 animate-spin text-[var(--accent)]" />
       </main>
     );
   }
@@ -579,7 +580,7 @@ export default function AdminPage() {
   const storagePct = storage ? Math.min(100, Math.round((storage.usedBytes / Math.max(1, storage.limitBytes)) * 1000) / 10) : 0;
 
   return (
-    <main className="min-h-[100dvh] bg-[#070811] px-3.5 py-5 text-[#eceff8] sm:px-7 sm:py-8">
+    <main className="min-h-[100dvh] bg-[var(--background)] px-3.5 py-5 text-[var(--text-primary)] sm:px-7 sm:py-8">
       <div className="mx-auto max-w-6xl">
         {/* Header */}
         <header className="mb-5 flex flex-wrap items-center justify-between gap-3">
@@ -595,95 +596,96 @@ export default function AdminPage() {
               }}
               aria-label="Back to chat"
               title="Back to chat"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-white/[0.1] bg-[#101321] text-[#b4bad0] transition-colors hover:border-[var(--gz-accent-border)] hover:text-white"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--glass-border)] bg-[var(--surface-secondary)] text-[var(--text-secondary)] transition-colors hover:border-[var(--accent)] hover:text-[var(--text-primary)]"
             >
               <ArrowLeft className="h-4 w-4" />
             </Link>
             <div>
               <div className="flex items-center gap-1.5">
-                <ShieldCheck className="h-3.5 w-3.5 text-[var(--gz-accent-3)]" />
-                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--gz-accent-3)]">Goszip Control</p>
+                <ShieldCheck className="h-3.5 w-3.5 text-[var(--accent)]" />
+                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--accent)]">Goszip Control</p>
               </div>
               <h1 className="text-lg font-bold tracking-tight sm:text-xl">Owner Tracker Console</h1>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
+            <ThemeToggleButton compact />
             <button
               type="button"
               onClick={() => void handleRefresh()}
               disabled={refreshing}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[var(--gz-accent-border)] bg-[var(--gz-accent-soft)] px-3 text-xs font-semibold text-white transition-colors hover:border-[var(--gz-accent-1)] disabled:opacity-50"
+              className="gz-accent-pill inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition-colors disabled:opacity-50"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
               <span>{refreshing ? 'Syncing…' : 'Refresh'}</span>
             </button>
-            <span className="hidden rounded-xl border border-white/[0.08] bg-[#101321] px-3 py-1.5 text-xs text-[#9ea5be] sm:inline-block">
+            <span className="hidden rounded-xl border border-[var(--glass-border)] bg-[var(--surface-secondary)] px-3 py-1.5 text-xs text-[var(--text-secondary)] sm:inline-block">
               {users.find(user => user.id === adminId)?.username || 'Owner'}
             </span>
           </div>
         </header>
 
         {error && (
-          <p role="alert" className="mb-4 rounded-xl border border-rose-400/25 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-200">
+          <p role="alert" className="mb-4 rounded-xl border border-[var(--danger)]/35 bg-[var(--danger)]/10 px-3.5 py-2.5 text-xs text-[var(--danger)]">
             {error}
           </p>
         )}
 
         {/* Unified KPI Tracker Strip */}
         <section className="mb-5 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-          <article className="rounded-2xl border border-white/[0.08] bg-[#0e1120] p-3.5 sm:p-4">
-            <div className="flex items-center justify-between text-[11px] text-[#98a0ba]">
+          <article className="ios-glass-panel rounded-2xl p-3.5 sm:p-4">
+            <div className="flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
               <span>Members</span>
-              <UsersRound className="h-4 w-4 text-violet-400" />
+              <UsersRound className="h-4 w-4 text-[var(--accent)]" />
             </div>
             <p className="mt-2 text-2xl font-bold tabular-nums">{stats?.users ?? '—'}</p>
-            <p className="mt-1 text-[11px] text-[#7f87a3]">
-              <span className="text-emerald-400 font-semibold">{stats?.activeUsers ?? 0} online</span> · +{stats?.newUsersToday ?? 0} today
+            <p className="mt-1 text-[11px] text-[var(--text-secondary)]">
+              <span className="font-semibold text-[var(--success)]">{stats?.activeUsers ?? 0} online</span> · +{stats?.newUsersToday ?? 0} today
             </p>
           </article>
 
-          <article className="rounded-2xl border border-white/[0.08] bg-[#0e1120] p-3.5 sm:p-4">
-            <div className="flex items-center justify-between text-[11px] text-[#98a0ba]">
+          <article className="ios-glass-panel rounded-2xl p-3.5 sm:p-4">
+            <div className="flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
               <span>Messages</span>
-              <MessageSquareText className="h-4 w-4 text-sky-400" />
+              <MessageSquareText className="h-4 w-4 text-sky-500" />
             </div>
             <p className="mt-2 text-2xl font-bold tabular-nums">{stats?.messagesToday ?? '—'}</p>
-            <p className="mt-1 truncate text-[11px] text-[#7f87a3]">
+            <p className="mt-1 truncate text-[11px] text-[var(--text-secondary)]">
               {stats?.wallMessages ?? 0} wall · {stats?.directMessages ?? 0} active DMs
             </p>
           </article>
 
           <article
             onClick={() => setActiveTab('games')}
-            className="cursor-pointer rounded-2xl border border-[var(--gz-accent-border)] bg-[#101428] p-3.5 transition-colors hover:border-[var(--gz-accent-1)] sm:p-4"
+            className="ios-glass-panel cursor-pointer rounded-2xl border-[var(--gz-accent-border)] p-3.5 transition-colors hover:border-[var(--accent)] sm:p-4"
           >
-            <div className="flex items-center justify-between text-[11px] text-[#b4bad0]">
+            <div className="flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
               <span>Games Created</span>
-              <Gamepad2 className="h-4 w-4 text-[var(--gz-accent-3)]" />
+              <Gamepad2 className="h-4 w-4 text-[var(--accent)]" />
             </div>
             <p className="mt-2 text-2xl font-bold tabular-nums">{summary?.total ?? 0}</p>
             <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10px] font-semibold">
-              <span className="rounded-md bg-emerald-500/15 px-1.5 py-0.5 text-emerald-300">{summary?.running ?? 0} live</span>
-              <span className="rounded-md bg-amber-500/15 px-1.5 py-0.5 text-amber-300">{summary?.stale ?? 0} stale</span>
-              <span className="rounded-md bg-white/[0.07] px-1.5 py-0.5 text-[#9ea5be]">{summary?.done ?? 0} done</span>
+              <span className="rounded-md bg-[var(--success)]/15 px-1.5 py-0.5 text-[var(--success)]">{summary?.running ?? 0} live</span>
+              <span className="rounded-md bg-[var(--warning)]/15 px-1.5 py-0.5 text-[var(--warning)]">{summary?.stale ?? 0} stale</span>
+              <span className="rounded-md bg-[var(--surface-secondary)] px-1.5 py-0.5 text-[var(--text-secondary)]">{summary?.done ?? 0} done</span>
             </div>
           </article>
 
-          <article className="rounded-2xl border border-white/[0.08] bg-[#0e1120] p-3.5 sm:p-4">
-            <div className="flex items-center justify-between text-[11px] text-[#98a0ba]">
+          <article className="ios-glass-panel rounded-2xl p-3.5 sm:p-4">
+            <div className="flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
               <span>Rooms & Storage</span>
               <HardDrive className="h-4 w-4 text-indigo-400" />
             </div>
             <p className="mt-2 text-2xl font-bold tabular-nums">{stats?.totalRooms ?? '—'}</p>
-            <p className="mt-1 truncate text-[11px] text-[#7f87a3]">
-              <span className="text-amber-300">{stats?.staleChatRooms ?? 0} stale rooms</span> · {storagePct}% media
+            <p className="mt-1 truncate text-[11px] text-[var(--text-secondary)]">
+              <span className="font-medium text-[var(--warning)]">{stats?.staleChatRooms ?? 0} stale rooms</span> · {storagePct}% media
             </p>
           </article>
         </section>
 
         {/* Console View Tabs */}
-        <nav aria-label="Admin sections" className="mb-5 flex flex-wrap gap-1.5 rounded-2xl border border-white/[0.08] bg-[#0d101d] p-1.5">
+        <nav aria-label="Admin sections" className="ios-glass-panel mb-5 flex flex-wrap gap-1.5 rounded-2xl p-1.5">
           {[
             { id: 'overview' as const, label: 'Overview', icon: Activity },
             { id: 'games' as const, label: `Games Tracker (${summary?.total ?? games.length})`, icon: Gamepad2 },
@@ -698,8 +700,8 @@ export default function AdminPage() {
                 onClick={() => setActiveTab(tab.id)}
                 className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-colors sm:flex-none ${
                   active
-                    ? 'bg-gradient-to-r from-[var(--gz-accent-1)] to-[var(--gz-accent-2)] text-white shadow'
-                    : 'text-[#9ea5be] hover:bg-white/[0.05] hover:text-white'
+                    ? 'ios-send-btn shadow'
+                    : 'text-[var(--text-secondary)] hover:bg-[var(--glass-bg-hover)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 <tab.icon className="h-3.5 w-3.5 shrink-0" />
@@ -713,42 +715,42 @@ export default function AdminPage() {
         {activeTab === 'overview' && (
           <div className="space-y-4">
             <section className="grid gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(240px,0.9fr)]">
-              <article className="min-w-0 rounded-2xl border border-white/[0.08] bg-[#0e1120] p-4 sm:p-5">
+              <article className="ios-glass-panel min-w-0 rounded-2xl p-4 sm:p-5">
                 <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <h2 className="text-sm font-semibold">Community Activity</h2>
-                    <p className="mt-0.5 text-[11px] text-[#7f87a3]">7-day daily messages and signups</p>
+                    <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">7-day daily messages and signups</p>
                   </div>
-                  <div className="flex gap-3 text-[10px] text-[#9ea5be]">
+                  <div className="flex gap-3 text-[10px] text-[var(--text-secondary)]">
                     <span className="flex items-center gap-1.5">
                       <i className="h-2 w-2 rounded-full bg-[#38bdf8]" /> Messages
                     </span>
                     <span className="flex items-center gap-1.5">
-                      <i className="h-2 w-2 rounded-full bg-[#a78bfa]" /> New members
+                      <i className="h-2 w-2 rounded-full bg-[var(--accent)]" /> New members
                     </span>
                   </div>
                 </div>
                 {activity.length ? (
                   <ActivityChart activity={activity} />
                 ) : (
-                  <p className="grid h-44 place-items-center text-xs text-[#7f87a3]">Activity appears as members chat.</p>
+                  <p className="grid h-44 place-items-center text-xs text-[var(--text-muted)]">Activity appears as members chat.</p>
                 )}
               </article>
 
-              <article className="rounded-2xl border border-white/[0.08] bg-[#0e1120] p-4 sm:p-5">
+              <article className="ios-glass-panel rounded-2xl p-4 sm:p-5">
                 <div className="mb-3.5">
                   <h2 className="text-sm font-semibold">Member Locations</h2>
-                  <p className="mt-0.5 text-[11px] text-[#7f87a3]">Latest sign-in country breakdown</p>
+                  <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">Latest sign-in country breakdown</p>
                 </div>
                 {locations.length ? (
                   <div className="space-y-2.5">
                     {locations.map(location => (
                       <div key={location.country}>
                         <div className="mb-1 flex justify-between gap-3 text-[11px]">
-                          <span className="truncate text-[#d5daeb]">{location.country}</span>
-                          <span className="tabular-nums text-[#7f87a3]">{location.users}</span>
+                          <span className="truncate text-[var(--text-primary)]">{location.country}</span>
+                          <span className="tabular-nums text-[var(--text-muted)]">{location.users}</span>
                         </div>
-                        <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
+                        <div className="h-1.5 overflow-hidden rounded-full bg-[var(--surface-secondary)]">
                           <div
                             className="h-full rounded-full bg-gradient-to-r from-[var(--gz-accent-1)] to-[var(--gz-accent-2)]"
                             style={{ width: `${Math.max(4, (location.users / Math.max(1, locations[0].users)) * 100)}%` }}
@@ -758,33 +760,33 @@ export default function AdminPage() {
                     ))}
                   </div>
                 ) : (
-                  <p className="py-8 text-center text-xs text-[#7f87a3]">Location data appears after members sign in.</p>
+                  <p className="py-8 text-center text-xs text-[var(--text-muted)]">Location data appears after members sign in.</p>
                 )}
               </article>
             </section>
 
             {/* Quick System Health Breakdown */}
             <section className="grid gap-3 sm:grid-cols-3">
-              <article className="rounded-2xl border border-white/[0.08] bg-[#0e1120] p-4">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-300">Running & Live</p>
+              <article className="ios-glass-panel rounded-2xl p-4">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--success)]">Running & Live</p>
                 <p className="mt-1.5 text-xl font-bold">{summary?.running ?? 0} active games</p>
-                <p className="mt-1 text-xs text-[#8b92ab]">
+                <p className="mt-1 text-xs text-[var(--text-secondary)]">
                   {summary?.livePeers ?? 0} connected player(s) across {summary?.liveCount ?? 0} live rooms & {summary?.scribbleCount ?? 0} scribble rooms.
                 </p>
               </article>
-              <article className="rounded-2xl border border-white/[0.08] bg-[#0e1120] p-4">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-amber-300">Stale & Idle</p>
+              <article className="ios-glass-panel rounded-2xl p-4">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--warning)]">Stale & Idle</p>
                 <p className="mt-1.5 text-xl font-bold">
                   {(summary?.stale ?? 0) + (stats?.staleChatRooms ?? 0)} stale items
                 </p>
-                <p className="mt-1 text-xs text-[#8b92ab]">
+                <p className="mt-1 text-xs text-[var(--text-secondary)]">
                   {summary?.stale ?? 0} idle/orphaned games · {stats?.staleChatRooms ?? 0} custom chat rooms inactive &gt;24h.
                 </p>
               </article>
-              <article className="rounded-2xl border border-white/[0.08] bg-[#0e1120] p-4">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--gz-accent-3)]">Completed & Chat Games</p>
+              <article className="ios-glass-panel rounded-2xl p-4">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--accent)]">Completed & Chat Games</p>
                 <p className="mt-1.5 text-xl font-bold">{summary?.done ?? 0} finished</p>
-                <p className="mt-1 text-xs text-[#8b92ab]">
+                <p className="mt-1 text-xs text-[var(--text-secondary)]">
                   {summary?.chatCount ?? 0} DM/Room embedded games · {stats?.directMessagesToday ?? 0} DMs sent today.
                 </p>
               </article>
@@ -795,7 +797,7 @@ export default function AdminPage() {
         {/* TAB 2: GAMES & LIVE ROOMS TRACKER */}
         {activeTab === 'games' && (
           <section className="space-y-4">
-            <div className="rounded-2xl border border-white/[0.08] bg-[#0e1120] p-4">
+            <div className="ios-glass-panel rounded-2xl p-4">
               <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                 {/* Status Filter Pills */}
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -811,8 +813,8 @@ export default function AdminPage() {
                       onClick={() => setGameStatusFilter(pill.id)}
                       className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
                         gameStatusFilter === pill.id
-                          ? 'border-[var(--gz-accent-1)] bg-[var(--gz-accent-soft)] text-white'
-                          : 'border-white/[0.08] bg-[#14182b] text-[#9ea5be] hover:text-white'
+                          ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--text-primary)]'
+                          : 'border-[var(--glass-border)] bg-[var(--surface-secondary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                       }`}
                     >
                       {pill.label}
@@ -826,7 +828,7 @@ export default function AdminPage() {
                     type="button"
                     disabled={Boolean(gameBusyKey) || (summary?.stale ?? 0) === 0}
                     onClick={() => setBulkGamesConfirm('stale')}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/25 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-200 transition-colors hover:bg-amber-500/20 disabled:opacity-40"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--warning)]/35 bg-[var(--warning)]/10 px-3 py-1.5 text-xs font-semibold text-[var(--warning)] transition-colors hover:bg-[var(--warning)]/20 disabled:opacity-40"
                   >
                     <Clock className="h-3.5 w-3.5" /> Purge Stale ({summary?.stale ?? 0})
                   </button>
@@ -834,7 +836,7 @@ export default function AdminPage() {
                     type="button"
                     disabled={Boolean(gameBusyKey) || (summary?.done ?? 0) === 0}
                     onClick={() => setBulkGamesConfirm('done')}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.06] px-3 py-1.5 text-xs font-semibold text-[#d5daeb] transition-colors hover:bg-white/[0.12] disabled:opacity-40"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--glass-border)] bg-[var(--surface-secondary)] px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--glass-bg-hover)] disabled:opacity-40"
                   >
                     <Trophy className="h-3.5 w-3.5" /> Clear Done ({summary?.done ?? 0})
                   </button>
@@ -842,7 +844,7 @@ export default function AdminPage() {
                     type="button"
                     disabled={Boolean(gameBusyKey) || games.length === 0}
                     onClick={() => setBulkGamesConfirm('all')}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-rose-400/25 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-200 transition-colors hover:bg-rose-500/20 disabled:opacity-40"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--danger)]/35 bg-[var(--danger)]/10 px-3 py-1.5 text-xs font-semibold text-[var(--danger)] transition-colors hover:bg-[var(--danger)]/20 disabled:opacity-40"
                   >
                     <Trash2 className="h-3.5 w-3.5" /> Delete All
                   </button>
@@ -850,7 +852,7 @@ export default function AdminPage() {
               </div>
 
               {/* Source Filter + Search */}
-              <div className="mt-3 flex flex-col gap-2.5 border-t border-white/[0.06] pt-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="mt-3 flex flex-col gap-2.5 border-t border-[var(--glass-border)] pt-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex flex-wrap gap-1.5">
                   {[
                     { id: 'all' as const, label: 'All sources' },
@@ -864,8 +866,8 @@ export default function AdminPage() {
                       onClick={() => setGameSourceFilter(src.id)}
                       className={`rounded-lg px-2.5 py-1 text-[11px] font-medium transition-colors ${
                         gameSourceFilter === src.id
-                          ? 'bg-white/[0.12] text-white'
-                          : 'text-[#8b92ab] hover:bg-white/[0.04] hover:text-white'
+                          ? 'bg-[var(--accent-soft)] text-[var(--text-primary)]'
+                          : 'text-[var(--text-secondary)] hover:bg-[var(--glass-bg-hover)] hover:text-[var(--text-primary)]'
                       }`}
                     >
                       {src.label}
@@ -874,28 +876,28 @@ export default function AdminPage() {
                 </div>
 
                 <label className="relative block w-full sm:max-w-[260px]">
-                  <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#7f87a3]" />
+                  <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
                   <input
                     value={gameSearch}
                     onChange={e => setGameSearch(e.target.value)}
                     placeholder="Filter by game, player, winner…"
-                    className="h-9 w-full rounded-xl border border-white/[0.08] bg-[#14182b] pl-8 pr-3 text-xs outline-none placeholder:text-[#7f87a3] focus:border-[var(--gz-accent-1)]"
+                    className="h-9 w-full rounded-xl border border-[var(--glass-border)] bg-[var(--surface-secondary)] pl-8 pr-3 text-xs text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]"
                   />
                 </label>
               </div>
 
               {gamesNotice && (
-                <p role="status" className="mt-3 text-xs font-medium text-emerald-300">
+                <p role="status" className="mt-3 text-xs font-medium text-[var(--success)]">
                   {gamesNotice}
                 </p>
               )}
             </div>
 
             {filteredGames.length === 0 ? (
-              <div className="rounded-2xl border border-white/[0.08] bg-[#0e1120] px-5 py-12 text-center">
-                <Gamepad2 className="mx-auto h-8 w-8 text-[#636b87]" />
-                <p className="mt-2.5 text-sm font-medium text-[#b4bad0]">No matching games or live rooms right now.</p>
-                <p className="mt-1 text-xs text-[#7f87a3]">Active Live games, Scribble rooms, and DM/Room games appear here automatically.</p>
+              <div className="ios-glass-panel rounded-2xl px-5 py-12 text-center">
+                <Gamepad2 className="mx-auto h-8 w-8 text-[var(--text-muted)]" />
+                <p className="mt-2.5 text-sm font-medium text-[var(--text-primary)]">No matching games or live rooms right now.</p>
+                <p className="mt-1 text-xs text-[var(--text-secondary)]">Active Live games, Scribble rooms, and DM/Room games appear here automatically.</p>
               </div>
             ) : (
               <div className="grid gap-2.5 md:grid-cols-2">
@@ -906,21 +908,21 @@ export default function AdminPage() {
                   return (
                     <article
                       key={key}
-                      className="flex flex-col justify-between gap-3 rounded-2xl border border-white/[0.08] bg-[#0e1120] p-3.5 transition-colors hover:border-[var(--gz-accent-border)]"
+                      className="ios-glass-panel flex flex-col justify-between gap-3 rounded-2xl p-3.5 transition-colors hover:border-[var(--accent)]"
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex min-w-0 items-start gap-2.5">
-                          <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-white/[0.08] bg-[#14182b]">
+                          <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-[var(--glass-border)] bg-[var(--surface-secondary)]">
                             <GameKindIcon source={item.source} kind={item.kind} />
                           </div>
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <h3 className="truncate text-sm font-semibold text-white">{item.title}</h3>
-                              <span className="rounded-md border border-white/[0.08] bg-white/[0.04] px-1.5 py-0.5 text-[10px] font-medium text-[#9ea5be]">
+                              <h3 className="truncate text-sm font-semibold text-[var(--text-primary)]">{item.title}</h3>
+                              <span className="rounded-md border border-[var(--glass-border)] bg-[var(--surface-secondary)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]">
                                 {SOURCE_LABELS[item.source]}
                               </span>
                             </div>
-                            <p className="mt-0.5 truncate text-[11px] text-[#8b92ab]">{item.subtitle}</p>
+                            <p className="mt-0.5 truncate text-[11px] text-[var(--text-secondary)]">{item.subtitle}</p>
                           </div>
                         </div>
 
@@ -930,13 +932,13 @@ export default function AdminPage() {
                         </span>
                       </div>
 
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-2.5 text-[11px]">
-                        <div className="min-w-0 flex-1 text-[#9ea5be]">
-                          <span className="truncate block">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--glass-border)] pt-2.5 text-[11px]">
+                        <div className="min-w-0 flex-1 text-[var(--text-secondary)]">
+                          <span className="block truncate">
                             {item.players.length > 0 ? item.players.join(', ') : `${item.playerCount} player(s)`}
-                            {item.winnerName && <span className="ml-2 font-semibold text-emerald-300">· 🏆 {item.winnerName}</span>}
+                            {item.winnerName && <span className="ml-2 font-semibold text-[var(--success)]">· 🏆 {item.winnerName}</span>}
                           </span>
-                          <span className="text-[10px] text-[#6d7592]">Updated {timeAgo(item.updatedAt)}</span>
+                          <span className="text-[10px] text-[var(--text-muted)]">Updated {timeAgo(item.updatedAt)}</span>
                         </div>
 
                         <div className="flex shrink-0 items-center gap-1.5">
@@ -945,7 +947,7 @@ export default function AdminPage() {
                               href={item.href}
                               title="Open game room"
                               aria-label={`Open ${item.title}`}
-                              className="inline-flex h-8 items-center gap-1 rounded-lg border border-white/[0.09] bg-[#14182b] px-2.5 text-[11px] font-medium text-[#d5daeb] hover:border-[var(--gz-accent-border)] hover:text-white"
+                              className="inline-flex h-8 items-center gap-1 rounded-lg border border-[var(--glass-border)] bg-[var(--surface-secondary)] px-2.5 text-[11px] font-medium text-[var(--text-primary)] hover:border-[var(--accent)]"
                             >
                               <ExternalLink className="h-3 w-3" />
                               Open
@@ -957,7 +959,7 @@ export default function AdminPage() {
                             onClick={() => void deleteGameItem(item)}
                             title={`Delete ${item.title}`}
                             aria-label={`Delete ${item.title}`}
-                            className="inline-flex h-8 items-center gap-1 rounded-lg border border-rose-400/20 bg-rose-500/10 px-2.5 text-[11px] font-semibold text-rose-200 transition-colors hover:bg-rose-500/20 disabled:opacity-45"
+                            className="inline-flex h-8 items-center gap-1 rounded-lg border border-[var(--danger)]/30 bg-[var(--danger)]/10 px-2.5 text-[11px] font-semibold text-[var(--danger)] transition-colors hover:bg-[var(--danger)]/20 disabled:opacity-45"
                           >
                             {isBusy ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
                             Delete
@@ -976,20 +978,20 @@ export default function AdminPage() {
         {activeTab === 'moderation' && (
           <div className="space-y-4">
             {/* Broadcast Announcement */}
-            <section className="rounded-2xl border border-[var(--gz-accent-border)] bg-[#0e1120] p-4 sm:p-5">
+            <section className="ios-glass-panel rounded-2xl border-[var(--gz-accent-border)] p-4 sm:p-5">
               <div className="flex items-center gap-2">
-                <Bell className="h-4 w-4 text-[var(--gz-accent-3)]" />
-                <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--gz-accent-3)]">Announcements</p>
+                <Bell className="h-4 w-4 text-[var(--accent)]" />
+                <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--accent)]">Announcements</p>
               </div>
               <h2 className="mt-1 text-sm font-semibold">Broadcast push notification</h2>
-              <p className="mt-0.5 text-[11px] text-[#8b92ab]">Send an instant push alert and banner to all active members.</p>
+              <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">Send an instant push alert and banner to all active members.</p>
               <form onSubmit={sendBroadcast} className="mt-3.5 space-y-2.5">
                 <input
                   value={broadcastTitle}
                   onChange={event => setBroadcastTitle(event.target.value)}
                   maxLength={80}
                   placeholder="Title (optional, defaults to Goszip Announcement)"
-                  className="h-10 w-full rounded-xl border border-white/[0.08] bg-[#14182b] px-3 text-sm outline-none placeholder:text-[#7f87a3] focus:border-[var(--gz-accent-1)]"
+                  className="h-10 w-full rounded-xl border border-[var(--glass-border)] bg-[var(--surface-secondary)] px-3 text-sm text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]"
                 />
                 <textarea
                   required
@@ -998,20 +1000,20 @@ export default function AdminPage() {
                   value={broadcastBody}
                   onChange={event => setBroadcastBody(event.target.value)}
                   placeholder="Write announcement (up to 240 characters)…"
-                  className="w-full resize-none rounded-xl border border-white/[0.08] bg-[#14182b] p-3 text-sm outline-none placeholder:text-[#7f87a3] focus:border-[var(--gz-accent-1)]"
+                  className="w-full resize-none rounded-xl border border-[var(--glass-border)] bg-[var(--surface-secondary)] p-3 text-sm text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]"
                 />
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   {broadcastNotice ? (
-                    <p role="status" className="text-xs font-medium text-emerald-300">
+                    <p role="status" className="text-xs font-medium text-[var(--success)]">
                       {broadcastNotice}
                     </p>
                   ) : (
-                    <span className="text-[11px] text-[#7f87a3]">{broadcastBody.length}/240</span>
+                    <span className="text-[11px] text-[var(--text-muted)]">{broadcastBody.length}/240</span>
                   )}
                   <button
                     type="submit"
                     disabled={broadcastSending || !broadcastBody.trim()}
-                    className="ios-send-btn inline-flex h-9 items-center justify-center gap-2 rounded-xl px-4 text-xs font-semibold text-white disabled:opacity-45"
+                    className="ios-send-btn inline-flex h-9 items-center justify-center gap-2 rounded-xl px-4 text-xs font-semibold disabled:opacity-45"
                   >
                     {broadcastSending ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
                     Send broadcast
@@ -1022,18 +1024,18 @@ export default function AdminPage() {
 
             {/* Chat Cleanup Controls (Wall Chats + Personal DMs) */}
             <section className="grid gap-4 md:grid-cols-2">
-              <article className="flex flex-col justify-between gap-4 rounded-2xl border border-rose-400/20 bg-[#0e1120] p-4 sm:p-5">
+              <article className="ios-glass-panel flex flex-col justify-between gap-4 rounded-2xl border-[var(--danger)]/25 p-4 sm:p-5">
                 <div>
                   <div className="flex items-center gap-2">
-                    <MessageSquareText className="h-4 w-4 text-rose-300" />
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-rose-300">Room Moderation</p>
+                    <MessageSquareText className="h-4 w-4 text-[var(--danger)]" />
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--danger)]">Room Moderation</p>
                   </div>
                   <h2 className="mt-1 text-sm font-semibold">Clear all wall chats</h2>
-                  <p className="mt-1 text-[11px] leading-5 text-[#8b92ab]">
+                  <p className="mt-1 text-[11px] leading-5 text-[var(--text-secondary)]">
                     Delete every message across Lounge and all chat rooms ({stats?.wallMessages ?? 0} active) along with room media.
                   </p>
                   {wallNotice && (
-                    <p role="status" className="mt-2 text-xs font-medium text-emerald-300">
+                    <p role="status" className="mt-2 text-xs font-medium text-[var(--success)]">
                       {wallNotice}
                     </p>
                   )}
@@ -1042,25 +1044,25 @@ export default function AdminPage() {
                   type="button"
                   onClick={() => setClearConfirmOpen(true)}
                   disabled={clearingWall}
-                  className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-xl border border-rose-400/25 bg-rose-500/10 px-4 text-xs font-semibold text-rose-200 transition-colors hover:bg-rose-500/20 disabled:opacity-45"
+                  className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-xl border border-[var(--danger)]/35 bg-[var(--danger)]/10 px-4 text-xs font-semibold text-[var(--danger)] transition-colors hover:bg-[var(--danger)]/20 disabled:opacity-45"
                 >
                   {clearingWall ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
                   Delete all wall chats
                 </button>
               </article>
 
-              <article className="flex flex-col justify-between gap-4 rounded-2xl border border-rose-400/20 bg-[#0e1120] p-4 sm:p-5">
+              <article className="ios-glass-panel flex flex-col justify-between gap-4 rounded-2xl border-[var(--danger)]/25 p-4 sm:p-5">
                 <div>
                   <div className="flex items-center gap-2">
-                    <MessageSquareLock className="h-4 w-4 text-rose-300" />
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-rose-300">Personal DM Cleanup</p>
+                    <MessageSquareLock className="h-4 w-4 text-[var(--danger)]" />
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--danger)]">Personal DM Cleanup</p>
                   </div>
                   <h2 className="mt-1 text-sm font-semibold">Clear all personal chats</h2>
-                  <p className="mt-1 text-[11px] leading-5 text-[#8b92ab]">
+                  <p className="mt-1 text-[11px] leading-5 text-[var(--text-secondary)]">
                     Permanently purge all 1-to-1 direct messages and DM media across every user ({stats?.directMessages ?? 0} active).
                   </p>
                   {dmNotice && (
-                    <p role="status" className="mt-2 text-xs font-medium text-emerald-300">
+                    <p role="status" className="mt-2 text-xs font-medium text-[var(--success)]">
                       {dmNotice}
                     </p>
                   )}
@@ -1069,7 +1071,7 @@ export default function AdminPage() {
                   type="button"
                   onClick={() => setClearDmConfirmOpen(true)}
                   disabled={clearingDm}
-                  className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-xl border border-rose-400/25 bg-rose-500/10 px-4 text-xs font-semibold text-rose-200 transition-colors hover:bg-rose-500/20 disabled:opacity-45"
+                  className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-xl border border-[var(--danger)]/35 bg-[var(--danger)]/10 px-4 text-xs font-semibold text-[var(--danger)] transition-colors hover:bg-[var(--danger)]/20 disabled:opacity-45"
                 >
                   {clearingDm ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
                   Clear all personal chats
@@ -1079,7 +1081,7 @@ export default function AdminPage() {
 
             {/* Media Storage */}
             {storage && (
-              <section className="rounded-2xl border border-white/[0.08] bg-[#0e1120] p-4 sm:p-5">
+              <section className="ios-glass-panel rounded-2xl p-4 sm:p-5">
                 {(() => {
                   const limit = Math.max(1, storage.limitBytes);
                   const rawPct = Math.min(100, Math.round((storage.usedBytes / limit) * 1000) / 10);
@@ -1092,30 +1094,30 @@ export default function AdminPage() {
                         : 'MongoDB TTL fallback';
                   const barTone =
                     rawPct >= 85
-                      ? 'from-rose-400 to-orange-500'
+                      ? 'from-rose-500 to-orange-500'
                       : rawPct >= 65
                         ? 'from-violet-500 to-blue-500'
-                        : 'from-[var(--gz-accent-1)] to-emerald-400';
+                        : 'from-[var(--gz-accent-1)] to-emerald-500';
 
                   return (
                     <>
                       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2">
-                            <HardDrive className="h-4 w-4 text-[var(--gz-accent-3)]" />
-                            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--gz-accent-3)]">
+                            <HardDrive className="h-4 w-4 text-[var(--accent)]" />
+                            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--accent)]">
                               Media storage · {providerLabel}
                             </p>
                           </div>
                           <h2 className="mt-1 text-sm font-semibold">
                             {formatStorageSize(storage.usedBytes)} used of {formatStorageSize(storage.limitBytes)} ({rawPct}%)
                           </h2>
-                          <p className="mt-1 text-[11px] leading-5 text-[#8b92ab]">
+                          <p className="mt-1 text-[11px] leading-5 text-[var(--text-secondary)]">
                             {storage.filesCount} file{storage.filesCount === 1 ? '' : 's'} ({storage.roomFilesCount} room ·{' '}
                             {storage.dmFilesCount} DM). Auto-prunes before {formatStorageSize(storage.capBytes)}.
                           </p>
                           {storageNotice && (
-                            <p role="status" className="mt-2 text-xs font-medium text-emerald-300">
+                            <p role="status" className="mt-2 text-xs font-medium text-[var(--success)]">
                               {storageNotice}
                             </p>
                           )}
@@ -1124,7 +1126,7 @@ export default function AdminPage() {
                           type="button"
                           onClick={() => setPurgeStorageOpen(true)}
                           disabled={purgingStorage}
-                          className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-xl border border-rose-400/25 bg-rose-500/10 px-3.5 text-xs font-semibold text-rose-200 transition-colors hover:bg-rose-500/20 disabled:opacity-45"
+                          className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-xl border border-[var(--danger)]/35 bg-[var(--danger)]/10 px-3.5 text-xs font-semibold text-[var(--danger)] transition-colors hover:bg-[var(--danger)]/20 disabled:opacity-45"
                         >
                           {purgingStorage ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
                           Delete all stored files
@@ -1132,7 +1134,7 @@ export default function AdminPage() {
                       </div>
 
                       <div className="mt-3.5">
-                        <div className="h-2.5 w-full overflow-hidden rounded-full border border-white/[0.06] bg-[#14182b]">
+                        <div className="h-2.5 w-full overflow-hidden rounded-full border border-[var(--glass-border)] bg-[var(--surface-secondary)]">
                           <div
                             role="progressbar"
                             aria-label="Media storage used"
@@ -1143,7 +1145,7 @@ export default function AdminPage() {
                             style={{ width: `${barPct}%` }}
                           />
                         </div>
-                        <div className="mt-1.5 flex items-center justify-between text-[10px] text-[#7f87a3]">
+                        <div className="mt-1.5 flex items-center justify-between text-[10px] text-[var(--text-muted)]">
                           <span>0 B</span>
                           <span>Auto-prune cap: {formatStorageSize(storage.capBytes)}</span>
                           <span>{formatStorageSize(storage.limitBytes)}</span>
@@ -1151,15 +1153,15 @@ export default function AdminPage() {
                       </div>
 
                       {storage.apps && storage.apps.length > 0 && (
-                        <div className="mt-4 grid gap-2.5 border-t border-white/[0.06] pt-4 sm:grid-cols-2">
+                        <div className="mt-4 grid gap-2.5 border-t border-[var(--glass-border)] pt-4 sm:grid-cols-2">
                           {storage.apps.map(app => {
                             const appPct = Math.min(100, Math.round((app.usedBytes / Math.max(1, app.limitBytes)) * 1000) / 10);
                             return (
-                              <div key={app.appId} className="rounded-xl border border-white/[0.07] bg-white/[0.02] p-3">
+                              <div key={app.appId} className="ios-glass-tile rounded-xl p-3">
                                 <div className="flex items-center justify-between gap-2">
                                   <div className="min-w-0">
                                     <p className="truncate text-xs font-semibold">{app.label}</p>
-                                    <p className="mt-0.5 text-[10px] text-[#8b92ab]">
+                                    <p className="mt-0.5 text-[10px] text-[var(--text-secondary)]">
                                       {formatStorageSize(app.usedBytes)} · {app.filesUploaded} file{app.filesUploaded === 1 ? '' : 's'}
                                     </p>
                                   </div>
@@ -1167,12 +1169,12 @@ export default function AdminPage() {
                                     type="button"
                                     disabled={purgingStorage}
                                     onClick={() => void purgeAllStorageFiles(app.appId)}
-                                    className="shrink-0 rounded-lg border border-rose-400/25 bg-rose-500/10 px-2.5 py-1 text-[10px] font-medium text-rose-200 hover:bg-rose-500/20 disabled:opacity-45"
+                                    className="shrink-0 rounded-lg border border-[var(--danger)]/35 bg-[var(--danger)]/10 px-2.5 py-1 text-[10px] font-medium text-[var(--danger)] hover:bg-[var(--danger)]/20 disabled:opacity-45"
                                   >
                                     Clean up
                                   </button>
                                 </div>
-                                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#14182b]">
+                                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[var(--surface-secondary)]">
                                   <div
                                     className="h-full rounded-full bg-gradient-to-r from-[var(--gz-accent-1)] to-[var(--gz-accent-2)]"
                                     style={{ width: `${app.usedBytes > 0 ? Math.max(2, appPct) : 0}%` }}
@@ -1193,28 +1195,28 @@ export default function AdminPage() {
 
         {/* TAB 4: ACCOUNTS */}
         {activeTab === 'accounts' && (
-          <section className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0e1120]">
-            <div className="flex flex-col gap-3 border-b border-white/[0.07] p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+          <section className="ios-glass-panel overflow-hidden rounded-2xl">
+            <div className="flex flex-col gap-3 border-b border-[var(--glass-border)] p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
               <div>
                 <h2 className="text-sm font-semibold">Accounts</h2>
-                <p className="mt-0.5 text-[11px] text-[#8b92ab]">Manage badges, owner access, and remove accounts with history.</p>
+                <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">Manage badges, owner access, and remove accounts with history.</p>
               </div>
               <label className="relative block w-full sm:max-w-[270px]">
-                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7f87a3]" />
+                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
                 <input
                   value={search}
                   onChange={event => setSearch(event.target.value)}
                   placeholder="Search accounts"
-                  className="h-9 w-full rounded-xl border border-white/[0.08] bg-[#14182b] pl-9 pr-3 text-sm outline-none placeholder:text-[#7f87a3] focus:border-[var(--gz-accent-1)]"
+                  className="h-9 w-full rounded-xl border border-[var(--glass-border)] bg-[var(--surface-secondary)] pl-9 pr-3 text-sm text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]"
                 />
               </label>
             </div>
             <div className="grid gap-2.5 p-3 sm:grid-cols-2 sm:p-4">
               {filteredUsers.length === 0 ? (
-                <p className="col-span-full px-5 py-10 text-center text-sm text-[#8b92ab]">No accounts found.</p>
+                <p className="col-span-full px-5 py-10 text-center text-sm text-[var(--text-secondary)]">No accounts found.</p>
               ) : (
                 filteredUsers.map(person => (
-                  <article key={person.id} className="min-w-0 rounded-2xl border border-white/[0.07] bg-white/[0.02] p-3.5">
+                  <article key={person.id} className="ios-glass-tile min-w-0 rounded-2xl p-3.5">
                     <div className="flex min-w-0 items-center gap-3">
                       <UserAvatar username={person.username} src={person.profileImage} gender={person.gender} size="sm" />
                       <div className="min-w-0 flex-1">
@@ -1222,16 +1224,16 @@ export default function AdminPage() {
                           <MemberBadges badges={person.badges} role={person.role} />
                           <p className="min-w-0 break-words text-sm font-semibold">{person.username}</p>
                           {!hasAdminAccess(person) && (
-                            <span className="rounded-md bg-white/[0.06] px-1.5 py-0.5 text-[9px] font-semibold uppercase text-[#9ea5be]">Member</span>
+                            <span className="rounded-md bg-[var(--surface-secondary)] px-1.5 py-0.5 text-[9px] font-semibold uppercase text-[var(--text-secondary)]">Member</span>
                           )}
                         </div>
-                        <p className="mt-1 text-[10px] text-[#7f87a3]">
-                          Joined {new Date(person.createdAt).toLocaleDateString()} <span className="px-1 text-[#5a617a]">·</span> Active{' '}
+                        <p className="mt-1 text-[10px] text-[var(--text-muted)]">
+                          Joined {new Date(person.createdAt).toLocaleDateString()} <span className="px-1 opacity-60">·</span> Active{' '}
                           {timeAgo(person.lastActive)}
                         </p>
                       </div>
                     </div>
-                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-3">
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--glass-border)] pt-3">
                       <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                         {person.badges.slice(0, 1).map(badge => (
                           <button
@@ -1243,7 +1245,7 @@ export default function AdminPage() {
                             className="group flex items-center gap-1 rounded-full transition-opacity hover:opacity-70 disabled:opacity-40"
                           >
                             <MemberBadges badges={[badge]} variant="pill" />
-                            <X className="h-2.5 w-2.5 text-[#7f87a3]" />
+                            <X className="h-2.5 w-2.5 text-[var(--text-muted)]" />
                           </button>
                         ))}
                         <select
@@ -1251,7 +1253,7 @@ export default function AdminPage() {
                           value=""
                           disabled={busyId === person.id}
                           onChange={event => grantBadge(person, event.target.value)}
-                          className="h-7 rounded-lg border border-white/[0.08] bg-[#14182b] px-2 text-[10px] text-[#c5cbe0] outline-none focus:border-[var(--gz-accent-1)] disabled:opacity-40"
+                          className="h-7 rounded-lg border border-[var(--glass-border)] bg-[var(--surface-secondary)] px-2 text-[10px] text-[var(--text-primary)] outline-none focus:border-[var(--accent)] disabled:opacity-40"
                         >
                           <option value="">Grant badge</option>
                           {MEMBER_BADGES.filter(badge => person.badges[0] !== badge).map(badge => (
@@ -1265,7 +1267,7 @@ export default function AdminPage() {
                         <button
                           disabled={busyId === person.id || person.id === adminId}
                           onClick={() => updateRole(person)}
-                          className="rounded-lg border border-white/[0.09] px-2.5 py-1.5 text-[10px] font-medium text-[#c5cbe0] transition-colors hover:bg-white/[0.04] disabled:opacity-40"
+                          className="rounded-lg border border-[var(--glass-border)] px-2.5 py-1.5 text-[10px] font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--glass-bg-hover)] disabled:opacity-40"
                         >
                           {busyId === person.id ? 'Saving…' : person.role === 'admin' ? 'Remove owner' : 'Make owner'}
                         </button>
@@ -1274,7 +1276,7 @@ export default function AdminPage() {
                           onClick={() => deleteUser(person)}
                           aria-label={`Delete ${person.username}`}
                           title="Delete account"
-                          className="rounded-lg border border-rose-400/20 p-1.5 text-rose-300 transition-colors hover:bg-rose-500/15 disabled:opacity-40"
+                          className="rounded-lg border border-[var(--danger)]/30 p-1.5 text-[var(--danger)] transition-colors hover:bg-[var(--danger)]/15 disabled:opacity-40"
                         >
                           {busyId === person.id ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
                         </button>
@@ -1291,7 +1293,7 @@ export default function AdminPage() {
       {/* Confirm Clear Wall Chats */}
       {clearConfirmOpen && (
         <div
-          className="fixed inset-0 z-50 grid place-items-center bg-black/75 p-4"
+          className="profile-overlay fixed inset-0 z-50 grid place-items-center p-4"
           role="presentation"
           onMouseDown={event => {
             if (event.target === event.currentTarget && !clearingWall) setClearConfirmOpen(false);
@@ -1302,13 +1304,13 @@ export default function AdminPage() {
             aria-modal="true"
             aria-labelledby="clear-wall-title"
             aria-describedby="clear-wall-description"
-            className="w-full max-w-sm rounded-2xl border border-white/[.1] bg-[#101321] p-5 shadow-2xl"
+            className="ios-glass-panel w-full max-w-sm rounded-2xl p-5 shadow-2xl"
           >
-            <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl border border-rose-400/25 bg-rose-500/10 text-rose-300">
+            <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--danger)]/35 bg-[var(--danger)]/12 text-[var(--danger)]">
               <Trash2 className="h-4 w-4" />
             </div>
             <h2 id="clear-wall-title" className="text-base font-semibold">Delete all wall chats?</h2>
-            <p id="clear-wall-description" className="mt-1.5 text-xs leading-5 text-[#9ea5be]">
+            <p id="clear-wall-description" className="mt-1.5 text-xs leading-5 text-[var(--text-secondary)]">
               This will permanently clear all {stats?.wallMessages ?? 0} wall message{stats?.wallMessages === 1 ? '' : 's'} from Lounge and all chat rooms.
             </p>
             <div className="mt-5 flex justify-end gap-2">
@@ -1316,7 +1318,7 @@ export default function AdminPage() {
                 type="button"
                 disabled={clearingWall}
                 onClick={() => setClearConfirmOpen(false)}
-                className="rounded-xl border border-white/[.1] px-3.5 py-2 text-xs font-medium text-[#c5cbe0] hover:bg-white/[.05] disabled:opacity-45"
+                className="rounded-xl border border-[var(--glass-border)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--glass-bg-hover)] disabled:opacity-45"
               >
                 Cancel
               </button>
@@ -1324,7 +1326,7 @@ export default function AdminPage() {
                 type="button"
                 disabled={clearingWall}
                 onClick={() => void clearAllWallChats()}
-                className="inline-flex items-center gap-2 rounded-xl bg-rose-500 px-3.5 py-2 text-xs font-semibold text-white hover:bg-rose-400 disabled:opacity-60"
+                className="inline-flex items-center gap-2 rounded-xl bg-[var(--danger)] px-3.5 py-2 text-xs font-semibold text-white hover:brightness-110 disabled:opacity-60"
               >
                 {clearingWall && <LoaderCircle className="h-3.5 w-3.5 animate-spin" />}
                 {clearingWall ? 'Clearing…' : 'Delete all'}
@@ -1337,7 +1339,7 @@ export default function AdminPage() {
       {/* Confirm Clear Personal DMs */}
       {clearDmConfirmOpen && (
         <div
-          className="fixed inset-0 z-50 grid place-items-center bg-black/75 p-4"
+          className="profile-overlay fixed inset-0 z-50 grid place-items-center p-4"
           role="presentation"
           onMouseDown={event => {
             if (event.target === event.currentTarget && !clearingDm) setClearDmConfirmOpen(false);
@@ -1348,13 +1350,13 @@ export default function AdminPage() {
             aria-modal="true"
             aria-labelledby="clear-dm-title"
             aria-describedby="clear-dm-description"
-            className="w-full max-w-sm rounded-2xl border border-white/[.1] bg-[#101321] p-5 shadow-2xl"
+            className="ios-glass-panel w-full max-w-sm rounded-2xl p-5 shadow-2xl"
           >
-            <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl border border-rose-400/25 bg-rose-500/10 text-rose-300">
+            <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--danger)]/35 bg-[var(--danger)]/12 text-[var(--danger)]">
               <MessageSquareLock className="h-4 w-4" />
             </div>
             <h2 id="clear-dm-title" className="text-base font-semibold">Clear all personal chats?</h2>
-            <p id="clear-dm-description" className="mt-1.5 text-xs leading-5 text-[#9ea5be]">
+            <p id="clear-dm-description" className="mt-1.5 text-xs leading-5 text-[var(--text-secondary)]">
               This will permanently delete all {stats?.directMessages ?? 0} direct message{stats?.directMessages === 1 ? '' : 's'} and DM attachments across all users.
             </p>
             <div className="mt-5 flex justify-end gap-2">
@@ -1362,7 +1364,7 @@ export default function AdminPage() {
                 type="button"
                 disabled={clearingDm}
                 onClick={() => setClearDmConfirmOpen(false)}
-                className="rounded-xl border border-white/[.1] px-3.5 py-2 text-xs font-medium text-[#c5cbe0] hover:bg-white/[.05] disabled:opacity-45"
+                className="rounded-xl border border-[var(--glass-border)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--glass-bg-hover)] disabled:opacity-45"
               >
                 Cancel
               </button>
@@ -1370,7 +1372,7 @@ export default function AdminPage() {
                 type="button"
                 disabled={clearingDm}
                 onClick={() => void clearAllDirectChats()}
-                className="inline-flex items-center gap-2 rounded-xl bg-rose-500 px-3.5 py-2 text-xs font-semibold text-white hover:bg-rose-400 disabled:opacity-60"
+                className="inline-flex items-center gap-2 rounded-xl bg-[var(--danger)] px-3.5 py-2 text-xs font-semibold text-white hover:brightness-110 disabled:opacity-60"
               >
                 {clearingDm && <LoaderCircle className="h-3.5 w-3.5 animate-spin" />}
                 {clearingDm ? 'Clearing…' : 'Clear all DMs'}
@@ -1383,7 +1385,7 @@ export default function AdminPage() {
       {/* Confirm Bulk Game Cleanup */}
       {bulkGamesConfirm && (
         <div
-          className="fixed inset-0 z-50 grid place-items-center bg-black/75 p-4"
+          className="profile-overlay fixed inset-0 z-50 grid place-items-center p-4"
           role="presentation"
           onMouseDown={event => {
             if (event.target === event.currentTarget && !gameBusyKey) setBulkGamesConfirm(null);
@@ -1394,9 +1396,9 @@ export default function AdminPage() {
             aria-modal="true"
             aria-labelledby="purge-games-title"
             aria-describedby="purge-games-description"
-            className="w-full max-w-sm rounded-2xl border border-white/[.1] bg-[#101321] p-5 shadow-2xl"
+            className="ios-glass-panel w-full max-w-sm rounded-2xl p-5 shadow-2xl"
           >
-            <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl border border-rose-400/25 bg-rose-500/10 text-rose-300">
+            <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--danger)]/35 bg-[var(--danger)]/12 text-[var(--danger)]">
               <Gamepad2 className="h-4 w-4" />
             </div>
             <h2 id="purge-games-title" className="text-base font-semibold">
@@ -1406,7 +1408,7 @@ export default function AdminPage() {
                   ? 'Clear completed games?'
                   : 'Delete all created games?'}
             </h2>
-            <p id="purge-games-description" className="mt-1.5 text-xs leading-5 text-[#9ea5be]">
+            <p id="purge-games-description" className="mt-1.5 text-xs leading-5 text-[var(--text-secondary)]">
               {bulkGamesConfirm === 'stale'
                 ? `Removes ${summary?.stale ?? 0} stale/idle games across Live rooms, Scribble lobbies, and chats.`
                 : bulkGamesConfirm === 'done'
@@ -1418,7 +1420,7 @@ export default function AdminPage() {
                 type="button"
                 disabled={Boolean(gameBusyKey)}
                 onClick={() => setBulkGamesConfirm(null)}
-                className="rounded-xl border border-white/[.1] px-3.5 py-2 text-xs font-medium text-[#c5cbe0] hover:bg-white/[.05] disabled:opacity-45"
+                className="rounded-xl border border-[var(--glass-border)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--glass-bg-hover)] disabled:opacity-45"
               >
                 Cancel
               </button>
@@ -1426,7 +1428,7 @@ export default function AdminPage() {
                 type="button"
                 disabled={Boolean(gameBusyKey)}
                 onClick={() => void bulkDeleteGames(bulkGamesConfirm)}
-                className="inline-flex items-center gap-2 rounded-xl bg-rose-500 px-3.5 py-2 text-xs font-semibold text-white hover:bg-rose-400 disabled:opacity-60"
+                className="inline-flex items-center gap-2 rounded-xl bg-[var(--danger)] px-3.5 py-2 text-xs font-semibold text-white hover:brightness-110 disabled:opacity-60"
               >
                 {gameBusyKey && <LoaderCircle className="h-3.5 w-3.5 animate-spin" />}
                 Confirm
@@ -1439,7 +1441,7 @@ export default function AdminPage() {
       {/* Confirm Purge Storage */}
       {purgeStorageOpen && (
         <div
-          className="fixed inset-0 z-50 grid place-items-center bg-black/75 p-4"
+          className="profile-overlay fixed inset-0 z-50 grid place-items-center p-4"
           role="presentation"
           onMouseDown={event => {
             if (event.target === event.currentTarget && !purgingStorage) setPurgeStorageOpen(false);
@@ -1450,13 +1452,13 @@ export default function AdminPage() {
             aria-modal="true"
             aria-labelledby="purge-storage-title"
             aria-describedby="purge-storage-description"
-            className="w-full max-w-sm rounded-2xl border border-white/[.1] bg-[#101321] p-5 shadow-2xl"
+            className="ios-glass-panel w-full max-w-sm rounded-2xl p-5 shadow-2xl"
           >
-            <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl border border-rose-400/25 bg-rose-500/10 text-rose-300">
+            <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--danger)]/35 bg-[var(--danger)]/12 text-[var(--danger)]">
               <Trash2 className="h-4 w-4" />
             </div>
             <h2 id="purge-storage-title" className="text-base font-semibold">Delete all stored media files?</h2>
-            <p id="purge-storage-description" className="mt-1.5 text-xs leading-5 text-[#9ea5be]">
+            <p id="purge-storage-description" className="mt-1.5 text-xs leading-5 text-[var(--text-secondary)]">
               This will permanently remove all {storage?.filesCount ?? 0} uploaded files ({formatStorageSize(storage?.usedBytes ?? 0)}) from storage.
             </p>
             <div className="mt-5 flex justify-end gap-2">
@@ -1464,7 +1466,7 @@ export default function AdminPage() {
                 type="button"
                 disabled={purgingStorage}
                 onClick={() => setPurgeStorageOpen(false)}
-                className="rounded-xl border border-white/[.1] px-3.5 py-2 text-xs font-medium text-[#c5cbe0] hover:bg-white/[.05] disabled:opacity-45"
+                className="rounded-xl border border-[var(--glass-border)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--glass-bg-hover)] disabled:opacity-45"
               >
                 Cancel
               </button>
@@ -1472,7 +1474,7 @@ export default function AdminPage() {
                 type="button"
                 disabled={purgingStorage}
                 onClick={() => void purgeAllStorageFiles()}
-                className="inline-flex items-center gap-2 rounded-xl bg-rose-500 px-3.5 py-2 text-xs font-semibold text-white hover:bg-rose-400 disabled:opacity-60"
+                className="inline-flex items-center gap-2 rounded-xl bg-[var(--danger)] px-3.5 py-2 text-xs font-semibold text-white hover:brightness-110 disabled:opacity-60"
               >
                 {purgingStorage && <LoaderCircle className="h-3.5 w-3.5 animate-spin" />}
                 {purgingStorage ? 'Deleting…' : 'Delete all files'}

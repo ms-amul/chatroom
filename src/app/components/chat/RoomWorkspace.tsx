@@ -3,6 +3,7 @@
 import type { ReactNode, RefObject } from 'react';
 import { Cake, LoaderCircle, MessageCircle } from 'lucide-react';
 import type { ChatroomUser } from '@/app/components/AuthPanel';
+import SmartImage from '@/app/components/SmartImage';
 import { hasAdminAccess } from '@/lib/badges';
 import type { ReplyQuote } from '@/lib/reply';
 import MessageThread, { TypingIndicator } from './MessageThread';
@@ -92,11 +93,11 @@ export default function RoomWorkspace({
               <RoomGlyph icon={selectedRoom.icon} className="h-3.5 w-3.5" />
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-semibold leading-tight text-[#f0e9df]">{selectedRoom.name}</span>
+              <span className="block truncate text-sm font-semibold leading-tight text-[var(--text-primary)]">{selectedRoom.name}</span>
               <span
                 className={
-                  'mt-0.5 block truncate text-[9px] leading-tight ' +
-                  (!hasOverlayChat && activeTypers.length > 0 ? 'font-medium text-emerald-400' : 'text-[#8b867f]')
+                  'mt-0.5 block truncate text-[10px] leading-tight ' +
+                  (!hasOverlayChat && activeTypers.length > 0 ? 'font-medium text-[var(--success)]' : 'text-[var(--text-secondary)]')
                 }
               >
                 {!hasOverlayChat && activeTypers.length > 0
@@ -115,11 +116,11 @@ export default function RoomWorkspace({
               <RoomGlyph icon={selectedRoom.icon} className="h-3.5 w-3.5" />
             </span>
             <div className="min-w-0 flex-1">
-              <h2 className="truncate text-sm font-semibold leading-tight text-[#f0e9df]">{selectedRoom.name}</h2>
+              <h2 className="truncate text-sm font-semibold leading-tight text-[var(--text-primary)]">{selectedRoom.name}</h2>
               <p
                 className={
-                  'mt-0.5 truncate text-[9px] leading-tight ' +
-                  (!hasOverlayChat && activeTypers.length > 0 ? 'font-medium text-emerald-400' : 'text-[#8b867f]')
+                  'mt-0.5 truncate text-[10px] leading-tight ' +
+                  (!hasOverlayChat && activeTypers.length > 0 ? 'font-medium text-[var(--success)]' : 'text-[var(--text-secondary)]')
                 }
               >
                 {!hasOverlayChat && activeTypers.length > 0
@@ -159,17 +160,24 @@ export default function RoomWorkspace({
       >
         <div className="mx-auto flex min-h-full max-w-3xl flex-col">
           {(selectedRoom.bannerText || selectedRoom.bannerImageUrl) && (
-            <section className="room-sticky-banner mb-4 shrink-0 overflow-hidden rounded-2xl border border-[var(--gz-border)] bg-[var(--gz-surface)] text-left">
+            <section className="room-sticky-banner ios-glass-tile mb-4 shrink-0 overflow-hidden rounded-2xl text-left">
               {selectedRoom.bannerImageUrl && (
-                <img src={selectedRoom.bannerImageUrl} alt="Room banner" className="max-h-24 w-full object-cover sm:max-h-28" />
+                <SmartImage
+                  src={selectedRoom.bannerImageUrl}
+                  alt="Room banner"
+                  width={768}
+                  height={160}
+                  sizes="(max-width: 768px) 96vw, 768px"
+                  className="max-h-24 w-full object-cover sm:max-h-28"
+                />
               )}
-              {selectedRoom.bannerText && <p className="px-4 py-2.5 text-xs leading-5 text-[var(--foreground)]">{selectedRoom.bannerText}</p>}
+              {selectedRoom.bannerText && <p className="px-4 py-2.5 text-xs leading-5 text-[var(--text-primary)]">{selectedRoom.bannerText}</p>}
             </section>
           )}
 
           <div className="flex flex-1 flex-col justify-end">
             {selectedRoom.isDefault && (
-              <section className="mb-5 rounded-2xl border border-[var(--gz-accent-border)] bg-[var(--gz-accent-soft)] p-3.5 text-left">
+              <section className="ios-glass-tile mb-5 rounded-2xl border-[var(--accent-border)] p-3.5 text-left">
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-2.5">
                     <span className="gz-accent-soft grid h-8 w-8 shrink-0 place-items-center rounded-xl border">
@@ -223,8 +231,8 @@ export default function RoomWorkspace({
                 <span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] text-[var(--gz-accent-3)]">
                   <MessageCircle className="h-6 w-6" />
                 </span>
-                <h3 className="text-sm font-semibold text-[#e7e1d9]">Welcome to {selectedRoom.name}</h3>
-                <p className="mt-1 text-xs text-[#8b867f]">
+                <h3 className="text-sm font-semibold text-[var(--text-primary)]">Welcome to {selectedRoom.name}</h3>
+                <p className="mt-1 text-xs text-[var(--text-secondary)]">
                   {selectedRoom.description || 'Start the conversation with everyone in this room.'}
                 </p>
               </div>
@@ -256,7 +264,7 @@ export default function RoomWorkspace({
             )}
 
             {!hasOverlayChat && messageError && (
-              <p role="alert" className="mt-4 text-center text-xs text-rose-300">
+              <p role="alert" className="mt-4 text-center text-xs text-[var(--danger)]">
                 {messageError}
               </p>
             )}

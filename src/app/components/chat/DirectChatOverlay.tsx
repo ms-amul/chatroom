@@ -83,7 +83,7 @@ export default function DirectChatOverlay({
   return (
     <div
       key={selectedContact.id}
-      className={`chat-overlay-surface absolute inset-0 z-20 flex flex-col bg-[#090b0e] ${
+      className={`chat-overlay-surface absolute inset-0 z-20 flex flex-col bg-[var(--background)] ${
         chatClosing ? 'chat-genie-out' : 'chat-genie-in'
       }`}
     >
@@ -98,26 +98,26 @@ export default function DirectChatOverlay({
             <UserAvatar username={selectedContact.username} src={selectedContact.profileImage} gender={selectedContact.gender} size="sm" />
             <span
               className={
-                'absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-[#161a20] ' +
-                (isDnd ? 'bg-rose-500' : effectiveOnline ? 'bg-emerald-400' : 'bg-[#77736d]')
+                'absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-[var(--surface-primary)] ' +
+                (isDnd ? 'bg-rose-500' : effectiveOnline ? 'bg-emerald-400' : 'bg-[var(--text-muted)]')
               }
             />
           </span>
           <span className="min-w-0 flex-1">
             <span className="flex min-w-0 items-center gap-1.5">
               <MemberBadges badges={selectedContact.badges} role={selectedContact.role} />
-              <span className="min-w-0 truncate text-sm font-semibold leading-tight text-[#f0e9df]">{selectedContact.username}</span>
+              <span className="min-w-0 truncate text-sm font-semibold leading-tight text-[var(--text-primary)]">{selectedContact.username}</span>
             </span>
             <span
               className={
-                'mt-0.5 block truncate text-[9px] leading-tight ' +
+                'mt-0.5 block truncate text-[10px] leading-tight ' +
                 (activeTypers.length > 0
-                  ? 'font-medium text-emerald-400'
+                  ? 'font-medium text-[var(--success)]'
                   : isDnd
-                    ? 'font-medium text-rose-400'
+                    ? 'font-medium text-[var(--danger)]'
                     : effectiveOnline
-                      ? 'text-emerald-400'
-                      : 'text-[#8b867f]')
+                      ? 'text-[var(--success)]'
+                      : 'text-[var(--text-secondary)]')
               }
             >
               {activeTypers.length > 0
@@ -162,8 +162,8 @@ export default function DirectChatOverlay({
                 <span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] text-[var(--gz-accent-3)]">
                   <MessageCircle className="h-6 w-6" />
                 </span>
-                <h3 className="text-sm font-semibold text-[#e7e1d9]">Your chat with {selectedContact.username}</h3>
-                <p className="mt-1 text-xs text-[#8b867f]">Say hello to start a conversation.</p>
+                <h3 className="text-sm font-semibold text-[var(--text-primary)]">Your chat with {selectedContact.username}</h3>
+                <p className="mt-1 text-xs text-[var(--text-secondary)]">Say hello to start a conversation.</p>
               </div>
             ) : (
               <>
@@ -193,7 +193,7 @@ export default function DirectChatOverlay({
               </>
             )}
             {messageError && (
-              <p role="alert" className="mt-4 text-center text-xs text-rose-300">
+              <p role="alert" className="mt-4 text-center text-xs text-[var(--danger)]">
                 {messageError}
               </p>
             )}
@@ -212,13 +212,13 @@ export default function DirectChatOverlay({
       {dndBlocked && (
         <div
           role="status"
-          className="mx-3 mb-2 rounded-2xl border border-rose-400/30 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-200 sm:mx-6"
+          className="mx-3 mb-2 rounded-2xl border border-[var(--danger)]/35 bg-[var(--danger)]/10 px-3.5 py-2.5 text-xs text-[var(--text-primary)] sm:mx-6"
         >
           <div className="mx-auto flex max-w-3xl items-start gap-2.5">
-            <Ban className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+            <Ban className="mt-0.5 h-4 w-4 shrink-0 text-[var(--danger)]" />
             <div className="min-w-0">
-              <p className="font-semibold text-rose-200">{selectedContact.username} is on DND</p>
-              <p className="mt-0.5 text-[11px] leading-4 text-rose-200/80">
+              <p className="font-semibold text-[var(--danger)]">{selectedContact.username} is on DND</p>
+              <p className="mt-0.5 text-[11px] leading-4 text-[var(--text-secondary)]">
                 You cannot initiate a direct chat while they are on Do Not Disturb. Ask them in the Lounge — that is the only way to reach them until they message you here first.
               </p>
             </div>

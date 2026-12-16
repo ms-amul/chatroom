@@ -22,7 +22,7 @@ export default function RoomPasswordModal({
 }: RoomPasswordModalProps) {
   return (
     <div
-      className="profile-overlay fixed inset-0 z-50 grid place-items-center bg-black/75 p-4"
+      className="profile-overlay fixed inset-0 z-50 grid place-items-center p-4"
       onMouseDown={event => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -31,19 +31,19 @@ export default function RoomPasswordModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="room-password-title"
-        className="profile-panel w-full max-w-sm rounded-3xl border border-white/[.09] bg-[#101317] p-5 shadow-2xl"
+        className="profile-panel ios-glass-panel w-full max-w-sm rounded-3xl p-5"
       >
         <div className="mb-4 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <LockKeyhole className="h-4 w-4 text-[var(--gz-accent-3)]" />
+            <LockKeyhole className="h-4 w-4 text-[var(--accent-text)]" />
             <div>
-              <p className="text-[9px] uppercase tracking-[.16em] text-[var(--gz-accent-3)]">Private room</p>
-              <h2 id="room-password-title" className="text-sm font-semibold">
+              <p className="text-[9px] font-semibold uppercase tracking-[.16em] text-[var(--accent-text)]">Private room</p>
+              <h2 id="room-password-title" className="text-sm font-semibold text-[var(--text-primary)]">
                 Enter room password
               </h2>
             </div>
           </div>
-          <button onClick={onClose} className="rounded-lg p-2 text-[#aaa39a] hover:bg-white/[.05]" aria-label="Close">
+          <button onClick={onClose} className="rounded-lg p-2 text-[var(--text-secondary)] hover:bg-[var(--accent-soft)]" aria-label="Close">
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -57,16 +57,16 @@ export default function RoomPasswordModal({
             onChange={event => onRoomPassChange(event.target.value)}
             placeholder="Room password"
             autoComplete="current-password"
-            className="h-11 w-full rounded-xl border border-white/[.08] bg-[#171b20] px-3 text-sm outline-none focus:border-blue-400/50"
+            className="gz-accent-ring h-11 w-full rounded-xl border border-[var(--glass-border-strong)] bg-[var(--surface-secondary)] px-3 text-sm text-[var(--text-primary)] outline-none"
           />
           {roomJoinError && (
-            <p role="alert" className="text-xs text-rose-300">
+            <p role="alert" className="text-xs text-[var(--danger)]">
               {roomJoinError}
             </p>
           )}
           <button
             disabled={roomJoinLoading}
-            className="flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-300 to-orange-500 text-xs font-semibold text-[#28180d] disabled:opacity-50"
+            className="ios-send-btn flex h-10 w-full items-center justify-center gap-2 rounded-xl text-xs font-semibold disabled:opacity-50"
           >
             {roomJoinLoading && <LoaderCircle className="h-4 w-4 animate-spin" />}
             Enter room

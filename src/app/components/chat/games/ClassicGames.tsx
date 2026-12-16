@@ -97,8 +97,8 @@ export default function ClassicGames({ game, currentUserId, busy, sendMove }: Ga
                   key={letter}
                   className={`grid h-5 w-5 place-items-center rounded-md border text-[10px] font-bold transition-colors ${
                     lit
-                      ? 'border-[var(--gz-accent-1)] bg-[var(--gz-accent-1)] text-white'
-                      : 'border-[var(--gz-border)] bg-[var(--gz-surface)] text-[var(--gz-muted)]'
+                      ? 'border-[var(--accent-deep)] bg-[var(--accent-deep)] text-white'
+                      : 'border-[var(--glass-border)] bg-[var(--surface-primary)] text-[var(--text-secondary)]'
                   }`}
                 >
                   {letter}
@@ -127,12 +127,12 @@ export default function ClassicGames({ game, currentUserId, busy, sendMove }: Ga
                 }}
                 className={`grid h-8 sm:h-9 place-items-center rounded-lg border text-[10px] sm:text-[11px] font-semibold tabular-nums transition-colors ${
                   isLatest
-                    ? 'border-[var(--gz-accent-1)] bg-[var(--gz-accent-1)] text-white'
+                    ? 'border-[var(--accent-deep)] bg-[var(--accent-deep)] text-white'
                     : marked
-                      ? 'border-[var(--gz-accent-border)] bg-[var(--gz-accent-soft-2)] text-[var(--gz-accent-3)]'
+                      ? 'border-[var(--accent-border)] bg-[var(--accent-soft-2)] text-[var(--accent-text)]'
                       : myTurn
-                        ? 'border-[var(--gz-border-strong)] bg-[var(--gz-surface)] text-[var(--foreground)] hover:border-[var(--gz-accent-1)] hover:bg-[var(--gz-accent-soft)]'
-                        : 'border-[var(--gz-border)] bg-[var(--gz-surface)] text-[var(--gz-muted)] opacity-75'
+                        ? 'border-[var(--glass-border-strong)] bg-[var(--surface-primary)] text-[var(--text-primary)] hover:border-[var(--accent)] hover:bg-[var(--accent-soft)]'
+                        : 'border-[var(--glass-border)] bg-[var(--surface-primary)] text-[var(--text-muted)] opacity-75'
                 }`}
               >
                 {num}

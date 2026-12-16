@@ -70,7 +70,7 @@ export function GameBoardFrame({
   if (!fullscreen) return card;
   const overlay = (
     <div
-      className="fixed inset-0 z-[90] flex items-center justify-center bg-black/85 p-2.5 sm:p-5"
+      className="profile-overlay fixed inset-0 z-[90] flex items-center justify-center p-2.5 sm:p-5"
       onClick={() => setFullscreen(false)}
     >
       {card}
