@@ -10,10 +10,13 @@ import {
   Mic,
   MicOff,
   MonitorUp,
+  Pause,
   PenTool,
+  Play,
   Send,
   Settings,
   Share2,
+  SkipForward,
   Trash2,
   UserPlus,
   Users,
@@ -79,13 +82,15 @@ export type LiveSignalEnvelope =
     }
   | { type: 'watch:sync'; roomId: string; fromUserId: string; fromUsername: string; sync: WatchSyncPayload }
   | { type: 'live:bubble'; roomId: string; bubble: LiveBubbleItem }
-  | { type: 'wb:event'; roomId: string; fromUserId: string; event: WhiteboardEvent };
+  | { type: 'wb:event'; roomId: string; fromUserId: string; event: WhiteboardEvent }
+  | { type: 'wb:toggle'; roomId: string; fromUserId: string; open: boolean };
 
 interface LiveRoomWorkspaceProps {
   room: ChatRoomInfo;
   user: ChatroomUser;
   contacts: Contact[];
   socket: WebSocket | null;
+  token?: string | null;
   onOpenSidebar: () => void;
   onOpenSettings: () => void;
   onShareRoom?: () => void;
@@ -144,6 +149,7 @@ export default function LiveRoomWorkspace({
   user,
   contacts,
   socket,
+  token,
   onOpenSidebar,
   onOpenSettings,
   onShareRoom,
@@ -170,6 +176,8 @@ export default function LiveRoomWorkspace({
   const [youtubeUrlInput, setYoutubeUrlInput] = useState('');
   const [watchVideoId, setWatchVideoId] = useState('jfKfPfyJRdk');
   const [watchPlaying, setWatchPlaying] = useState(true);
+  const [watchTime, setWatchTime] = useState(0);
+  const [watchDuration, setWatchDuration] = useState(0);
   const [watchStatusNote, setWatchStatusNote] = useState('');
 
   const [bubbleDraft, setBubbleDraft] = useState('');
@@ -181,6 +189,9 @@ export default function LiveRoomWorkspace({
   const localStreamRef = useRef<MediaStream | null>(null);
   const screenStreamRef = useRef<MediaStream | null>(null);
   const selfSocketIdRef = useRef<string | null>(null);
+  const httpClientIdRef = useRef<string>('');
+  const httpSinceRef = useRef<string>('');
+  const httpSeenIdsRef = useRef<Set<string>>(new Set());
   const bubbleCounterRef = useRef(0);
   const ytIframeRef = useRef<HTMLIFrameElement | null>(null);
   const watchTimeRef = useRef<number>(0);
@@ -200,15 +211,21 @@ export default function LiveRoomWorkspace({
   useEffect(() => {
     const onWindowMessage = (event: MessageEvent) => {
       if (!String(event.origin).includes('youtube.com')) return;
-      let data: { event?: string; info?: { currentTime?: number } } | null = null;
+      let data: { event?: string; info?: { currentTime?: number; duration?: number } } | null = null;
       try {
         data = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
       } catch {
         return;
       }
       if (!data) return;
-      if (data.event === 'infoDelivery' && typeof data.info?.currentTime === 'number') {
-        watchTimeRef.current = data.info.currentTime;
+      if (data.event === 'infoDelivery' && data.info) {
+        if (typeof data.info.currentTime === 'number') {
+          watchTimeRef.current = data.info.currentTime;
+          setWatchTime(data.info.currentTime);
+        }
+        if (typeof data.info.duration === 'number' && data.info.duration > 0) {
+          setWatchDuration(data.info.duration);
+        }
       }
       if (data.event === 'onReady' && pendingSyncRef.current) {
         const pending = pendingSyncRef.current;
@@ -235,8 +252,62 @@ export default function LiveRoomWorkspace({
       if (socket && socket.readyState === WebSocket.OPEN) {
         socket.send(JSON.stringify(payload));
       }
+      if (!token || !httpClientIdRef.current) return;
+      const type = String(payload.type || '');
+      const clientId = httpClientIdRef.current;
+      if (type === 'live:join' || type === 'live:state') {
+        void fetch('/api/live/signal', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: type === 'live:join' ? 'join' : 'state',
+            roomId: room.id,
+            socketId: clientId,
+            audio: payload.audio,
+            video: payload.video,
+            screen: payload.screen,
+          }),
+        });
+      } else if (type === 'live:leave') {
+        void fetch('/api/live/signal', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'leave', roomId: room.id, socketId: clientId }),
+        });
+      } else if (type === 'rtc:signal') {
+        void fetch('/api/live/signal', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'rtc:signal',
+            roomId: room.id,
+            socketId: clientId,
+            targetSocketId: payload.targetSocketId,
+            payload: payload.signal,
+          }),
+        });
+      } else if (type === 'watch:sync' || type === 'live:bubble' || type === 'wb:event' || type === 'wb:toggle') {
+        const bodyPayload =
+          type === 'watch:sync'
+            ? payload.sync
+            : type === 'live:bubble'
+              ? payload.bubble
+              : type === 'wb:event'
+                ? payload.event
+                : { open: Boolean(payload.open) };
+        void fetch('/api/live/signal', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: type,
+            roomId: room.id,
+            socketId: clientId,
+            payload: bodyPayload,
+          }),
+        });
+      }
     },
-    [socket]
+    [room.id, socket, token]
   );
 
   const pushEphemeralBubble = useCallback((bubble: LiveBubbleItem) => {
@@ -248,25 +319,45 @@ export default function LiveRoomWorkspace({
 
   const replaceOutgoingTracks = useCallback(
     (nextStream: MediaStream | null) => {
-      const audioTrack = nextStream?.getAudioTracks()[0] || null;
+      const micAudioTrack = nextStream?.getAudioTracks()[0] || null;
+      const screenAudioTrack = screenStreamRef.current?.getAudioTracks()[0] || null;
+      let audioTrack = micAudioTrack || screenAudioTrack;
+
+      if (micAudioTrack && screenAudioTrack && typeof window !== 'undefined' && typeof AudioContext !== 'undefined') {
+        try {
+          const ctx = new AudioContext();
+          const dest = ctx.createMediaStreamDestination();
+          ctx.createMediaStreamSource(new MediaStream([micAudioTrack])).connect(dest);
+          ctx.createMediaStreamSource(new MediaStream([screenAudioTrack])).connect(dest);
+          audioTrack = dest.stream.getAudioTracks()[0] || micAudioTrack;
+        } catch {
+          audioTrack = screenAudioTrack;
+        }
+      }
+
       const videoTrack = screenStreamRef.current?.getVideoTracks()[0] || nextStream?.getVideoTracks()[0] || null;
 
       for (const [remoteSocketId, pc] of pcMapRef.current.entries()) {
         const senders = pc.getSenders();
-        const audioSender = senders.find(s => s.track?.kind === 'audio');
-        const videoSender = senders.find(s => s.track?.kind === 'video');
+        const transceivers = pc.getTransceivers();
+        const audioSender =
+          senders.find(s => s.track?.kind === 'audio') ||
+          transceivers.find(t => t.receiver?.track?.kind === 'audio')?.sender;
+        const videoSender =
+          senders.find(s => s.track?.kind === 'video') ||
+          transceivers.find(t => t.receiver?.track?.kind === 'video')?.sender;
         let needsOffer = false;
 
         if (audioSender) {
           void audioSender.replaceTrack(audioTrack);
-        } else if (audioTrack && nextStream) {
-          pc.addTrack(audioTrack, nextStream);
+        } else if (audioTrack) {
+          pc.addTrack(audioTrack, nextStream || screenStreamRef.current || new MediaStream([audioTrack]));
           needsOffer = true;
         }
         if (videoSender) {
           void videoSender.replaceTrack(videoTrack);
-        } else if (videoTrack && (screenStreamRef.current || nextStream)) {
-          pc.addTrack(videoTrack, (screenStreamRef.current || nextStream)!);
+        } else if (videoTrack) {
+          pc.addTrack(videoTrack, screenStreamRef.current || nextStream || new MediaStream([videoTrack]));
           needsOffer = true;
         }
 
@@ -410,27 +501,185 @@ export default function LiveRoomWorkspace({
     [room.id, sendWs]
   );
 
-  // Join / leave live signaling room
+  const applyWatchSync = useCallback(
+    (sync: WatchSyncPayload, fromUsername: string) => {
+      const shouldPlay = sync.action !== 'pause';
+      const syncedTime =
+        typeof sync.time === 'number'
+          ? shouldPlay
+            ? sync.time + Math.min(2, Math.max(0, (Date.now() - sync.updatedAt) / 1000))
+            : sync.time
+          : undefined;
+      if (sync.videoId !== watchVideoIdRef.current) {
+        pendingSyncRef.current = { playing: shouldPlay, time: syncedTime };
+        watchTimeRef.current = syncedTime ?? 0;
+        setWatchTime(syncedTime ?? 0);
+        setWatchVideoId(sync.videoId);
+      } else {
+        if (typeof syncedTime === 'number') {
+          watchTimeRef.current = syncedTime;
+          setWatchTime(syncedTime);
+          sendYtCommand('seekTo', [syncedTime, true]);
+        }
+        sendYtCommand(shouldPlay ? 'playVideo' : 'pauseVideo');
+      }
+      setWatchPlaying(shouldPlay);
+      setWatchStatusNote(`${fromUsername} ${sync.action === 'pause' ? 'paused' : 'synced'} video`);
+      window.setTimeout(() => setWatchStatusNote(''), 3000);
+    },
+    [sendYtCommand]
+  );
+
+  const handleRtcSignal = useCallback(
+    (fromSocketId: string, signal: { type: 'offer' | 'answer' | 'ice'; sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit }) => {
+      const pc = createPeerConnection(fromSocketId, false);
+      void (async () => {
+        try {
+          if (signal.type === 'offer' && signal.sdp) {
+            if (pc.signalingState !== 'stable') {
+              await pc.setLocalDescription({ type: 'rollback' });
+            }
+            await pc.setRemoteDescription(new RTCSessionDescription(signal.sdp));
+            const answer = await pc.createAnswer();
+            await pc.setLocalDescription(answer);
+            sendWs({
+              type: 'rtc:signal',
+              roomId: room.id,
+              targetSocketId: fromSocketId,
+              signal: { type: 'answer', sdp: pc.localDescription! },
+            });
+          } else if (signal.type === 'answer' && signal.sdp) {
+            if (pc.signalingState === 'have-local-offer') {
+              await pc.setRemoteDescription(new RTCSessionDescription(signal.sdp));
+            }
+          } else if (signal.type === 'ice' && signal.candidate) {
+            await pc.addIceCandidate(new RTCIceCandidate(signal.candidate));
+          }
+        } catch {
+          // Ignore transient ICE/SDP races.
+        }
+      })();
+    },
+    [createPeerConnection, room.id, sendWs]
+  );
+
+  // Cross-instance HTTP live signaling (guarantees peers, WebRTC, YT sync & whiteboard across serverless instances)
   useEffect(() => {
-    if (!socket || socket.readyState !== WebSocket.OPEN) return;
-    sendWs({
-      type: 'live:join',
-      roomId: room.id,
-      audio: micOn,
-      video: camOn,
-      screen: screenOn,
+    if (!token) return;
+    if (!httpClientIdRef.current) {
+      httpClientIdRef.current =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `live-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    }
+    if (!httpSinceRef.current) {
+      httpSinceRef.current = new Date(Date.now() - 5000).toISOString();
+    }
+    const clientId = httpClientIdRef.current;
+    let active = true;
+
+    void fetch('/api/live/signal', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'join',
+        roomId: room.id,
+        socketId: clientId,
+        audio: micOn,
+        video: camOn,
+        screen: screenOn,
+      }),
     });
-    const pcMap = pcMapRef.current;
+
+    const pollTimer = window.setInterval(async () => {
+      if (!active) return;
+      try {
+        const res = await fetch(
+          `/api/live/signal?roomId=${encodeURIComponent(room.id)}&socketId=${encodeURIComponent(clientId)}&since=${encodeURIComponent(httpSinceRef.current)}`,
+          { headers: { Authorization: `Bearer ${token}` } }
+        );
+        if (!res.ok || !active) return;
+        const data = (await res.json()) as {
+          peers?: LivePeerInfo[];
+          events?: Array<{
+            id: string;
+            type: string;
+            fromSocketId: string;
+            fromUserId: string;
+            fromUsername: string;
+            payload: unknown;
+          }>;
+          serverTime?: string;
+        };
+        if (data.serverTime) httpSinceRef.current = data.serverTime;
+
+        if (Array.isArray(data.peers)) {
+          setPeers(current => {
+            const byUser = new Map<string, LivePeerInfo>();
+            for (const p of current) {
+              if (data.peers!.some(dp => dp.userId === p.userId)) {
+                byUser.set(p.userId, p);
+              }
+            }
+            for (const dp of data.peers!) {
+              const existing = byUser.get(dp.userId);
+              if (!existing || existing.socketId === dp.socketId) {
+                byUser.set(dp.userId, dp);
+              }
+            }
+            return [...byUser.values()];
+          });
+          for (const peer of data.peers) {
+            if (!pcMapRef.current.has(peer.socketId)) {
+              const myId = selfSocketIdRef.current || clientId;
+              const shouldOffer = myId < peer.socketId;
+              createPeerConnection(peer.socketId, shouldOffer);
+            }
+          }
+        }
+
+        if (Array.isArray(data.events)) {
+          for (const ev of data.events) {
+            if (httpSeenIdsRef.current.has(ev.id)) continue;
+            httpSeenIdsRef.current.add(ev.id);
+            if (ev.type === 'rtc:signal' && ev.payload) {
+              handleRtcSignal(
+                ev.fromSocketId,
+                ev.payload as { type: 'offer' | 'answer' | 'ice'; sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit }
+              );
+            } else if (ev.type === 'watch:sync' && ev.payload) {
+              applyWatchSync(ev.payload as WatchSyncPayload, ev.fromUsername);
+            } else if (ev.type === 'live:bubble' && ev.payload) {
+              const bubble = ev.payload as LiveBubbleItem;
+              pushEphemeralBubble(bubble);
+              if (bubble.emoji) {
+                setSpotlightEffect(bubble.emoji);
+                window.setTimeout(() => setSpotlightEffect(null), 1800);
+              }
+            } else if (ev.type === 'wb:event' && ev.payload) {
+              setWhiteboardOpen(true);
+              setWbEvents(cur => [...cur, ev.payload as WhiteboardEvent]);
+            } else if (ev.type === 'wb:toggle' && ev.payload) {
+              setWhiteboardOpen(Boolean((ev.payload as { open?: boolean }).open));
+            }
+          }
+        }
+      } catch {
+        // Ignore transient poll errors.
+      }
+    }, 900);
+
     return () => {
-      sendWs({ type: 'live:leave', roomId: room.id });
-      for (const pc of pcMap.values()) pc.close();
-      pcMap.clear();
-      setPeers([]);
-      setRemoteStreams({});
+      active = false;
+      window.clearInterval(pollTimer);
+      void fetch('/api/live/signal', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'leave', roomId: room.id, socketId: clientId }),
+      });
     };
-    // Only re-join when room.id or socket instance changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [room.id, socket]);
+  }, [room.id, token]);
 
   // Process incoming live signaling events directly from WebSocket listener
   useEffect(() => {
@@ -484,58 +733,12 @@ export default function LiveRoomWorkspace({
       }
 
       if (evt.type === 'rtc:signal') {
-        const pc = createPeerConnection(evt.fromSocketId, false);
-        void (async () => {
-          try {
-            if (evt.signal.type === 'offer' && evt.signal.sdp) {
-              if (pc.signalingState !== 'stable') {
-                await pc.setLocalDescription({ type: 'rollback' });
-              }
-              await pc.setRemoteDescription(new RTCSessionDescription(evt.signal.sdp));
-              const answer = await pc.createAnswer();
-              await pc.setLocalDescription(answer);
-              sendWs({
-                type: 'rtc:signal',
-                roomId: room.id,
-                targetSocketId: evt.fromSocketId,
-                signal: { type: 'answer', sdp: pc.localDescription! },
-              });
-            } else if (evt.signal.type === 'answer' && evt.signal.sdp) {
-              if (pc.signalingState === 'have-local-offer') {
-                await pc.setRemoteDescription(new RTCSessionDescription(evt.signal.sdp));
-              }
-            } else if (evt.signal.type === 'ice' && evt.signal.candidate) {
-              await pc.addIceCandidate(new RTCIceCandidate(evt.signal.candidate));
-            }
-          } catch {
-            // Ignore transient ICE/SDP races.
-          }
-        })();
+        handleRtcSignal(evt.fromSocketId, evt.signal);
         return;
       }
 
       if (evt.type === 'watch:sync') {
-        const shouldPlay = evt.sync.action !== 'pause';
-        const syncedTime =
-          typeof evt.sync.time === 'number'
-            ? shouldPlay
-              ? evt.sync.time + Math.min(2, Math.max(0, (Date.now() - evt.sync.updatedAt) / 1000))
-              : evt.sync.time
-            : undefined;
-        if (evt.sync.videoId !== watchVideoIdRef.current) {
-          pendingSyncRef.current = { playing: shouldPlay, time: syncedTime };
-          watchTimeRef.current = syncedTime ?? 0;
-          setWatchVideoId(evt.sync.videoId);
-        } else {
-          if (typeof syncedTime === 'number') {
-            watchTimeRef.current = syncedTime;
-            sendYtCommand('seekTo', [syncedTime, true]);
-          }
-          sendYtCommand(shouldPlay ? 'playVideo' : 'pauseVideo');
-        }
-        setWatchPlaying(shouldPlay);
-        setWatchStatusNote(`${evt.fromUsername} ${evt.sync.action === 'pause' ? 'paused' : 'synced'} video`);
-        window.setTimeout(() => setWatchStatusNote(''), 3000);
+        applyWatchSync(evt.sync, evt.fromUsername);
         return;
       }
 
@@ -551,14 +754,39 @@ export default function LiveRoomWorkspace({
       if (evt.type === 'wb:event') {
         setWhiteboardOpen(true);
         setWbEvents(current => [...current, evt.event]);
+        return;
+      }
+
+      if (evt.type === 'wb:toggle') {
+        setWhiteboardOpen(Boolean(evt.open));
       }
     };
 
     socket.addEventListener('message', onMessage);
+    if (socket.readyState === WebSocket.OPEN) {
+      socket.send(
+        JSON.stringify({
+          type: 'live:join',
+          roomId: room.id,
+          audio: micOn,
+          video: camOn,
+          screen: screenOn,
+        })
+      );
+    }
+
+    const pcMap = pcMapRef.current;
     return () => {
       socket.removeEventListener('message', onMessage);
+      if (socket.readyState === WebSocket.OPEN) {
+        socket.send(JSON.stringify({ type: 'live:leave', roomId: room.id }));
+      }
+      for (const pc of pcMap.values()) pc.close();
+      pcMap.clear();
+      setRemoteStreams({});
     };
-  }, [createPeerConnection, pushEphemeralBubble, room.id, sendWs, sendYtCommand, socket]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [room.id, socket]);
 
   const toggleMic = () => {
     const next = !micOn;
@@ -618,8 +846,20 @@ export default function LiveRoomWorkspace({
       sendWs({ type: 'live:state', roomId: room.id, audio: micOn, video: camOn, screen: false });
       return;
     }
+    if (typeof navigator === 'undefined' || typeof navigator.mediaDevices?.getDisplayMedia !== 'function') {
+      setMediaError('Screen sharing is not supported by this mobile browser.');
+      return;
+    }
     try {
-      const display = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+      setMediaError('');
+      let display: MediaStream;
+      try {
+        display = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+      } catch (innerErr) {
+        const errName = (innerErr as Error)?.name;
+        if (errName === 'AbortError' || errName === 'NotAllowedError') throw innerErr;
+        display = await navigator.mediaDevices.getDisplayMedia({ video: true });
+      }
       const track = display.getVideoTracks()[0];
       if (track) {
         track.onended = () => {
@@ -635,14 +875,42 @@ export default function LiveRoomWorkspace({
       setScreenOn(true);
       replaceOutgoingTracks(localStreamRef.current);
       sendWs({ type: 'live:state', roomId: room.id, audio: micOn, video: camOn, screen: true });
-    } catch {
-      // User cancelled screen share picker.
+    } catch (err) {
+      const errName = (err as Error)?.name;
+      if (errName !== 'AbortError' && errName !== 'NotAllowedError') {
+        setMediaError('Screen sharing is unavailable on this browser or device.');
+      }
     }
+  };
+
+  const toggleWhiteboard = (nextOpen: boolean) => {
+    setWhiteboardOpen(nextOpen);
+    sendWs({ type: 'wb:toggle', roomId: room.id, open: nextOpen });
+  };
+
+  const loadYoutubeId = (id: string) => {
+    watchTimeRef.current = 0;
+    setWatchTime(0);
+    pendingSyncRef.current = { playing: true, time: 0 };
+    setWatchVideoId(id);
+    setWatchPlaying(true);
+    setWhiteboardOpen(false);
+    sendWs({
+      type: 'watch:sync',
+      roomId: room.id,
+      sync: { action: 'load', videoId: id, time: 0, updatedAt: Date.now() },
+    });
   };
 
   const sendBubble = (text: string, emoji?: string) => {
     const clean = text.trim();
     if (!clean && !emoji) return;
+    if (!emoji && isWatchParty) {
+      const ytId = youtubeVideoId(clean);
+      if (ytId) {
+        loadYoutubeId(ytId);
+      }
+    }
     bubbleCounterRef.current += 1;
     const bubble: LiveBubbleItem = {
       id: `b-${bubbleCounterRef.current}-${user.id}`,
@@ -663,16 +931,8 @@ export default function LiveRoomWorkspace({
     event.preventDefault();
     const id = youtubeVideoId(youtubeUrlInput);
     if (!id) return;
-    watchTimeRef.current = 0;
-    pendingSyncRef.current = { playing: true, time: 0 };
-    setWatchVideoId(id);
-    setWatchPlaying(true);
     setYoutubeUrlInput('');
-    sendWs({
-      type: 'watch:sync',
-      roomId: room.id,
-      sync: { action: 'load', videoId: id, time: 0, updatedAt: Date.now() },
-    });
+    loadYoutubeId(id);
   };
 
   const activeScreenPeer = peers.find(p => p.screen && remoteStreams[p.socketId]);
@@ -702,18 +962,398 @@ export default function LiveRoomWorkspace({
 
   return (
     <section className="relative flex flex-1 flex-col overflow-hidden bg-[var(--background)]">
-      {/* Minimal Top-Left Gear Control */}
-      <div className="pointer-events-none absolute left-2.5 top-2.5 z-30 flex items-center gap-2 sm:left-3.5 sm:top-3">
-        <div className="pointer-events-auto relative">
+      {watchStatusNote && (
+        <div className="pointer-events-none absolute right-3 top-2.5 z-20">
+          <span className="ios-glass-pill rounded-full px-2.5 py-1 text-[10px] font-medium text-[var(--gz-muted)]">
+            {watchStatusNote}
+          </span>
+        </div>
+      )}
+
+      {mediaError && (
+        <div className="border-b border-rose-500/20 bg-rose-500/10 px-4 py-1.5 text-[11px] text-rose-200">
+          {mediaError}
+        </div>
+      )}
+
+      {/* Main Live Stage */}
+      <div className="relative flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 sm:p-4">
+        {/* Floating Ephemeral Reaction/Chat Bubbles Overlay */}
+        <div className="pointer-events-none fixed bottom-24 right-4 z-30 flex max-w-[260px] flex-col items-end gap-2 sm:right-6">
+          {bubbles.map(bubble => (
+            <div
+              key={bubble.id}
+              className="live-ephemeral-bubble rounded-2xl border border-[var(--gz-accent-border)] bg-[var(--gz-surface)] px-3 py-1.5 text-xs text-[var(--foreground)] shadow-lg"
+            >
+              <span className="mr-1.5 text-[10px] font-semibold text-[var(--gz-accent-3)]">{bubble.senderUsername}:</span>
+              <span>{bubble.text}</span>
+            </div>
+          ))}
+        </div>
+
+        {/* 2-Person Spotlight Effect Pulse */}
+        {spotlightEffect && (
+          <div className="pointer-events-none absolute inset-0 z-20 grid place-items-center">
+            <span className="animate-ping text-5xl opacity-80">{spotlightEffect}</span>
+          </div>
+        )}
+
+        {isWatchParty ? (
+          <div className="grid items-start gap-3 lg:grid-cols-[1fr_240px]">
+            {/* 16:9 Stage: Screen Share / Whiteboard / Synced YouTube */}
+            <div className="flex flex-col overflow-hidden rounded-2xl border border-[var(--gz-border)] bg-[var(--gz-surface)]">
+              <form onSubmit={handleLoadYoutube} className="border-b border-[var(--gz-border)] px-2.5 py-2">
+                <input
+                  value={youtubeUrlInput}
+                  onChange={e => {
+                    const val = e.target.value;
+                    const parsedId = youtubeVideoId(val);
+                    if (parsedId) {
+                      setYoutubeUrlInput('');
+                      loadYoutubeId(parsedId);
+                    } else {
+                      setYoutubeUrlInput(val);
+                    }
+                  }}
+                  placeholder="Paste YouTube link to auto-sync…"
+                  className="no-inner-focus gz-accent-ring h-8 w-full rounded-lg border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-2.5 text-xs text-[var(--foreground)] outline-none placeholder:text-[var(--gz-muted)]"
+                />
+              </form>
+
+              <div className="relative aspect-video w-full bg-black">
+                {whiteboardOpen ? (
+                  <CollaborativeWhiteboard
+                    incomingEvents={wbEvents}
+                    participants={participantTiles.map(tile => {
+                      const contact = contactById.get(tile.userId);
+                      return {
+                        id: tile.key,
+                        username: tile.username,
+                        profileImage: tile.isSelf ? user.profileImage : contact?.profileImage,
+                        gender: tile.isSelf ? user.gender : contact?.gender,
+                      };
+                    })}
+                    onEmitEvent={evt => {
+                      sendWs({ type: 'wb:event', roomId: room.id, event: evt });
+                    }}
+                    onClose={() => toggleWhiteboard(false)}
+                  />
+                ) : screenStream || activeScreenPeer ? (
+                  <VideoStreamView
+                    stream={screenStream || (activeScreenPeer ? remoteStreams[activeScreenPeer.socketId] : null)}
+                    muted={Boolean(screenStream)}
+                    className="object-contain bg-black"
+                  />
+                ) : (
+                  <iframe
+                    ref={ytIframeRef}
+                    title="Watch Party Synchronized YouTube"
+                    src={`https://www.youtube.com/embed/${watchVideoId}?enablejsapi=1&autoplay=1&controls=0&disablekb=1&modestbranding=1&rel=0&playsinline=1`}
+                    onLoad={() => {
+                      ytIframeRef.current?.contentWindow?.postMessage(
+                        JSON.stringify({ event: 'listening', id: 'goszip-watch' }),
+                        '*'
+                      );
+                    }}
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    className="pointer-events-none absolute inset-0 h-full w-full border-0"
+                  />
+                )}
+              </div>
+
+              {!whiteboardOpen && !screenStream && !activeScreenPeer && (
+                <div className="flex items-center gap-2 border-t border-[var(--gz-border)] bg-[var(--gz-surface)] px-2.5 py-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const nextPlaying = !watchPlaying;
+                      const currentTime = watchTimeRef.current;
+                      setWatchPlaying(nextPlaying);
+                      if (nextPlaying) {
+                        if (currentTime > 0) sendYtCommand('seekTo', [currentTime, true]);
+                        sendYtCommand('playVideo');
+                      } else {
+                        sendYtCommand('pauseVideo');
+                      }
+                      sendWs({
+                        type: 'watch:sync',
+                        roomId: room.id,
+                        sync: {
+                          action: nextPlaying ? 'play' : 'pause',
+                          videoId: watchVideoId,
+                          time: currentTime,
+                          updatedAt: Date.now(),
+                        },
+                      });
+                    }}
+                    aria-label={watchPlaying ? 'Pause video' : 'Play video'}
+                    title={watchPlaying ? 'Pause for everyone' : 'Play for everyone'}
+                    className="ios-send-btn grid h-7 w-7 shrink-0 place-items-center rounded-lg text-white"
+                  >
+                    {watchPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const nextTime = Math.min(watchDuration || watchTimeRef.current + 15, watchTimeRef.current + 15);
+                      watchTimeRef.current = nextTime;
+                      setWatchTime(nextTime);
+                      sendYtCommand('seekTo', [nextTime, true]);
+                      sendYtCommand('playVideo');
+                      setWatchPlaying(true);
+                      sendWs({
+                        type: 'watch:sync',
+                        roomId: room.id,
+                        sync: {
+                          action: 'play',
+                          videoId: watchVideoId,
+                          time: nextTime,
+                          updatedAt: Date.now(),
+                        },
+                      });
+                    }}
+                    aria-label="Skip forward 15 seconds"
+                    title="Skip +15s for everyone"
+                    className="grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-[var(--gz-border)] bg-[var(--gz-surface-2)] text-[var(--foreground)] hover:bg-[var(--gz-surface-hover)]"
+                  >
+                    <SkipForward className="h-3.5 w-3.5" />
+                  </button>
+
+                  <input
+                    type="range"
+                    min={0}
+                    max={Math.max(1, Math.floor(watchDuration || 100))}
+                    value={Math.min(Math.floor(watchTime), Math.max(1, Math.floor(watchDuration || 100)))}
+                    onChange={e => {
+                      const nextTime = Number(e.target.value);
+                      watchTimeRef.current = nextTime;
+                      setWatchTime(nextTime);
+                      sendYtCommand('seekTo', [nextTime, true]);
+                      sendWs({
+                        type: 'watch:sync',
+                        roomId: room.id,
+                        sync: {
+                          action: watchPlaying ? 'play' : 'pause',
+                          videoId: watchVideoId,
+                          time: nextTime,
+                          updatedAt: Date.now(),
+                        },
+                      });
+                    }}
+                    aria-label="Video progress"
+                    className="h-1.5 min-w-0 flex-1 cursor-pointer accent-[var(--gz-accent-1)]"
+                  />
+
+                  <span className="shrink-0 text-[10px] tabular-nums text-[var(--gz-muted)]">
+                    {`${Math.floor(watchTime / 60)}:${String(Math.floor(watchTime % 60)).padStart(2, '0')}`}
+                    {watchDuration > 0
+                      ? ` / ${Math.floor(watchDuration / 60)}:${String(Math.floor(watchDuration % 60)).padStart(2, '0')}`
+                      : ''}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {/* Participant Tiles Column */}
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-1 lg:content-start">
+              {participantTiles.map(tile => {
+                const contact = contactById.get(tile.userId);
+                return (
+                  <div
+                    key={tile.key}
+                    className={`relative overflow-hidden rounded-2xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] ${ASPECT_CLASSES[aspectRatio]}`}
+                  >
+                    {tile.video && tile.stream ? (
+                      <VideoStreamView stream={tile.stream} muted={tile.isSelf} mirror={tile.isSelf} />
+                    ) : (
+                      <>
+                        {!tile.isSelf && tile.stream && <AudioStreamView stream={tile.stream} />}
+                        <div className="grid h-full w-full place-items-center bg-[var(--gz-surface-2)]">
+                          <UserAvatar
+                            username={tile.username}
+                            src={tile.isSelf ? user.profileImage : contact?.profileImage}
+                            gender={tile.isSelf ? user.gender : contact?.gender}
+                            size="md"
+                          />
+                        </div>
+                      </>
+                    )}
+                    <div className="absolute inset-x-2 bottom-2 flex items-center justify-between rounded-lg bg-black/60 px-2 py-1 text-[10px] text-white">
+                      <span className="truncate font-medium">{tile.username}</span>
+                      {!tile.audio && <MicOff className="h-3 w-3 text-rose-400" />}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ) : whiteboardOpen ? (
+          <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[1fr_280px]">
+            <CollaborativeWhiteboard
+              incomingEvents={wbEvents}
+              participants={participantTiles.map(tile => {
+                const contact = contactById.get(tile.userId);
+                return {
+                  id: tile.key,
+                  username: tile.username,
+                  profileImage: tile.isSelf ? user.profileImage : contact?.profileImage,
+                  gender: tile.isSelf ? user.gender : contact?.gender,
+                };
+              })}
+              onEmitEvent={evt => {
+                sendWs({ type: 'wb:event', roomId: room.id, event: evt });
+              }}
+              onClose={() => toggleWhiteboard(false)}
+            />
+            <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-1 lg:content-start">
+              {participantTiles.map(tile => {
+                const contact = contactById.get(tile.userId);
+                return (
+                  <div
+                    key={tile.key}
+                    className={`relative overflow-hidden rounded-2xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] ${
+                      isVoiceOnly ? 'aspect-[4/3]' : ASPECT_CLASSES[aspectRatio]
+                    }`}
+                  >
+                    {!isVoiceOnly && tile.video && tile.stream ? (
+                      <VideoStreamView stream={tile.stream} muted={tile.isSelf} mirror={tile.isSelf} />
+                    ) : (
+                      <>
+                        {!tile.isSelf && tile.stream && <AudioStreamView stream={tile.stream} />}
+                        <div className="grid h-full w-full place-items-center">
+                          <UserAvatar
+                            username={tile.username}
+                            src={tile.isSelf ? user.profileImage : contact?.profileImage}
+                            gender={tile.isSelf ? user.gender : contact?.gender}
+                            size="md"
+                          />
+                        </div>
+                      </>
+                    )}
+                    <div className="absolute inset-x-2 bottom-2 flex items-center justify-between rounded-lg bg-black/60 px-2 py-1 text-[10px] text-white">
+                      <span className="truncate font-medium">{tile.username}</span>
+                      {!tile.audio && <MicOff className="h-3 w-3 text-rose-400" />}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ) : isVoiceOnly ? (
+          <div className="grid flex-1 place-items-center">
+            <div className="grid w-full max-w-2xl grid-cols-2 gap-4 sm:grid-cols-3">
+              {participantTiles.map(tile => {
+                const contact = contactById.get(tile.userId);
+                return (
+                  <div
+                    key={tile.key}
+                    className="flex flex-col items-center gap-3 rounded-3xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] p-5 text-center"
+                  >
+                    <div className={`rounded-full p-1 ${tile.audio ? 'ring-2 ring-[var(--gz-accent-1)]' : 'opacity-65'}`}>
+                      <UserAvatar
+                        username={tile.username}
+                        src={tile.isSelf ? user.profileImage : contact?.profileImage}
+                        gender={tile.isSelf ? user.gender : contact?.gender}
+                        size="lg"
+                      />
+                    </div>
+                    {!tile.isSelf && tile.stream && (
+                      <audio
+                        autoPlay
+                        ref={el => {
+                          if (el && el.srcObject !== tile.stream) el.srcObject = tile.stream;
+                        }}
+                      />
+                    )}
+                    <div>
+                      <p className="text-xs font-semibold text-[#f3edf8]">{tile.username}</p>
+                      <p className="mt-0.5 text-[10px] text-[#a79ab6]">{tile.audio ? 'Speaking / Live' : 'Muted'}</p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ) : (
+          /* Video Room (Screen Share Stage + 2-Person Spotlight or Adaptive Grid) */
+          <div className="flex flex-1 flex-col gap-3">
+            {(screenStream || activeScreenPeer) && (
+              <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-[var(--gz-accent-border)] bg-black">
+                <VideoStreamView
+                  stream={screenStream || (activeScreenPeer ? remoteStreams[activeScreenPeer.socketId] : null)}
+                  muted={Boolean(screenStream)}
+                  className="object-contain bg-black"
+                />
+              </div>
+            )}
+            <div
+              className={`grid flex-1 gap-3 ${
+                isTwoPersonSpotlight
+                  ? 'grid-cols-1 items-center sm:grid-cols-2'
+                  : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3'
+              }`}
+            >
+              {participantTiles.map(tile => {
+                const contact = contactById.get(tile.userId);
+                return (
+                  <div
+                    key={tile.key}
+                    className={`relative overflow-hidden rounded-3xl border ${
+                      isTwoPersonSpotlight
+                        ? 'border-[var(--gz-accent-border)] bg-[var(--gz-surface-2)] shadow-[0_0_24px_var(--gz-accent-glow)]'
+                        : 'border-[var(--gz-border)] bg-[var(--gz-surface)]'
+                    } ${ASPECT_CLASSES[aspectRatio]}`}
+                  >
+                    {tile.video && tile.stream ? (
+                      <VideoStreamView stream={tile.stream} muted={tile.isSelf} mirror={tile.isSelf} />
+                    ) : (
+                      <>
+                        {!tile.isSelf && tile.stream && <AudioStreamView stream={tile.stream} />}
+                        <div className="grid h-full w-full place-items-center bg-[var(--gz-surface-2)]">
+                          <UserAvatar
+                            username={tile.username}
+                            src={tile.isSelf ? user.profileImage : contact?.profileImage}
+                            gender={tile.isSelf ? user.gender : contact?.gender}
+                            size="lg"
+                          />
+                        </div>
+                      </>
+                    )}
+                    <div className="absolute inset-x-3 bottom-3 flex items-center justify-between rounded-xl bg-black/65 px-3 py-1.5 text-xs text-white">
+                      <span className="flex items-center gap-1.5 truncate font-medium">
+                        <Users className="h-3 w-3 text-[var(--gz-accent-3)]" />
+                        {tile.username}
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        {!tile.audio && <MicOff className="h-3.5 w-3.5 text-rose-400" />}
+                        {!tile.video && <CameraOff className="h-3.5 w-3.5 text-[var(--gz-accent-3)]" />}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Compact Live Controls (Gear + Mic + Cam) & Full-Width Message Input */}
+      <footer className="relative flex items-center gap-2 border-t border-[var(--gz-border)] bg-[var(--gz-surface)] px-2.5 py-2 sm:px-4">
+        <div className="relative flex shrink-0 items-center gap-1.5">
           <button
             type="button"
             onClick={() => setGearMenuOpen(open => !open)}
             aria-label="Room menu"
             aria-expanded={gearMenuOpen}
             title="Room controls, joined users & navigation"
-            className="ios-glass-pill grid h-9 w-9 place-items-center rounded-full text-[var(--foreground)] transition-colors hover:text-[var(--gz-accent-3)]"
+            className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl border transition-colors ${
+              gearMenuOpen
+                ? 'border-[var(--gz-accent-1)] bg-[var(--gz-accent-soft-2)] text-[var(--gz-accent-3)]'
+                : 'border-[var(--gz-border)] bg-[var(--gz-surface-2)] text-[var(--foreground)] hover:bg-[var(--gz-surface-hover)]'
+            }`}
           >
-            <Settings className={`h-4 w-4 transition-transform duration-200 ${gearMenuOpen ? 'rotate-45 text-[var(--gz-accent-3)]' : ''}`} />
+            <Settings className={`h-4 w-4 transition-transform duration-200 ${gearMenuOpen ? 'rotate-45' : ''}`} />
           </button>
 
           {gearMenuOpen && (
@@ -727,9 +1367,8 @@ export default function LiveRoomWorkspace({
               <div
                 role="menu"
                 aria-label="Room controls"
-                className="ios-glass-popover absolute left-0 top-11 z-30 w-64 space-y-3 rounded-2xl p-3 shadow-2xl"
+                className="ios-glass-popover absolute bottom-12 left-0 z-30 w-64 space-y-3 rounded-2xl p-3 shadow-2xl"
               >
-                {/* Joined Users */}
                 <div>
                   <p className="mb-1.5 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-400">
                     <Users className="h-3 w-3" />
@@ -757,7 +1396,6 @@ export default function LiveRoomWorkspace({
                   </div>
                 </div>
 
-                {/* Aspect Ratio */}
                 {!isVoiceOnly && (
                   <div>
                     <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--gz-muted)]">
@@ -782,12 +1420,11 @@ export default function LiveRoomWorkspace({
                   </div>
                 )}
 
-                {/* Quick Actions */}
                 <div className="space-y-1.5 border-t border-[var(--gz-border)] pt-2.5">
                   <button
                     type="button"
                     onClick={() => {
-                      setWhiteboardOpen(current => !current);
+                      toggleWhiteboard(!whiteboardOpen);
                       setGearMenuOpen(false);
                     }}
                     className={`flex w-full items-center gap-2 rounded-xl border px-2.5 py-2 text-xs font-medium transition-colors ${
@@ -867,320 +1504,19 @@ export default function LiveRoomWorkspace({
               </div>
             </>
           )}
-        </div>
 
-        {watchStatusNote && (
-          <span className="ios-glass-pill rounded-full px-2.5 py-1 text-[10px] font-medium text-[var(--gz-muted)]">
-            {watchStatusNote}
-          </span>
-        )}
-      </div>
-
-      {mediaError && (
-        <div className="border-b border-rose-500/20 bg-rose-500/10 px-4 py-1.5 pl-14 text-[11px] text-rose-200">
-          {mediaError}
-        </div>
-      )}
-
-      {/* Main Live Stage */}
-      <div className="relative flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 pb-3 pt-14 sm:px-4 sm:pb-4">
-        {/* Floating Ephemeral Reaction/Chat Bubbles Overlay */}
-        <div className="pointer-events-none fixed bottom-24 right-4 z-30 flex max-w-[260px] flex-col items-end gap-2 sm:right-6">
-          {bubbles.map(bubble => (
-            <div
-              key={bubble.id}
-              className="live-ephemeral-bubble rounded-2xl border border-[var(--gz-accent-border)] bg-[var(--gz-surface)] px-3 py-1.5 text-xs text-[var(--foreground)] shadow-lg"
-            >
-              <span className="mr-1.5 text-[10px] font-semibold text-[var(--gz-accent-3)]">{bubble.senderUsername}:</span>
-              <span>{bubble.text}</span>
-            </div>
-          ))}
-        </div>
-
-        {/* 2-Person Spotlight Effect Pulse */}
-        {spotlightEffect && (
-          <div className="pointer-events-none absolute inset-0 z-20 grid place-items-center">
-            <span className="animate-ping text-5xl opacity-80">{spotlightEffect}</span>
-          </div>
-        )}
-
-        {isWatchParty ? (
-          <div className="grid items-start gap-3 lg:grid-cols-[1fr_240px]">
-            {/* 16:9 Stage: Screen Share / Whiteboard / Synced YouTube */}
-            <div className="flex flex-col overflow-hidden rounded-2xl border border-[var(--gz-border)] bg-[var(--gz-surface)]">
-              <div className="flex items-center gap-1.5 border-b border-[var(--gz-border)] px-2.5 py-2">
-                <form onSubmit={handleLoadYoutube} className="flex min-w-0 flex-1 items-center gap-1.5">
-                  <input
-                    value={youtubeUrlInput}
-                    onChange={e => setYoutubeUrlInput(e.target.value)}
-                    placeholder="Paste YouTube link…"
-                    className="no-inner-focus gz-accent-ring h-8 min-w-0 flex-1 rounded-lg border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-2.5 text-xs text-[var(--foreground)] outline-none placeholder:text-[var(--gz-muted)]"
-                  />
-                  <button
-                    type="submit"
-                    className="ios-send-btn h-8 shrink-0 rounded-lg px-2.5 text-[11px] font-semibold text-white"
-                  >
-                    Sync
-                  </button>
-                </form>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const nextPlaying = !watchPlaying;
-                    const currentTime = watchTimeRef.current;
-                    setWatchPlaying(nextPlaying);
-                    if (nextPlaying) {
-                      if (currentTime > 0) sendYtCommand('seekTo', [currentTime, true]);
-                      sendYtCommand('playVideo');
-                    } else {
-                      sendYtCommand('pauseVideo');
-                    }
-                    sendWs({
-                      type: 'watch:sync',
-                      roomId: room.id,
-                      sync: {
-                        action: nextPlaying ? 'play' : 'pause',
-                        videoId: watchVideoId,
-                        time: currentTime,
-                        updatedAt: Date.now(),
-                      },
-                    });
-                  }}
-                  className="h-8 shrink-0 rounded-lg border border-[var(--gz-border-strong)] bg-[var(--gz-surface-2)] px-2.5 text-[11px] font-semibold text-[var(--foreground)] hover:bg-[var(--gz-surface-hover)]"
-                >
-                  {watchPlaying ? 'Pause' : 'Play'}
-                </button>
-              </div>
-
-              <div className="relative aspect-video w-full bg-black">
-                {whiteboardOpen ? (
-                  <CollaborativeWhiteboard
-                    incomingEvents={wbEvents}
-                    participants={participantTiles.map(tile => {
-                      const contact = contactById.get(tile.userId);
-                      return {
-                        id: tile.key,
-                        username: tile.username,
-                        profileImage: tile.isSelf ? user.profileImage : contact?.profileImage,
-                        gender: tile.isSelf ? user.gender : contact?.gender,
-                      };
-                    })}
-                    onEmitEvent={evt => {
-                      sendWs({ type: 'wb:event', roomId: room.id, event: evt });
-                    }}
-                    onClose={() => setWhiteboardOpen(false)}
-                  />
-                ) : screenStream || activeScreenPeer ? (
-                  <VideoStreamView
-                    stream={screenStream || (activeScreenPeer ? remoteStreams[activeScreenPeer.socketId] : null)}
-                    muted={Boolean(screenStream)}
-                    className="object-contain bg-black"
-                  />
-                ) : (
-                  <iframe
-                    ref={ytIframeRef}
-                    title="Watch Party Synchronized YouTube"
-                    src={`https://www.youtube.com/embed/${watchVideoId}?enablejsapi=1&autoplay=1&controls=0&disablekb=1&modestbranding=1&rel=0&playsinline=1`}
-                    onLoad={() => {
-                      ytIframeRef.current?.contentWindow?.postMessage(
-                        JSON.stringify({ event: 'listening', id: 'goszip-watch' }),
-                        '*'
-                      );
-                    }}
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                    className="pointer-events-none absolute inset-0 h-full w-full border-0"
-                  />
-                )}
-              </div>
-            </div>
-
-            {/* Participant Tiles Column */}
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-1 lg:content-start">
-              {participantTiles.map(tile => {
-                const contact = contactById.get(tile.userId);
-                return (
-                  <div
-                    key={tile.key}
-                    className={`relative overflow-hidden rounded-2xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] ${ASPECT_CLASSES[aspectRatio]}`}
-                  >
-                    {tile.video && tile.stream ? (
-                      <VideoStreamView stream={tile.stream} muted={tile.isSelf} mirror={tile.isSelf} />
-                    ) : (
-                      <>
-                        {!tile.isSelf && tile.stream && <AudioStreamView stream={tile.stream} />}
-                        <div className="grid h-full w-full place-items-center bg-[var(--gz-surface-2)]">
-                          <UserAvatar
-                            username={tile.username}
-                            src={tile.isSelf ? user.profileImage : contact?.profileImage}
-                            gender={tile.isSelf ? user.gender : contact?.gender}
-                            size="md"
-                          />
-                        </div>
-                      </>
-                    )}
-                    <div className="absolute inset-x-2 bottom-2 flex items-center justify-between rounded-lg bg-black/60 px-2 py-1 text-[10px] text-white">
-                      <span className="truncate font-medium">{tile.username}</span>
-                      {!tile.audio && <MicOff className="h-3 w-3 text-rose-400" />}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        ) : whiteboardOpen ? (
-          <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[1fr_280px]">
-            <CollaborativeWhiteboard
-              incomingEvents={wbEvents}
-              participants={participantTiles.map(tile => {
-                const contact = contactById.get(tile.userId);
-                return {
-                  id: tile.key,
-                  username: tile.username,
-                  profileImage: tile.isSelf ? user.profileImage : contact?.profileImage,
-                  gender: tile.isSelf ? user.gender : contact?.gender,
-                };
-              })}
-              onEmitEvent={evt => {
-                sendWs({ type: 'wb:event', roomId: room.id, event: evt });
-              }}
-              onClose={() => setWhiteboardOpen(false)}
-            />
-            <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-1 lg:content-start">
-              {participantTiles.map(tile => {
-                const contact = contactById.get(tile.userId);
-                return (
-                  <div
-                    key={tile.key}
-                    className={`relative overflow-hidden rounded-2xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] ${
-                      isVoiceOnly ? 'aspect-[4/3]' : ASPECT_CLASSES[aspectRatio]
-                    }`}
-                  >
-                    {!isVoiceOnly && tile.video && tile.stream ? (
-                      <VideoStreamView stream={tile.stream} muted={tile.isSelf} mirror={tile.isSelf} />
-                    ) : (
-                      <>
-                        {!tile.isSelf && tile.stream && <AudioStreamView stream={tile.stream} />}
-                        <div className="grid h-full w-full place-items-center">
-                          <UserAvatar
-                            username={tile.username}
-                            src={tile.isSelf ? user.profileImage : contact?.profileImage}
-                            gender={tile.isSelf ? user.gender : contact?.gender}
-                            size="md"
-                          />
-                        </div>
-                      </>
-                    )}
-                    <div className="absolute inset-x-2 bottom-2 flex items-center justify-between rounded-lg bg-black/60 px-2 py-1 text-[10px] text-white">
-                      <span className="truncate font-medium">{tile.username}</span>
-                      {!tile.audio && <MicOff className="h-3 w-3 text-rose-400" />}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        ) : isVoiceOnly ? (
-          <div className="grid flex-1 place-items-center">
-            <div className="grid w-full max-w-2xl grid-cols-2 gap-4 sm:grid-cols-3">
-              {participantTiles.map(tile => {
-                const contact = contactById.get(tile.userId);
-                return (
-                  <div
-                    key={tile.key}
-                    className="flex flex-col items-center gap-3 rounded-3xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] p-5 text-center"
-                  >
-                    <div className={`rounded-full p-1 ${tile.audio ? 'ring-2 ring-[var(--gz-accent-1)]' : 'opacity-65'}`}>
-                      <UserAvatar
-                        username={tile.username}
-                        src={tile.isSelf ? user.profileImage : contact?.profileImage}
-                        gender={tile.isSelf ? user.gender : contact?.gender}
-                        size="lg"
-                      />
-                    </div>
-                    {!tile.isSelf && tile.stream && (
-                      <audio
-                        autoPlay
-                        ref={el => {
-                          if (el && el.srcObject !== tile.stream) el.srcObject = tile.stream;
-                        }}
-                      />
-                    )}
-                    <div>
-                      <p className="text-xs font-semibold text-[#f3edf8]">{tile.username}</p>
-                      <p className="mt-0.5 text-[10px] text-[#a79ab6]">{tile.audio ? 'Speaking / Live' : 'Muted'}</p>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        ) : (
-          /* Video Room (2-Person Spotlight or Adaptive Grid) */
-          <div
-            className={`grid flex-1 gap-3 ${
-              isTwoPersonSpotlight
-                ? 'grid-cols-1 items-center sm:grid-cols-2'
-                : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3'
-            }`}
-          >
-            {participantTiles.map(tile => {
-              const contact = contactById.get(tile.userId);
-              return (
-                <div
-                  key={tile.key}
-                  className={`relative overflow-hidden rounded-3xl border ${
-                    isTwoPersonSpotlight
-                      ? 'border-[var(--gz-accent-border)] bg-[var(--gz-surface-2)] shadow-[0_0_24px_var(--gz-accent-glow)]'
-                      : 'border-[var(--gz-border)] bg-[var(--gz-surface)]'
-                  } ${ASPECT_CLASSES[aspectRatio]}`}
-                >
-                  {tile.video && tile.stream ? (
-                    <VideoStreamView stream={tile.stream} muted={tile.isSelf} mirror={tile.isSelf} />
-                  ) : (
-                    <>
-                      {!tile.isSelf && tile.stream && <AudioStreamView stream={tile.stream} />}
-                      <div className="grid h-full w-full place-items-center bg-[var(--gz-surface-2)]">
-                        <UserAvatar
-                          username={tile.username}
-                          src={tile.isSelf ? user.profileImage : contact?.profileImage}
-                          gender={tile.isSelf ? user.gender : contact?.gender}
-                          size="lg"
-                        />
-                      </div>
-                    </>
-                  )}
-                  <div className="absolute inset-x-3 bottom-3 flex items-center justify-between rounded-xl bg-black/65 px-3 py-1.5 text-xs text-white">
-                    <span className="flex items-center gap-1.5 truncate font-medium">
-                      <Users className="h-3 w-3 text-[var(--gz-accent-3)]" />
-                      {tile.username}
-                    </span>
-                    <span className="flex items-center gap-1.5">
-                      {!tile.audio && <MicOff className="h-3.5 w-3.5 text-rose-400" />}
-                      {!tile.video && <CameraOff className="h-3.5 w-3.5 text-[var(--gz-accent-3)]" />}
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-
-      {/* Compact Live Controls & Ephemeral Bubble Input */}
-      <footer className="flex items-center justify-between gap-2 border-t border-[var(--gz-border)] bg-[var(--gz-surface)] px-2.5 py-2 sm:px-4">
-        <div className="flex shrink-0 items-center gap-1.5">
           <button
             type="button"
             onClick={toggleMic}
             aria-label={micOn ? 'Mute mic' : 'Unmute mic'}
-            className={`inline-flex h-8 items-center gap-1 rounded-xl border px-2.5 text-[11px] font-semibold transition-colors ${
+            title={micOn ? 'Mute mic' : 'Unmute mic'}
+            className={`grid h-9 w-9 place-items-center rounded-xl border transition-colors ${
               micOn
-                ? 'border-white/15 bg-white/[.06] text-[#eceff8]'
+                ? 'border-[var(--gz-border)] bg-[var(--gz-surface-2)] text-[var(--foreground)] hover:bg-[var(--gz-surface-hover)]'
                 : 'border-rose-500/45 bg-rose-500/20 text-rose-300'
             }`}
           >
-            {micOn ? <Mic className="h-3.5 w-3.5" /> : <MicOff className="h-3.5 w-3.5" />}
-            <span className="hidden md:inline">{micOn ? 'Mic' : 'Muted'}</span>
+            {micOn ? <Mic className="h-4 w-4" /> : <MicOff className="h-4 w-4" />}
           </button>
 
           {!isVoiceOnly && (
@@ -1189,72 +1525,72 @@ export default function LiveRoomWorkspace({
                 type="button"
                 onClick={() => void toggleCam()}
                 aria-label={camOn ? 'Turn camera off' : 'Turn camera on'}
-                className={`inline-flex h-8 items-center gap-1 rounded-xl border px-2.5 text-[11px] font-semibold transition-colors ${
+                title={camOn ? 'Turn camera off' : 'Turn camera on'}
+                className={`grid h-9 w-9 place-items-center rounded-xl border transition-colors ${
                   camOn
-                    ? 'border-[var(--gz-border-strong)] bg-[var(--gz-surface-2)] text-[var(--foreground)]'
+                    ? 'border-[var(--gz-border)] bg-[var(--gz-surface-2)] text-[var(--foreground)] hover:bg-[var(--gz-surface-hover)]'
                     : 'border-[var(--gz-accent-border)] bg-[var(--gz-accent-soft)] text-[var(--gz-accent-3)]'
                 }`}
               >
-                {camOn ? <Camera className="h-3.5 w-3.5" /> : <CameraOff className="h-3.5 w-3.5" />}
-                <span className="hidden md:inline">{camOn ? 'Cam' : 'Off'}</span>
+                {camOn ? <Camera className="h-4 w-4" /> : <CameraOff className="h-4 w-4" />}
               </button>
 
               <button
                 type="button"
                 onClick={() => void toggleScreenShare()}
                 aria-label={screenOn ? 'Stop screen share' : 'Share screen'}
-                className={`inline-flex h-8 items-center gap-1 rounded-xl border px-2.5 text-[11px] font-semibold transition-colors ${
+                title={screenOn ? 'Stop screen share' : 'Share screen'}
+                className={`grid h-9 w-9 place-items-center rounded-xl border transition-colors ${
                   screenOn
                     ? 'border-[var(--gz-accent-1)] bg-[var(--gz-accent-soft-2)] text-[var(--gz-accent-3)]'
-                    : 'border-[var(--gz-border-strong)] bg-[var(--gz-surface-2)] text-[var(--gz-muted)]'
+                    : 'border-[var(--gz-border)] bg-[var(--gz-surface-2)] text-[var(--gz-muted)] hover:bg-[var(--gz-surface-hover)]'
                 }`}
               >
-                <MonitorUp className="h-3.5 w-3.5" />
-                <span className="hidden md:inline">{screenOn ? 'Stop' : 'Screen'}</span>
+                <MonitorUp className="h-4 w-4" />
               </button>
             </>
           )}
         </div>
 
-        {/* Ephemeral Reaction & Bubble Message Input */}
-        <div className="flex min-w-0 flex-1 items-center justify-end gap-1.5">
-          <div className="hidden items-center gap-1 lg:flex">
+        {/* Full-Width Ephemeral Bubble Message Input */}
+        <div className="flex min-w-0 flex-1 items-center gap-1.5">
+          <form
+            onSubmit={e => {
+              e.preventDefault();
+              sendBubble(bubbleDraft);
+            }}
+            className="gz-accent-ring flex h-9 min-w-0 flex-1 items-center gap-1.5 rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-3 transition-colors"
+          >
+            <input
+              value={bubbleDraft}
+              onChange={e => setBubbleDraft(e.target.value)}
+              placeholder={isWatchParty ? 'Message or paste YouTube link…' : 'Say something…'}
+              maxLength={200}
+              className="no-inner-focus min-w-0 flex-1 !bg-transparent text-xs text-[var(--foreground)] outline-none placeholder:text-[var(--gz-muted)]"
+            />
+            <button
+              type="submit"
+              disabled={!bubbleDraft.trim()}
+              className="ios-send-btn grid h-7 w-7 shrink-0 place-items-center rounded-lg text-white disabled:opacity-40"
+              aria-label="Send live bubble"
+            >
+              <Send className="h-3.5 w-3.5" />
+            </button>
+          </form>
+
+          <div className="hidden items-center gap-1 xl:flex">
             {REACTION_EMOJIS.map(emoji => (
               <button
                 key={emoji}
                 type="button"
                 onClick={() => sendBubble(emoji, emoji)}
-                className="grid h-8 w-8 place-items-center rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] text-xs transition-colors hover:border-[var(--gz-accent-border)] hover:bg-[var(--gz-accent-soft)]"
+                className="grid h-9 w-9 place-items-center rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] text-xs transition-colors hover:border-[var(--gz-accent-border)] hover:bg-[var(--gz-accent-soft)]"
                 title={`Send ${emoji} reaction`}
               >
                 {emoji}
               </button>
             ))}
           </div>
-
-          <form
-            onSubmit={e => {
-              e.preventDefault();
-              sendBubble(bubbleDraft);
-            }}
-            className="gz-accent-ring flex h-8 min-w-0 max-w-[260px] flex-1 items-center gap-1.5 rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-2.5 transition-colors"
-          >
-            <input
-              value={bubbleDraft}
-              onChange={e => setBubbleDraft(e.target.value)}
-              placeholder="Say something…"
-              maxLength={120}
-              className="no-inner-focus min-w-0 flex-1 !bg-transparent text-xs text-[var(--foreground)] outline-none placeholder:text-[var(--gz-muted)]"
-            />
-            <button
-              type="submit"
-              disabled={!bubbleDraft.trim()}
-              className="ios-send-btn grid h-6 w-6 shrink-0 place-items-center rounded-lg text-white disabled:opacity-40"
-              aria-label="Send live bubble"
-            >
-              <Send className="h-3 w-3" />
-            </button>
-          </form>
         </div>
       </footer>
     </section>

@@ -274,7 +274,73 @@ export default function LiveStudioClient({
     };
   }, [roomCode, token, user?.id]);
 
-  // Join live room signaling when in standalone whiteboard mode
+  // Join live room signaling when in standalone whiteboard mode (WS + HTTP fallback)
+  const wbClientIdRef = useRef<string>('');
+  const wbSinceRef = useRef<string>('');
+  const wbSeenIdsRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (!roomCode || mode !== 'whiteboard' || !token) return;
+    if (!wbClientIdRef.current) {
+      wbClientIdRef.current =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `wb-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    }
+    if (!wbSinceRef.current) {
+      wbSinceRef.current = new Date(Date.now() - 5000).toISOString();
+    }
+    const clientId = wbClientIdRef.current;
+    let active = true;
+
+    void fetch('/api/live/signal', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'join', roomId: roomCode, socketId: clientId, audio: false, video: false, screen: false }),
+    });
+
+    const pollTimer = window.setInterval(async () => {
+      if (!active) return;
+      try {
+        const res = await fetch(
+          `/api/live/signal?roomId=${encodeURIComponent(roomCode)}&socketId=${encodeURIComponent(clientId)}&since=${encodeURIComponent(wbSinceRef.current)}`,
+          { headers: { Authorization: `Bearer ${token}` } }
+        );
+        if (!res.ok || !active) return;
+        const data = (await res.json()) as {
+          peers?: Array<{ socketId: string; userId: string; username: string }>;
+          events?: Array<{ id: string; type: string; payload: unknown; createdAt: string }>;
+          serverTime?: string;
+        };
+        if (data.serverTime) wbSinceRef.current = data.serverTime;
+        if (Array.isArray(data.peers)) {
+          setWbPeers(data.peers);
+        }
+        if (Array.isArray(data.events)) {
+          for (const ev of data.events) {
+            if (wbSeenIdsRef.current.has(ev.id)) continue;
+            wbSeenIdsRef.current.add(ev.id);
+            if (ev.type === 'wb:event' && ev.payload) {
+              setWbEvents(cur => [...cur, ev.payload as WhiteboardEvent]);
+            }
+          }
+        }
+      } catch {
+        // Ignore transient poll errors.
+      }
+    }, 1000);
+
+    return () => {
+      active = false;
+      window.clearInterval(pollTimer);
+      void fetch('/api/live/signal', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'leave', roomId: roomCode, socketId: clientId }),
+      });
+    };
+  }, [mode, roomCode, token]);
+
   useEffect(() => {
     if (!roomCode || mode !== 'whiteboard' || !socket || socket.readyState !== WebSocket.OPEN) return;
     socket.send(JSON.stringify({ type: 'live:join', roomId: roomCode, audio: false, video: false, screen: false }));
@@ -552,6 +618,18 @@ export default function LiveStudioClient({
                 if (socket && socket.readyState === WebSocket.OPEN) {
                   socket.send(JSON.stringify({ type: 'wb:event', roomId: roomCode, event: evt }));
                 }
+                if (token && wbClientIdRef.current) {
+                  void fetch('/api/live/signal', {
+                    method: 'POST',
+                    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      action: 'wb:event',
+                      roomId: roomCode,
+                      socketId: wbClientIdRef.current,
+                      payload: evt,
+                    }),
+                  });
+                }
               }}
             />
           </div>
@@ -561,6 +639,7 @@ export default function LiveStudioClient({
             user={user}
             contacts={contacts}
             socket={socket}
+            token={token}
             onOpenSidebar={() => setInviteOpen(open => !open)}
             onOpenSettings={() => {}}
             onShareRoom={() => void handleShareRoom()}

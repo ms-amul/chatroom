@@ -1,0 +1,166 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { getRequestUser } from '@/lib/auth';
+import { connectDB } from '@/lib/mongodb';
+import { LiveRoomPeer, LiveSignalEvent } from '@/models/LiveSignal';
+
+export const dynamic = 'force-dynamic';
+
+const PEER_TTL_MS = 35_000;
+const EVENT_TTL_MS = 60_000;
+const ROOM_ID_RE = /^[a-zA-Z0-9_-]{4,64}$/;
+const SOCKET_ID_RE = /^[a-zA-Z0-9_-]{8,80}$/;
+
+export async function GET(request: NextRequest) {
+  try {
+    const user = await getRequestUser(request);
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+
+    const { searchParams } = new URL(request.url);
+    const roomId = searchParams.get('roomId') || '';
+    const socketId = searchParams.get('socketId') || '';
+    const sinceParam = searchParams.get('since') || '';
+
+    if (!ROOM_ID_RE.test(roomId) || !SOCKET_ID_RE.test(socketId)) {
+      return NextResponse.json({ error: 'Invalid room or client id' }, { status: 400 });
+    }
+
+    await connectDB();
+    const now = new Date();
+    const nextExpiry = new Date(now.getTime() + PEER_TTL_MS);
+
+    await LiveRoomPeer.updateOne(
+      { socketId, roomId },
+      { $set: { expiresAt: nextExpiry, updatedAt: now } }
+    );
+
+    const sinceDate = sinceParam && !Number.isNaN(Date.parse(sinceParam))
+      ? new Date(sinceParam)
+      : new Date(now.getTime() - 15_000);
+
+    const [peers, events] = await Promise.all([
+      LiveRoomPeer.find({
+        roomId,
+        socketId: { $ne: socketId },
+        expiresAt: { $gt: now },
+      })
+        .select('socketId userId username audio video screen')
+        .lean(),
+      LiveSignalEvent.find({
+        roomId,
+        fromSocketId: { $ne: socketId },
+        createdAt: { $gt: sinceDate },
+        expiresAt: { $gt: now },
+        $or: [{ targetSocketId: null }, { targetSocketId: socketId }],
+      })
+        .sort({ createdAt: 1 })
+        .limit(80)
+        .lean(),
+    ]);
+
+    return NextResponse.json({
+      peers: peers.map(p => ({
+        socketId: p.socketId,
+        userId: p.userId,
+        username: p.username,
+        audio: Boolean(p.audio),
+        video: Boolean(p.video),
+        screen: Boolean(p.screen),
+      })),
+      events: events.map(e => ({
+        id: e._id.toString(),
+        type: e.type,
+        roomId: e.roomId,
+        fromSocketId: e.fromSocketId,
+        fromUserId: e.fromUserId,
+        fromUsername: e.fromUsername,
+        targetSocketId: e.targetSocketId,
+        payload: e.payload,
+        createdAt: e.createdAt.toISOString(),
+      })),
+      serverTime: now.toISOString(),
+    });
+  } catch (error) {
+    console.error('Live signal GET failed:', error);
+    return NextResponse.json({ error: 'Failed to sync live room' }, { status: 500 });
+  }
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const user = await getRequestUser(request);
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+
+    const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+    if (!body) return NextResponse.json({ error: 'Invalid payload' }, { status: 400 });
+
+    const roomId = typeof body.roomId === 'string' ? body.roomId : '';
+    const socketId = typeof body.socketId === 'string' ? body.socketId : '';
+    const action = typeof body.action === 'string' ? body.action : '';
+
+    if (!ROOM_ID_RE.test(roomId) || !SOCKET_ID_RE.test(socketId)) {
+      return NextResponse.json({ error: 'Invalid room or client id' }, { status: 400 });
+    }
+
+    await connectDB();
+    const now = new Date();
+    const userId = user._id.toString();
+
+    if (action === 'join' || action === 'state') {
+      await LiveRoomPeer.updateOne(
+        { socketId },
+        {
+          $set: {
+            roomId,
+            socketId,
+            userId,
+            username: user.username,
+            audio: Boolean(body.audio),
+            video: Boolean(body.video),
+            screen: Boolean(body.screen),
+            updatedAt: now,
+            expiresAt: new Date(now.getTime() + PEER_TTL_MS),
+          },
+        },
+        { upsert: true }
+      );
+      return NextResponse.json({ success: true });
+    }
+
+    if (action === 'leave') {
+      await LiveRoomPeer.deleteOne({ socketId, roomId });
+      return NextResponse.json({ success: true });
+    }
+
+    if (
+      action === 'rtc:signal' ||
+      action === 'watch:sync' ||
+      action === 'live:bubble' ||
+      action === 'wb:event' ||
+      action === 'wb:toggle'
+    ) {
+      const targetSocketId =
+        typeof body.targetSocketId === 'string' && SOCKET_ID_RE.test(body.targetSocketId)
+          ? body.targetSocketId
+          : null;
+
+      await LiveSignalEvent.create({
+        roomId,
+        fromSocketId: socketId,
+        fromUserId: userId,
+        fromUsername: user.username,
+        targetSocketId,
+        type: action,
+        payload: body.payload ?? {},
+        createdAt: now,
+        expiresAt: new Date(now.getTime() + EVENT_TTL_MS),
+      });
+
+      return NextResponse.json({ success: true });
+    }
+
+    return NextResponse.json({ error: 'Unsupported action' }, { status: 400 });
+  } catch (error) {
+    console.error('Live signal POST failed:', error);
+    return NextResponse.json({ error: 'Failed to publish live signal' }, { status: 500 });
+  }
+}

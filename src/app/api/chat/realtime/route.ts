@@ -543,6 +543,25 @@ export async function GET(request: NextRequest) {
         return;
       }
 
+      if (message.type === 'wb:toggle' && typeof message.roomId === 'string') {
+        const roomPeers = liveRooms.get(message.roomId);
+        if (!roomPeers) return;
+        const open = Boolean(message.open);
+        for (const [peerSocketId] of roomPeers) {
+          if (peerSocketId === socketId) continue;
+          const target = localPeers.get(peerSocketId);
+          if (target) {
+            send(target.socket, {
+              type: 'wb:toggle',
+              roomId: message.roomId,
+              fromUserId: user.id,
+              open,
+            });
+          }
+        }
+        return;
+      }
+
       if (
         message.type === 'live:invite' &&
         typeof message.targetUserId === 'string' &&
