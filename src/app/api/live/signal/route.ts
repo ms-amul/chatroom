@@ -37,6 +37,7 @@ export async function GET(request: NextRequest) {
       audio: true,
       video: false,
       screen: false,
+      joinedAt: now,
     };
     try {
       await LiveRoomPeer.updateOne(
@@ -61,13 +62,13 @@ export async function GET(request: NextRequest) {
       ? new Date(Date.parse(sinceParam) - 2500)
       : new Date(now.getTime() - 15_000);
 
-    const [peers, events] = await Promise.all([
+    const [allRoomPeers, events] = await Promise.all([
       LiveRoomPeer.find({
         roomId,
-        userId: { $ne: userId },
         expiresAt: { $gt: now },
       })
-        .select('socketId userId username audio video screen')
+        .select('socketId userId username audio video screen isCreator joinedAt')
+        .sort({ isCreator: -1, joinedAt: 1, userId: 1 })
         .lean(),
       LiveSignalEvent.find({
         roomId,
@@ -81,7 +82,11 @@ export async function GET(request: NextRequest) {
         .lean(),
     ]);
 
+    const hostUserId = allRoomPeers[0]?.userId || userId;
+    const peers = allRoomPeers.filter(p => p.userId !== userId);
+
     return NextResponse.json({
+      hostUserId,
       peers: peers.map(p => ({
         socketId: p.socketId,
         userId: p.userId,
@@ -89,6 +94,7 @@ export async function GET(request: NextRequest) {
         audio: Boolean(p.audio),
         video: Boolean(p.video),
         screen: Boolean(p.screen),
+        joinedAt: p.joinedAt ? new Date(p.joinedAt).toISOString() : undefined,
       })),
       events: events.map(e => ({
         id: e._id.toString(),
@@ -130,7 +136,7 @@ export async function POST(request: NextRequest) {
     const userId = user._id.toString();
 
     if (action === 'join' || action === 'state') {
-      const peerSet = {
+      const peerSet: Record<string, unknown> = {
         roomId,
         socketId,
         userId,
@@ -141,8 +147,15 @@ export async function POST(request: NextRequest) {
         updatedAt: now,
         expiresAt: new Date(now.getTime() + PEER_TTL_MS),
       };
+      if (body.isCreator === true) {
+        peerSet.isCreator = true;
+      }
       try {
-        await LiveRoomPeer.updateOne({ roomId, userId }, { $set: peerSet }, { upsert: true });
+        await LiveRoomPeer.updateOne(
+          { roomId, userId },
+          { $set: peerSet, $setOnInsert: { joinedAt: now } },
+          { upsert: true }
+        );
       } catch (err) {
         if ((err as { code?: number })?.code === 11000) {
           await LiveRoomPeer.updateOne({ roomId, userId }, { $set: peerSet });

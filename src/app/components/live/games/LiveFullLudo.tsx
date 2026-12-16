@@ -247,7 +247,7 @@ export default function LiveFullLudo({
       lastDice: roll,
       lastRollerName: state.playerNames[currentUserId],
       rollTick: nextTick,
-      lastNote: `${state.playerNames[currentUserId]} rolled ${roll} — pick a glowing token`,
+      lastNote: `${state.playerNames[currentUserId]} rolled ${roll} — tap a highlighted token`,
     });
   };
 

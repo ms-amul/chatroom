@@ -502,6 +502,11 @@ export default function LiveStudioClient({
   if (!roomCode) {
     const createRoom = (chosenMode: LiveMode) => {
       const code = makeRoomCode(chosenMode);
+      try {
+        sessionStorage.setItem(`goszip-live-creator:${code}`, user.id);
+      } catch {
+        // Ignore storage restrictions.
+      }
       router.push(`/live/${code}`);
     };
 

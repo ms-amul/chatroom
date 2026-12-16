@@ -306,7 +306,7 @@ export default function CardPartyGames({ game, currentUserId, busy, sendMove }: 
             {/* Your Playable Hand */}
             <div className="rounded-2xl border border-[var(--gz-accent-border)] bg-[var(--gz-surface)] p-2.5">
               <p className="mb-2 text-center text-[10px] font-semibold text-[var(--gz-muted)]">
-                {myTurn ? 'Tap a glowing card to play' : 'Your hand'}
+                {myTurn ? 'Your turn — play a matching card or Draw +1' : 'Your hand'}
               </p>
               <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
                 {myHand.map((card, idx) => {

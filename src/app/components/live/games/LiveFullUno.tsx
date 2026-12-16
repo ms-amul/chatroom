@@ -58,6 +58,7 @@ export function createInitialLiveUno(players: Array<{ userId: string; username: 
   }
   const startColor = COLORS[Math.floor(Math.random() * COLORS.length)];
   const startVal = String(Math.floor(Math.random() * 9) + 1);
+  const firstPlayer = names[order[0]] || 'Player 1';
   return {
     started: order.length >= 2,
     playerOrder: order,
@@ -69,8 +70,20 @@ export function createInitialLiveUno(players: Array<{ userId: string; username: 
     turnIndex: 0,
     unoShouted: {},
     unoExposedId: null,
-    lastNote: order.length >= 2 ? `${names[order[0]]}'s turn!` : 'Waiting for another player to join…',
-    toast: null,
+    lastNote:
+      order.length >= 2
+        ? `Starting color: ${startColor.toUpperCase()} · ${firstPlayer}'s turn!`
+        : 'Waiting for another player to join…',
+    toast:
+      order.length >= 2
+        ? {
+            id: nextUnoToastId(),
+            mood: 'hype',
+            title: `Starting Color: ${startColor.toUpperCase()}`,
+            subtitle: `${firstPlayer} goes first!`,
+            fallbackEmoji: '🃏',
+          }
+        : null,
     winnerId: null,
     winnerName: null,
   };
@@ -476,6 +489,7 @@ export default function LiveFullUno({
         ) : (
           <>
             <div className="flex items-center gap-2 rounded-full border border-[var(--gz-border)] bg-[var(--gz-surface)] px-3 py-1 text-xs">
+              <span className="text-[11px] text-[var(--gz-muted)]">Color:</span>
               <span className={`h-2.5 w-2.5 rounded-full ${COLOR_DOT[activeColor] || COLOR_DOT.red}`} />
               <span className="font-semibold capitalize text-[var(--foreground)]">{activeColor}</span>
               <span className="text-[var(--gz-muted)]">· {state.direction === 1 ? 'Clockwise ↻' : 'Counter ↺'}</span>
@@ -527,7 +541,9 @@ export default function LiveFullUno({
       <div className="rounded-3xl border border-[var(--gz-accent-border)] bg-[var(--gz-surface-2)] p-3">
         <div className="mb-2 flex items-center justify-between gap-2">
           <span className="text-xs font-semibold text-[var(--foreground)]">
-            {isMyTurn ? 'Your Turn — tap a glowing card' : `Your Hand (${myHand.length})`}
+            {isMyTurn
+              ? 'Your Turn · Play a matching card or Draw +1'
+              : `${playerNames[activePlayerId] || 'Opponent'}'s turn · Hand (${myHand.length})`}
           </span>
           <button
             type="button"

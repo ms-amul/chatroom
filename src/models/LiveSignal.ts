@@ -8,6 +8,8 @@ export interface ILiveRoomPeer extends Document {
   audio: boolean;
   video: boolean;
   screen: boolean;
+  isCreator?: boolean;
+  joinedAt?: Date;
   updatedAt: Date;
   expiresAt: Date;
 }
@@ -21,6 +23,8 @@ const LiveRoomPeerSchema = new Schema<ILiveRoomPeer>(
     audio: { type: Boolean, default: true },
     video: { type: Boolean, default: false },
     screen: { type: Boolean, default: false },
+    isCreator: { type: Boolean, default: false },
+    joinedAt: { type: Date, default: Date.now },
     updatedAt: { type: Date, default: Date.now },
     expiresAt: { type: Date, required: true },
   },

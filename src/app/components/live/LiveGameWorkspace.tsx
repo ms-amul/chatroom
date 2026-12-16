@@ -10,6 +10,7 @@ import { createInitialLiveUno, type LiveUnoState } from './games/LiveFullUno';
 import { createInitialLiveLudo, type LiveLudoState } from './games/LiveFullLudo';
 import { createInitialLiveSnakes, type LiveSnakesState } from './games/LiveSnakesLadders';
 import type { SpaceSyncPayload } from './games/LiveSpaceFighter';
+import LiveGameLobby from './games/LiveGameLobby';
 import LiveGameToast, { type GameToastEvent } from './games/LiveGameToast';
 
 const LiveFullUno = dynamic(() => import('./games/LiveFullUno'), { loading: () => null });
@@ -46,9 +47,11 @@ export default function LiveGameWorkspace({
   onShareRoom: () => void;
 }) {
   const [peers, setPeers] = useState<Array<{ userId: string; username: string }>>([]);
+  const [hostUserId, setHostUserId] = useState<string>(user.id);
   const [unoState, setUnoState] = useState<LiveUnoState | null>(null);
   const [ludoState, setLudoState] = useState<LiveLudoState | null>(null);
   const [snakesState, setSnakesState] = useState<LiveSnakesState | null>(null);
+  const [spaceStarted, setSpaceStarted] = useState(false);
   const [spaceActions, setSpaceActions] = useState<SpaceSyncPayload[]>([]);
   const [bubbles, setBubbles] = useState<LiveBubbleItem[]>([]);
   const [bubbleDraft, setBubbleDraft] = useState('');
@@ -59,6 +62,7 @@ export default function LiveGameWorkspace({
   const httpSinceRef = useRef<string>('');
   const httpSeenIdsRef = useRef<Set<string>>(new Set());
   const bubbleCounterRef = useRef(0);
+  const prevPeerCountRef = useRef(0);
 
   useEffect(() => {
     bindAudioUnlockOnce();
@@ -107,38 +111,51 @@ export default function LiveGameWorkspace({
   }, []);
 
   const effectiveUnoState = useMemo(
-    () => (unoState && (unoState.started || allPlayers.length < 2) ? unoState : createInitialLiveUno(allPlayers)),
+    () => (unoState && unoState.started ? unoState : createInitialLiveUno(allPlayers)),
     [allPlayers, unoState]
   );
   const effectiveLudoState = useMemo(
-    () => (ludoState && (ludoState.started || allPlayers.length < 2) ? ludoState : createInitialLiveLudo(allPlayers)),
+    () => (ludoState && ludoState.started ? ludoState : createInitialLiveLudo(allPlayers)),
     [allPlayers, ludoState]
   );
   const effectiveSnakesState = useMemo(
-    () => (snakesState && (snakesState.started || allPlayers.length < 2) ? snakesState : createInitialLiveSnakes(allPlayers)),
+    () => (snakesState && snakesState.started ? snakesState : createInitialLiveSnakes(allPlayers)),
     [allPlayers, snakesState]
   );
 
-  // Host broadcasts initial state once 2+ players are present
+  const isMatchStarted =
+    gameMode === 'uno'
+      ? Boolean(unoState?.started)
+      : gameMode === 'ludo'
+        ? Boolean(ludoState?.started)
+        : gameMode === 'snakes'
+          ? Boolean(snakesState?.started)
+          : spaceStarted;
+
+  // Re-sync live match state if another peer joins while match is already running
   useEffect(() => {
-    if (allPlayers.length < 2 || allPlayers[0]?.userId !== user.id) return;
-    if (gameMode === 'uno' && !unoState?.started) {
-      sendSignal('game:state', { gameMode: 'uno', state: effectiveUnoState });
-    } else if (gameMode === 'ludo' && !ludoState?.started) {
-      sendSignal('game:state', { gameMode: 'ludo', state: effectiveLudoState });
-    } else if (gameMode === 'snakes' && !snakesState?.started) {
-      sendSignal('game:state', { gameMode: 'snakes', state: effectiveSnakesState });
+    const prevCount = prevPeerCountRef.current;
+    prevPeerCountRef.current = peers.length;
+    if (hostUserId !== user.id || !isMatchStarted || peers.length <= prevCount) return;
+    if (gameMode === 'uno' && unoState?.started) {
+      sendSignal('game:state', { gameMode: 'uno', state: unoState });
+    } else if (gameMode === 'ludo' && ludoState?.started) {
+      sendSignal('game:state', { gameMode: 'ludo', state: ludoState });
+    } else if (gameMode === 'snakes' && snakesState?.started) {
+      sendSignal('game:state', { gameMode: 'snakes', state: snakesState });
+    } else if (gameMode === 'space' && spaceStarted) {
+      sendSignal('game:state', { gameMode: 'space', state: { started: true } });
     }
   }, [
-    allPlayers,
-    effectiveLudoState,
-    effectiveSnakesState,
-    effectiveUnoState,
     gameMode,
-    ludoState?.started,
+    hostUserId,
+    isMatchStarted,
+    ludoState,
+    peers.length,
     sendSignal,
-    snakesState?.started,
-    unoState?.started,
+    snakesState,
+    spaceStarted,
+    unoState,
     user.id,
   ]);
 
@@ -153,11 +170,25 @@ export default function LiveGameWorkspace({
     }
     const clientId = httpClientIdRef.current;
     let active = true;
+    let isCreator = false;
+    try {
+      isCreator = sessionStorage.getItem(`goszip-live-creator:${roomCode}`) === user.id;
+    } catch {
+      isCreator = false;
+    }
 
     void fetch('/api/live/signal', {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'join', roomId: roomCode, socketId: clientId, audio: false, video: false, screen: false }),
+      body: JSON.stringify({
+        action: 'join',
+        roomId: roomCode,
+        socketId: clientId,
+        audio: false,
+        video: false,
+        screen: false,
+        ...(isCreator ? { isCreator: true } : {}),
+      }),
     });
 
     const pollOnce = async () => {
@@ -169,11 +200,13 @@ export default function LiveGameWorkspace({
         );
         if (!res.ok || !active) return;
         const data = (await res.json()) as {
+          hostUserId?: string;
           peers?: Array<{ userId: string; username: string }>;
           events?: Array<{ id: string; type: string; payload: unknown }>;
           serverTime?: string;
         };
         if (data.serverTime) httpSinceRef.current = data.serverTime;
+        if (typeof data.hostUserId === 'string' && data.hostUserId) setHostUserId(data.hostUserId);
         if (Array.isArray(data.peers)) setPeers(data.peers);
         if (Array.isArray(data.events)) {
           for (const ev of data.events) {
@@ -181,9 +214,20 @@ export default function LiveGameWorkspace({
             httpSeenIdsRef.current.add(ev.id);
             if (ev.type === 'game:state' && ev.payload && typeof ev.payload === 'object') {
               const p = ev.payload as { gameMode?: string; state?: unknown };
-              if (p.gameMode === 'uno' && p.state) setUnoState(p.state as LiveUnoState);
-              else if (p.gameMode === 'ludo' && p.state) setLudoState(p.state as LiveLudoState);
-              else if (p.gameMode === 'snakes' && p.state) setSnakesState(p.state as LiveSnakesState);
+              if (p.gameMode === 'uno') {
+                const next = (p.state as LiveUnoState | null) ?? null;
+                setUnoState(next && next.started ? next : null);
+              } else if (p.gameMode === 'ludo') {
+                const next = (p.state as LiveLudoState | null) ?? null;
+                setLudoState(next && next.started ? next : null);
+              } else if (p.gameMode === 'snakes') {
+                const next = (p.state as LiveSnakesState | null) ?? null;
+                setSnakesState(next && next.started ? next : null);
+              } else if (p.gameMode === 'space' && p.state && typeof p.state === 'object') {
+                const started = Boolean((p.state as { started?: boolean }).started);
+                setSpaceStarted(started);
+                if (!started) setSpaceActions([]);
+              }
             } else if (ev.type === 'game:action' && ev.payload) {
               const act = ev.payload as SpaceSyncPayload;
               setSpaceActions(cur => [...cur.slice(-120), act]);
@@ -234,9 +278,20 @@ export default function LiveGameWorkspace({
         setPeers(cur => cur.filter(p => p.userId !== msg.userId));
       } else if (msg.type === 'game:state' && msg.payload && typeof msg.payload === 'object') {
         const p = msg.payload as { gameMode?: string; state?: unknown };
-        if (p.gameMode === 'uno' && p.state) setUnoState(p.state as LiveUnoState);
-        else if (p.gameMode === 'ludo' && p.state) setLudoState(p.state as LiveLudoState);
-        else if (p.gameMode === 'snakes' && p.state) setSnakesState(p.state as LiveSnakesState);
+        if (p.gameMode === 'uno') {
+          const next = (p.state as LiveUnoState | null) ?? null;
+          setUnoState(next && next.started ? next : null);
+        } else if (p.gameMode === 'ludo') {
+          const next = (p.state as LiveLudoState | null) ?? null;
+          setLudoState(next && next.started ? next : null);
+        } else if (p.gameMode === 'snakes') {
+          const next = (p.state as LiveSnakesState | null) ?? null;
+          setSnakesState(next && next.started ? next : null);
+        } else if (p.gameMode === 'space' && p.state && typeof p.state === 'object') {
+          const started = Boolean((p.state as { started?: boolean }).started);
+          setSpaceStarted(started);
+          if (!started) setSpaceActions([]);
+        }
       } else if (msg.type === 'game:action' && msg.payload) {
         const act = msg.payload as SpaceSyncPayload;
         setSpaceActions(cur => [...cur.slice(-120), act]);
@@ -277,6 +332,45 @@ export default function LiveGameWorkspace({
     setBubbleDraft('');
   };
 
+  const handleStartMatch = () => {
+    if (hostUserId !== user.id || allPlayers.length < 2) return;
+    if (gameMode === 'uno') {
+      const next = createInitialLiveUno(allPlayers);
+      setUnoState(next);
+      sendSignal('game:state', { gameMode: 'uno', state: next });
+    } else if (gameMode === 'ludo') {
+      const next = createInitialLiveLudo(allPlayers);
+      setLudoState(next);
+      sendSignal('game:state', { gameMode: 'ludo', state: next });
+    } else if (gameMode === 'snakes') {
+      const next = createInitialLiveSnakes(allPlayers);
+      setSnakesState(next);
+      sendSignal('game:state', { gameMode: 'snakes', state: next });
+    } else if (gameMode === 'space') {
+      setSpaceActions([]);
+      setSpaceStarted(true);
+      sendSignal('game:state', { gameMode: 'space', state: { started: true } });
+    }
+  };
+
+  const handleBackToLobby = () => {
+    if (hostUserId !== user.id) return;
+    if (gameMode === 'uno') {
+      setUnoState(null);
+      sendSignal('game:state', { gameMode: 'uno', state: { started: false } });
+    } else if (gameMode === 'ludo') {
+      setLudoState(null);
+      sendSignal('game:state', { gameMode: 'ludo', state: { started: false } });
+    } else if (gameMode === 'snakes') {
+      setSnakesState(null);
+      sendSignal('game:state', { gameMode: 'snakes', state: { started: false } });
+    } else if (gameMode === 'space') {
+      setSpaceStarted(false);
+      setSpaceActions([]);
+      sendSignal('game:state', { gameMode: 'space', state: { started: false } });
+    }
+  };
+
   const handleRestart = () => {
     if (gameMode === 'uno') {
       const next = createInitialLiveUno(allPlayers);
@@ -298,8 +392,9 @@ export default function LiveGameWorkspace({
     sendBubble(bubbleDraft);
   };
 
-  const activeToast =
-    gameMode === 'uno'
+  const activeToast = !isMatchStarted
+    ? null
+    : gameMode === 'uno'
       ? effectiveUnoState.toast ?? null
       : gameMode === 'ludo'
         ? effectiveLudoState.toast ?? null
@@ -325,7 +420,17 @@ export default function LiveGameWorkspace({
 
       {/* Main Game Stage */}
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-        {gameMode === 'uno' && (
+        {!isMatchStarted ? (
+          <LiveGameLobby
+            gameMode={gameMode}
+            players={allPlayers}
+            currentUserId={user.id}
+            hostUserId={hostUserId}
+            onStartMatch={handleStartMatch}
+            onOpenInvite={onOpenInvite}
+            onShareRoom={onShareRoom}
+          />
+        ) : gameMode === 'uno' ? (
           <LiveFullUno
             state={effectiveUnoState}
             currentUserId={user.id}
@@ -336,8 +441,7 @@ export default function LiveGameWorkspace({
             }}
             onRestart={handleRestart}
           />
-        )}
-        {gameMode === 'ludo' && (
+        ) : gameMode === 'ludo' ? (
           <LiveFullLudo
             state={effectiveLudoState}
             currentUserId={user.id}
@@ -348,8 +452,7 @@ export default function LiveGameWorkspace({
             }}
             onRestart={handleRestart}
           />
-        )}
-        {gameMode === 'snakes' && (
+        ) : gameMode === 'snakes' ? (
           <LiveSnakesLadders
             state={effectiveSnakesState}
             currentUserId={user.id}
@@ -360,8 +463,7 @@ export default function LiveGameWorkspace({
             }}
             onRestart={handleRestart}
           />
-        )}
-        {gameMode === 'space' && (
+        ) : (
           <LiveSpaceFighter
             currentUserId={user.id}
             currentUsername={user.username}
@@ -397,17 +499,17 @@ export default function LiveGameWorkspace({
             <Share2 className="h-4 w-4 text-sky-400" />
             Share Room Link
           </button>
-          {gameMode !== 'space' && (
+          {isMatchStarted && hostUserId === user.id && (
             <button
               type="button"
               onClick={() => {
                 setGearOpen(false);
-                handleRestart();
+                handleBackToLobby();
               }}
               className="ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs text-[var(--foreground)]"
             >
               <RotateCcw className="h-4 w-4 text-emerald-400" />
-              Restart Game
+              Back to Lobby
             </button>
           )}
           <Link
