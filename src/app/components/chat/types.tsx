@@ -252,7 +252,7 @@ export function parseYouTubeShare(value: string): { videoId: string | null; play
     }
     const videoId = /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
     const rawList = url.searchParams.get('list') || '';
-    const playlistId = /^[A-Za-z0-9_-]{10,64}$/.test(rawList) ? rawList : null;
+    const playlistId = /^[A-Za-z0-9_-]{4,80}$/.test(rawList) ? rawList : null;
     return { videoId, playlistId };
   } catch {
     return { videoId: null, playlistId: null };

@@ -342,7 +342,7 @@ export default function LiveGameWorkspace({
 
       {/* Gear Menu Popover */}
       {gearOpen && (
-        <div className="ios-glass-popover fixed bottom-16 left-3 z-40 w-56 rounded-2xl p-2 shadow-2xl">
+        <div className="ios-glass-popover fixed bottom-16 left-3 z-40 flex w-56 flex-col gap-1.5 rounded-2xl p-2.5 shadow-2xl">
           <button
             type="button"
             onClick={() => {

@@ -48,7 +48,7 @@ export default function FloatingYouTubePlayer({
       style={youtubePlayerMinimized ? undefined : youtubePos ? { left: youtubePos.x, top: youtubePos.y } : undefined}
       className={
         youtubePlayerMinimized
-          ? 'pointer-events-none fixed bottom-2 right-2 z-0 h-[54px] w-[96px] overflow-hidden rounded-lg opacity-95'
+          ? 'pointer-events-none fixed bottom-2 right-2 z-0 h-[64px] w-[114px] overflow-hidden rounded-lg opacity-95'
           : `youtube-floating-player fixed z-[65] w-[min(90vw,360px)] overflow-hidden rounded-2xl border border-white/[.14] bg-[#101317] shadow-2xl ${
               youtubePos ? '' : 'bottom-4 right-4'
             }`
@@ -90,7 +90,7 @@ export default function FloatingYouTubePlayer({
           className="h-full w-full"
           src={embedSrc}
           title={youtubePlayer.title}
-          allow="autoplay; encrypted-media; picture-in-picture; fullscreen; web-share"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
           allowFullScreen
         />
       </div>

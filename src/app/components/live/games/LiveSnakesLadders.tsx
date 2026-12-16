@@ -10,14 +10,27 @@ export interface LiveSnakesState {
   positions: Record<string, number>;
   turnIndex: number;
   lastDice: number | null;
+  lastRollerName?: string | null;
+  rollTick?: number;
   lastNote: string;
   winnerId: string | null;
   winnerName: string | null;
 }
 
 const LADDERS: Record<number, number> = { 4: 25, 13: 46, 33: 49, 42: 63, 50: 69, 62: 81, 74: 92 };
-const SNAKES: Record<number, number> = { 27: 5, 40: 3, 43: 18, 54: 31, 66: 45, 76: 58, 89: 53, 99: 41 };
+const SNAKES: Array<{ from: number; to: number; body: string; belly: string }> = [
+  { from: 27, to: 5, body: '#f43f5e', belly: '#fda4af' },
+  { from: 40, to: 3, body: '#ec4899', belly: '#f9a8d4' },
+  { from: 43, to: 18, body: '#f97316', belly: '#fdba74' },
+  { from: 54, to: 31, body: '#a855f7', belly: '#d8b4fe' },
+  { from: 66, to: 45, body: '#ef4444', belly: '#fca5a5' },
+  { from: 76, to: 58, body: '#e11d48', belly: '#fda4af' },
+  { from: 89, to: 53, body: '#8b5cf6', belly: '#c4b5fd' },
+  { from: 99, to: 41, body: '#be123c', belly: '#fda4af' },
+];
+const SNAKE_MAP: Record<number, number> = Object.fromEntries(SNAKES.map(s => [s.from, s.to]));
 const PLAYER_COLORS = ['#f43f5e', '#38bdf8', '#10b981', '#facc15'];
+const DIE_FACES = ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
 
 export function createInitialLiveSnakes(players: Array<{ userId: string; username: string }>): LiveSnakesState {
   const order = players.slice(0, 4).map(p => p.userId);
@@ -34,6 +47,8 @@ export function createInitialLiveSnakes(players: Array<{ userId: string; usernam
     positions,
     turnIndex: 0,
     lastDice: null,
+    lastRollerName: null,
+    rollTick: 0,
     lastNote: order.length >= 2 ? `${names[order[0]]} rolls first!` : 'Waiting for another player…',
     winnerId: null,
     winnerName: null,
@@ -79,12 +94,12 @@ export default function LiveSnakesLadders({
       playGameSound('dice');
     } else if (LADDERS[nextPos]) {
       const to = LADDERS[nextPos];
-      note = `${state.playerNames[currentUserId]} rolled ${roll} & climbed ${nextPos} → ${to}!`;
+      note = `${state.playerNames[currentUserId]} climbed ladder ${nextPos} → ${to}!`;
       nextPos = to;
       playGameSound('climb');
-    } else if (SNAKES[nextPos]) {
-      const to = SNAKES[nextPos];
-      note = `${state.playerNames[currentUserId]} rolled ${roll} & slid ${nextPos} → ${to}!`;
+    } else if (SNAKE_MAP[nextPos]) {
+      const to = SNAKE_MAP[nextPos];
+      note = `${state.playerNames[currentUserId]} hit snake ${nextPos} → ${to}!`;
       nextPos = to;
       playGameSound('slide');
     } else {
@@ -99,6 +114,8 @@ export default function LiveSnakesLadders({
       ...state,
       positions: { ...state.positions, [currentUserId]: nextPos },
       lastDice: roll,
+      lastRollerName: state.playerNames[currentUserId],
+      rollTick: (state.rollTick ?? 0) + 1,
       turnIndex: nextTurn,
       lastNote: note,
       winnerId: won ? currentUserId : null,
@@ -118,7 +135,6 @@ export default function LiveSnakesLadders({
     );
   }
 
-  // Build 10x10 zig-zag grid top-to-bottom
   const gridNumbers: number[] = [];
   for (let r = 0; r < 10; r += 1) {
     const rowFromBottom = 9 - r;
@@ -135,9 +151,9 @@ export default function LiveSnakesLadders({
         {order.map((pid, idx) => (
           <div
             key={pid}
-            className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] ${
+            className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] transition-all ${
               activePlayerId === pid && !state.winnerId
-                ? 'border-[var(--gz-accent-1)] bg-[var(--gz-accent-soft)] font-semibold'
+                ? 'border-[var(--gz-accent-1)] bg-[var(--gz-accent-soft)] font-semibold shadow-[0_0_12px_var(--gz-accent-glow)]'
                 : 'border-[var(--gz-border)] bg-[var(--gz-surface-2)]'
             }`}
           >
@@ -148,93 +164,134 @@ export default function LiveSnakesLadders({
         ))}
       </div>
 
-      {/* 10x10 Board */}
-      <div className="relative aspect-square w-full max-w-[400px] overflow-hidden rounded-2xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] shadow-xl">
+      {/* 10x10 Board with Wooden Ladders & Illustrated Serpents */}
+      <div className="relative aspect-square w-full max-w-[420px] overflow-hidden rounded-3xl border border-[var(--gz-border)] bg-[#0b0e18] shadow-2xl">
         <div className="grid h-full w-full grid-cols-10 grid-rows-10">
           {gridNumbers.map(num => {
             const isLadder = Boolean(LADDERS[num]);
-            const isSnake = Boolean(SNAKES[num]);
+            const isSnake = Boolean(SNAKE_MAP[num]);
             return (
               <div
                 key={num}
-                className={`relative flex items-start justify-start border border-white/[0.05] p-0.5 text-[8px] font-semibold sm:text-[9px] ${
-                  isLadder
-                    ? 'bg-emerald-500/15 text-emerald-300'
-                    : isSnake
-                      ? 'bg-rose-500/15 text-rose-300'
-                      : num % 2 === 0
-                        ? 'bg-white/[0.02] text-[var(--gz-muted)]'
-                        : 'text-[var(--gz-muted)]'
+                className={`relative flex items-start justify-start border border-white/[0.05] p-0.5 text-[8px] font-bold sm:text-[9px] ${
+                  num === 100
+                    ? 'bg-amber-400/25 text-amber-300'
+                    : num === 1
+                      ? 'bg-emerald-500/20 text-emerald-300'
+                      : isLadder
+                        ? 'bg-emerald-500/10 text-emerald-300'
+                        : isSnake
+                          ? 'bg-rose-500/10 text-rose-300'
+                          : num % 2 === 0
+                            ? 'bg-white/[0.03] text-slate-400'
+                            : 'bg-white/[0.01] text-slate-500'
                 }`}
               >
-                {num}
+                {num === 100 ? '👑' : num}
               </div>
             );
           })}
         </div>
 
-        {/* SVG Ladders & Snakes */}
         <svg viewBox="0 0 100 100" className="pointer-events-none absolute inset-0 h-full w-full">
+          {/* Wooden Ladders */}
           {Object.entries(LADDERS).map(([fromStr, to]) => {
             const a = cellCenter(Number(fromStr));
             const b = cellCenter(to);
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            const len = Math.hypot(dx, dy) || 1;
+            const nx = (-dy / len) * 1.35;
+            const ny = (dx / len) * 1.35;
+            const rungs = Math.max(4, Math.floor(len / 4));
             return (
-              <line
-                key={`l-${fromStr}`}
-                x1={a.x}
-                y1={a.y}
-                x2={b.x}
-                y2={b.y}
-                stroke="#34d399"
-                strokeWidth="1.2"
-                strokeDasharray="2 1.2"
-                opacity="0.75"
-              />
+              <g key={`lad-${fromStr}`} opacity="0.9">
+                <line x1={a.x + nx} y1={a.y + ny} x2={b.x + nx} y2={b.y + ny} stroke="#d97706" strokeWidth="0.9" strokeLinecap="round" />
+                <line x1={a.x - nx} y1={a.y - ny} x2={b.x - nx} y2={b.y - ny} stroke="#f59e0b" strokeWidth="0.9" strokeLinecap="round" />
+                {Array.from({ length: rungs }).map((_, i) => {
+                  const t = (i + 1) / (rungs + 1);
+                  const rx = a.x + dx * t;
+                  const ry = a.y + dy * t;
+                  return (
+                    <line
+                      key={i}
+                      x1={rx + nx}
+                      y1={ry + ny}
+                      x2={rx - nx}
+                      y2={ry - ny}
+                      stroke="#fbbf24"
+                      strokeWidth="0.7"
+                      strokeLinecap="round"
+                    />
+                  );
+                })}
+              </g>
             );
           })}
-          {Object.entries(SNAKES).map(([fromStr, to]) => {
-            const a = cellCenter(Number(fromStr));
-            const b = cellCenter(to);
-            const mx = (a.x + b.x) / 2 + 6;
-            const my = (a.y + b.y) / 2;
+
+          {/* Illustrated Serpents */}
+          {SNAKES.map((snake, idx) => {
+            const head = cellCenter(snake.from);
+            const tail = cellCenter(snake.to);
+            const dx = tail.x - head.x;
+            const dy = tail.y - head.y;
+            const sway = idx % 2 === 0 ? 7 : -7;
+            const c1x = head.x + dx * 0.3 + sway;
+            const c1y = head.y + dy * 0.25;
+            const c2x = head.x + dx * 0.7 - sway;
+            const c2y = head.y + dy * 0.75;
+            const d = `M ${head.x} ${head.y} C ${c1x} ${c1y}, ${c2x} ${c2y}, ${tail.x} ${tail.y}`;
             return (
-              <path
-                key={`s-${fromStr}`}
-                d={`M ${a.x} ${a.y} Q ${mx} ${my} ${b.x} ${b.y}`}
-                fill="none"
-                stroke="#fb7185"
-                strokeWidth="1.4"
-                opacity="0.8"
-              />
+              <g key={`sn-${snake.from}`} opacity="0.92">
+                <path d={d} fill="none" stroke={snake.body} strokeWidth="2.1" strokeLinecap="round" />
+                <path d={d} fill="none" stroke={snake.belly} strokeWidth="0.85" strokeDasharray="1.8 2.2" strokeLinecap="round" />
+                <circle cx={head.x} cy={head.y} r="2" fill={snake.body} />
+                <circle cx={head.x - 0.65} cy={head.y - 0.55} r="0.45" fill="#ffffff" />
+                <circle cx={head.x + 0.65} cy={head.y - 0.55} r="0.45" fill="#ffffff" />
+              </g>
             );
           })}
+
+          {/* Player Tokens */}
           {order.map((pid, idx) => {
             const pos = state.positions[pid] ?? 1;
             const pt = cellCenter(pos);
-            const offset = (idx - 1.5) * 1.4;
+            const offset = (idx - (order.length - 1) / 2) * 1.7;
             return (
-              <circle
-                key={pid}
-                cx={pt.x + offset}
-                cy={pt.y}
-                r="2.4"
-                fill={PLAYER_COLORS[idx % 4]}
-                stroke="#ffffff"
-                strokeWidth="0.6"
-              />
+              <g key={pid} className="transition-all duration-300">
+                <circle cx={pt.x + offset} cy={pt.y} r="2.7" fill={PLAYER_COLORS[idx % 4]} stroke="#ffffff" strokeWidth="0.7" />
+              </g>
             );
           })}
         </svg>
       </div>
 
-      {/* Controls */}
-      <div className="flex w-full max-w-[400px] items-center justify-between gap-2 rounded-2xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-3 py-2">
-        <p className="min-w-0 flex-1 truncate text-[11px] text-[var(--gz-muted)]">{state.lastNote}</p>
+      {/* Live Shared Dice + Controls */}
+      <div className="flex w-full max-w-[420px] items-center justify-between gap-2.5 rounded-2xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-3 py-2">
+        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+          <div
+            key={state.rollTick ?? 0}
+            className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-[var(--gz-accent-border)] bg-[var(--gz-surface)] text-2xl leading-none shadow-inner ${
+              state.lastDice ? 'game-dice-tumble' : ''
+            }`}
+          >
+            {state.lastDice ? DIE_FACES[state.lastDice - 1] : '🎲'}
+          </div>
+          <div className="min-w-0">
+            {state.lastDice && state.lastRollerName && (
+              <p className="truncate text-[10px] font-bold text-[var(--gz-accent-3)]">
+                {state.lastRollerName} rolled {state.lastDice}
+              </p>
+            )}
+            <p className="truncate text-[11px] text-[var(--gz-muted)]">{state.lastNote}</p>
+          </div>
+        </div>
+
         {state.winnerId ? (
           <button
             type="button"
             onClick={onRestart}
-            className="ios-send-btn inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold text-white"
+            className="ios-send-btn inline-flex shrink-0 items-center gap-1 rounded-xl px-3 py-2 text-xs font-semibold text-white"
           >
             <Trophy className="h-3.5 w-3.5" /> <RotateCcw className="h-3.5 w-3.5" /> Replay
           </button>
@@ -246,7 +303,7 @@ export default function LiveSnakesLadders({
             className="ios-send-btn inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold text-white disabled:opacity-45"
           >
             <Dices className="h-4 w-4" />
-            {isMyTurn ? 'Roll Dice' : `Wait (${state.lastDice ?? '–'})`}
+            {isMyTurn ? 'Roll' : 'Wait'}
           </button>
         )}
       </div>

@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { Flame, Crosshair } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Crosshair, Flame } from 'lucide-react';
 import { playGameSound } from '@/lib/soundEngine';
 
 interface ShipState {
@@ -78,6 +78,7 @@ export default function LiveSpaceFighter({
   onEmitAction: (payload: SpaceSyncPayload) => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const knobRef = useRef<HTMLDivElement | null>(null);
   const shipsRef = useRef<Map<string, ShipState>>(new Map());
   const lasersRef = useRef<LaserBolt[]>([]);
   const particlesRef = useRef<Particle[]>([]);
@@ -85,18 +86,19 @@ export default function LiveSpaceFighter({
     Array.from({ length: 6 }, (_, i) => ({
       x: ((i * 137 + 80) % (ARENA_W - 80)) + 40,
       y: ((i * 97 + 60) % (ARENA_H - 80)) + 40,
-      vx: (i % 2 === 0 ? 1 : -1) * (0.4 + (i % 3) * 0.2),
-      vy: (i % 3 === 0 ? 1 : -1) * (0.3 + (i % 2) * 0.25),
-      r: 14 + (i % 3) * 6,
+      vx: (i % 2 === 0 ? 1 : -1) * (0.28 + (i % 3) * 0.14),
+      vy: (i % 3 === 0 ? 1 : -1) * (0.22 + (i % 2) * 0.16),
+      r: 14 + (i % 3) * 5,
     }))
   );
   const keysRef = useRef<Set<string>>(new Set());
   const joyRef = useRef<{ active: boolean; dx: number; dy: number }>({ active: false, dx: 0, dy: 0 });
   const boostRef = useRef(false);
+  const firingRef = useRef(false);
+  const lastShotAtRef = useRef(0);
   const lastProcessedRef = useRef(0);
   const [hud, setHud] = useState<Array<{ userId: string; username: string; hp: number; score: number; color: string }>>([]);
 
-  // Initialize self ship
   useEffect(() => {
     const idx = Math.max(0, players.findIndex(p => p.userId === currentUserId));
     if (!shipsRef.current.has(currentUserId)) {
@@ -116,7 +118,6 @@ export default function LiveSpaceFighter({
     }
   }, [currentUserId, currentUsername, players]);
 
-  // Process incoming network actions
   useEffect(() => {
     if (incomingActions.length <= lastProcessedRef.current) return;
     const batch = incomingActions.slice(lastProcessedRef.current);
@@ -144,18 +145,18 @@ export default function LiveSpaceFighter({
         lasersRef.current.push({
           x: act.x,
           y: act.y,
-          vx: Math.cos(act.angle) * 7.5,
-          vy: Math.sin(act.angle) * 7.5,
+          vx: Math.cos(act.angle) * 7.2,
+          vy: Math.sin(act.angle) * 7.2,
           ownerId: act.userId,
           color,
-          life: 65,
+          life: 68,
         });
       } else if (act.kind === 'hit' && act.targetId === currentUserId) {
         const me = shipsRef.current.get(currentUserId);
         if (me) {
           me.hp = Math.max(0, me.hp - 20);
           playGameSound(me.hp <= 0 ? 'explosion' : 'hit');
-          for (let i = 0; i < 12; i += 1) {
+          for (let i = 0; i < 14; i += 1) {
             const a = Math.random() * Math.PI * 2;
             particlesRef.current.push({
               x: me.x,
@@ -164,7 +165,7 @@ export default function LiveSpaceFighter({
               vy: Math.sin(a) * (1.5 + Math.random() * 3),
               color: me.hp <= 0 ? '#fb7185' : '#facc15',
               life: 24,
-              size: 2.5,
+              size: 2.6,
             });
           }
           if (me.hp <= 0) {
@@ -177,20 +178,23 @@ export default function LiveSpaceFighter({
     }
   }, [currentUserId, incomingActions, players]);
 
-  const fireLaser = () => {
+  const fireLaser = useCallback(() => {
+    const now = Date.now();
+    if (now - lastShotAtRef.current < 165) return;
     const me = shipsRef.current.get(currentUserId);
     if (!me) return;
+    lastShotAtRef.current = now;
     playGameSound('laser');
     const noseX = me.x + Math.cos(me.angle) * 16;
     const noseY = me.y + Math.sin(me.angle) * 16;
     lasersRef.current.push({
       x: noseX,
       y: noseY,
-      vx: Math.cos(me.angle) * 7.5,
-      vy: Math.sin(me.angle) * 7.5,
+      vx: Math.cos(me.angle) * 7.2,
+      vy: Math.sin(me.angle) * 7.2,
       ownerId: currentUserId,
       color: me.color,
-      life: 65,
+      life: 68,
     });
     onEmitAction({
       kind: 'shot',
@@ -200,42 +204,39 @@ export default function LiveSpaceFighter({
       y: noseY,
       angle: me.angle,
     });
-  };
+  }, [currentUserId, currentUsername, onEmitAction]);
 
-  // Keyboard bindings
   useEffect(() => {
     const onDown = (e: KeyboardEvent) => {
-      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) {
-        if ((document.activeElement as HTMLElement)?.tagName !== 'INPUT') {
-          keysRef.current.add(e.key.toLowerCase());
-          if (e.key === ' ') {
-            e.preventDefault();
-            fireLaser();
-          }
-        }
-      } else if (['w', 'a', 's', 'd'].includes(e.key.toLowerCase())) {
-        if ((document.activeElement as HTMLElement)?.tagName !== 'INPUT') {
-          keysRef.current.add(e.key.toLowerCase());
-        }
+      if ((document.activeElement as HTMLElement)?.tagName === 'INPUT') return;
+      const k = e.key.toLowerCase();
+      if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd'].includes(k)) {
+        keysRef.current.add(k);
+      } else if (e.key === ' ') {
+        e.preventDefault();
+        firingRef.current = true;
+        fireLaser();
       }
     };
-    const onUp = (e: KeyboardEvent) => keysRef.current.delete(e.key.toLowerCase());
+    const onUp = (e: KeyboardEvent) => {
+      const k = e.key.toLowerCase();
+      keysRef.current.delete(k);
+      if (e.key === ' ') firingRef.current = false;
+    };
     window.addEventListener('keydown', onDown);
     window.addEventListener('keyup', onUp);
     return () => {
       window.removeEventListener('keydown', onDown);
       window.removeEventListener('keyup', onUp);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [fireLaser]);
 
-  // Main 60fps Canvas Loop + 90ms position broadcast
   useEffect(() => {
-    const stars = Array.from({ length: 70 }, (_, i) => ({
+    const stars = Array.from({ length: 85 }, (_, i) => ({
       x: (i * 97) % ARENA_W,
       y: (i * 53) % ARENA_H,
       r: (i % 3) * 0.6 + 0.6,
-      alpha: 0.35 + (i % 5) * 0.12,
+      alpha: 0.35 + (i % 5) * 0.13,
     }));
 
     let rafId = 0;
@@ -245,6 +246,10 @@ export default function LiveSpaceFighter({
     const tick = () => {
       const me = shipsRef.current.get(currentUserId);
       const keys = keysRef.current;
+      if (firingRef.current) {
+        fireLaser();
+      }
+
       if (me) {
         let ax = 0;
         let ay = 0;
@@ -256,14 +261,24 @@ export default function LiveSpaceFighter({
           ax = joyRef.current.dx;
           ay = joyRef.current.dy;
         }
-        const accel = boostRef.current ? 0.55 : 0.32;
-        me.vx = (me.vx + ax * accel) * 0.9;
-        me.vy = (me.vy + ay * accel) * 0.9;
-        me.x = Math.max(18, Math.min(ARENA_W - 18, me.x + me.vx));
-        me.y = Math.max(18, Math.min(ARENA_H - 18, me.y + me.vy));
-        if (Math.hypot(ax, ay) > 0.15) {
-          me.angle = Math.atan2(ay, ax);
-          if (Math.random() < 0.65) {
+        const mag = Math.hypot(ax, ay);
+        if (mag > 1) {
+          ax /= mag;
+          ay /= mag;
+        }
+
+        const accel = boostRef.current ? 0.48 : 0.28;
+        me.vx = (me.vx + ax * accel) * 0.88;
+        me.vy = (me.vy + ay * accel) * 0.88;
+        me.x = Math.max(20, Math.min(ARENA_W - 20, me.x + me.vx));
+        me.y = Math.max(20, Math.min(ARENA_H - 20, me.y + me.vy));
+        if (mag > 0.14) {
+          const targetAngle = Math.atan2(ay, ax);
+          let diff = targetAngle - me.angle;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          me.angle += diff * 0.28;
+          if (Math.random() < 0.7) {
             particlesRef.current.push({
               x: me.x - Math.cos(me.angle) * 14,
               y: me.y - Math.sin(me.angle) * 14,
@@ -271,7 +286,7 @@ export default function LiveSpaceFighter({
               vy: -Math.sin(me.angle) * 1.4 + (Math.random() - 0.5) * 0.6,
               color: boostRef.current ? '#38bdf8' : '#fb923c',
               life: 16,
-              size: boostRef.current ? 3 : 2,
+              size: boostRef.current ? 3.2 : 2.1,
             });
           }
         }
@@ -294,13 +309,11 @@ export default function LiveSpaceFighter({
         });
       }
 
-      // Update asteroids
       for (const ast of asteroidsRef.current) {
         ast.x = (ast.x + ast.vx + ARENA_W) % ARENA_W;
         ast.y = (ast.y + ast.vy + ARENA_H) % ARENA_H;
       }
 
-      // Update lasers & check hits
       const nextLasers: LaserBolt[] = [];
       for (const bolt of lasersRef.current) {
         bolt.x += bolt.vx;
@@ -312,7 +325,7 @@ export default function LiveSpaceFighter({
         if (bolt.ownerId === currentUserId) {
           for (const [uid, ship] of shipsRef.current.entries()) {
             if (uid === currentUserId) continue;
-            if (Math.hypot(bolt.x - ship.x, bolt.y - ship.y) < 18) {
+            if (Math.hypot(bolt.x - ship.x, bolt.y - ship.y) < 22) {
               hitSomething = true;
               if (me) me.score += 10;
               playGameSound('hit');
@@ -330,7 +343,6 @@ export default function LiveSpaceFighter({
       }
       lasersRef.current = nextLasers;
 
-      // Update particles
       particlesRef.current = particlesRef.current.filter(p => {
         p.x += p.vx;
         p.y += p.vy;
@@ -338,21 +350,19 @@ export default function LiveSpaceFighter({
         return p.life > 0;
       });
 
-      // Render
       const canvas = canvasRef.current;
       const ctx = canvas?.getContext('2d');
       if (ctx) {
-        ctx.fillStyle = '#070914';
+        ctx.fillStyle = '#060812';
         ctx.fillRect(0, 0, ARENA_W, ARENA_H);
 
-        // Subtle nebula
-        const grad = ctx.createRadialGradient(ARENA_W * 0.5, ARENA_H * 0.45, 20, ARENA_W * 0.5, ARENA_H * 0.45, 280);
-        grad.addColorStop(0, 'rgba(99, 102, 241, 0.16)');
-        grad.addColorStop(1, 'rgba(7, 9, 20, 0)');
+        const grad = ctx.createRadialGradient(ARENA_W * 0.5, ARENA_H * 0.45, 20, ARENA_W * 0.5, ARENA_H * 0.45, 300);
+        grad.addColorStop(0, 'rgba(99, 102, 241, 0.2)');
+        grad.addColorStop(0.5, 'rgba(168, 85, 247, 0.08)');
+        grad.addColorStop(1, 'rgba(6, 8, 18, 0)');
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, ARENA_W, ARENA_H);
 
-        // Stars
         for (const s of stars) {
           ctx.fillStyle = `rgba(255,255,255,${s.alpha})`;
           ctx.beginPath();
@@ -360,18 +370,16 @@ export default function LiveSpaceFighter({
           ctx.fill();
         }
 
-        // Asteroids
         for (const ast of asteroidsRef.current) {
           ctx.fillStyle = '#1e293b';
-          ctx.strokeStyle = '#475569';
-          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = '#64748b';
+          ctx.lineWidth = 1.6;
           ctx.beginPath();
           ctx.arc(ast.x, ast.y, ast.r, 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
         }
 
-        // Particles
         for (const p of particlesRef.current) {
           ctx.globalAlpha = Math.max(0, p.life / 24);
           ctx.fillStyle = p.color;
@@ -381,38 +389,59 @@ export default function LiveSpaceFighter({
         }
         ctx.globalAlpha = 1;
 
-        // Lasers
         for (const bolt of lasersRef.current) {
           ctx.strokeStyle = bolt.color;
-          ctx.lineWidth = 3;
+          ctx.lineWidth = 4;
+          ctx.globalAlpha = 0.45;
           ctx.beginPath();
           ctx.moveTo(bolt.x, bolt.y);
-          ctx.lineTo(bolt.x - bolt.vx * 1.8, bolt.y - bolt.vy * 1.8);
+          ctx.lineTo(bolt.x - bolt.vx * 2.1, bolt.y - bolt.vy * 2.1);
+          ctx.stroke();
+
+          ctx.globalAlpha = 1;
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(bolt.x, bolt.y);
+          ctx.lineTo(bolt.x - bolt.vx * 1.4, bolt.y - bolt.vy * 1.4);
           ctx.stroke();
         }
 
-        // Ships
         for (const ship of shipsRef.current.values()) {
           ctx.save();
           ctx.translate(ship.x, ship.y);
           ctx.rotate(ship.angle);
           ctx.fillStyle = ship.color;
           ctx.beginPath();
-          ctx.moveTo(15, 0);
-          ctx.lineTo(-11, -9);
-          ctx.lineTo(-6, 0);
-          ctx.lineTo(-11, 9);
+          ctx.moveTo(17, 0);
+          ctx.lineTo(-10, -11);
+          ctx.lineTo(-5, -3);
+          ctx.lineTo(-12, 0);
+          ctx.lineTo(-5, 3);
+          ctx.lineTo(-10, 11);
           ctx.closePath();
           ctx.fill();
           ctx.strokeStyle = '#ffffff';
-          ctx.lineWidth = 1.2;
+          ctx.lineWidth = 1.3;
           ctx.stroke();
+
+          // Cockpit glow
+          ctx.fillStyle = '#e0f2fe';
+          ctx.beginPath();
+          ctx.ellipse(3, 0, 4.5, 2.2, 0, 0, Math.PI * 2);
+          ctx.fill();
           ctx.restore();
 
-          ctx.fillStyle = 'rgba(255,255,255,0.85)';
+          // HP bar + Name
+          ctx.fillStyle = 'rgba(0,0,0,0.55)';
+          ctx.fillRect(ship.x - 18, ship.y - 24, 36, 4);
+          ctx.fillStyle = ship.hp > 40 ? '#34d399' : '#fb7185';
+          ctx.fillRect(ship.x - 18, ship.y - 24, (36 * ship.hp) / 100, 4);
+
+          ctx.fillStyle = 'rgba(255,255,255,0.9)';
           ctx.font = 'bold 10px sans-serif';
           ctx.textAlign = 'center';
-          ctx.fillText(`${ship.username} (${ship.hp})`, ship.x, ship.y - 17);
+          ctx.fillText(ship.username, ship.x, ship.y - 28);
         }
       }
 
@@ -426,11 +455,29 @@ export default function LiveSpaceFighter({
 
     rafId = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(rafId);
-  }, [currentUserId, currentUsername, onEmitAction]);
+  }, [currentUserId, currentUsername, fireLaser, onEmitAction]);
+
+  const updateJoystick = (clientX: number, clientY: number, rect: DOMRect) => {
+    const rawX = ((clientX - rect.left) / rect.width - 0.5) * 2;
+    const rawY = ((clientY - rect.top) / rect.height - 0.5) * 2;
+    const dist = Math.hypot(rawX, rawY);
+    const dx = dist > 1 ? rawX / dist : rawX;
+    const dy = dist > 1 ? rawY / dist : rawY;
+    joyRef.current = { active: true, dx, dy };
+    if (knobRef.current) {
+      knobRef.current.style.transform = `translate3d(${dx * 24}px, ${dy * 24}px, 0)`;
+    }
+  };
+
+  const resetJoystick = () => {
+    joyRef.current = { active: false, dx: 0, dy: 0 };
+    if (knobRef.current) {
+      knobRef.current.style.transform = 'translate3d(0px, 0px, 0)';
+    }
+  };
 
   return (
     <div className="flex min-h-0 flex-1 flex-col items-center justify-between gap-2 p-2.5 sm:p-4">
-      {/* Live Scoreboard */}
       <div className="flex flex-wrap items-center justify-center gap-2">
         {hud.map(p => (
           <div
@@ -444,67 +491,75 @@ export default function LiveSpaceFighter({
         ))}
       </div>
 
-      {/* 60fps Starfighter Arena */}
-      <div className="relative w-full max-w-[640px] overflow-hidden rounded-2xl border border-[var(--gz-accent-border)] bg-[#070914] shadow-2xl">
-        <canvas ref={canvasRef} width={ARENA_W} height={ARENA_H} className="aspect-[640/420] w-full touch-none block" />
+      <div className="relative w-full max-w-[640px] overflow-hidden rounded-3xl border border-[var(--gz-accent-border)] bg-[#060812] shadow-2xl">
+        <canvas ref={canvasRef} width={ARENA_W} height={ARENA_H} className="block aspect-[640/420] w-full touch-none" />
       </div>
 
-      {/* Mobile Touch Controls + Desktop Hint */}
-      <div className="flex w-full max-w-[640px] items-center justify-between gap-3 px-1">
+      {/* Responsive Dual-Thumb Touch Controls */}
+      <div className="flex w-full max-w-[640px] items-center justify-between gap-3 px-2">
         <div
           onPointerDown={e => {
             e.currentTarget.setPointerCapture(e.pointerId);
-            const r = e.currentTarget.getBoundingClientRect();
-            const dx = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width - 0.5) * 2));
-            const dy = Math.max(-1, Math.min(1, ((e.clientY - r.top) / r.height - 0.5) * 2));
-            joyRef.current = { active: true, dx, dy };
+            updateJoystick(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect());
           }}
           onPointerMove={e => {
             if (!joyRef.current.active) return;
-            const r = e.currentTarget.getBoundingClientRect();
-            const dx = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width - 0.5) * 2));
-            const dy = Math.max(-1, Math.min(1, ((e.clientY - r.top) / r.height - 0.5) * 2));
-            joyRef.current = { active: true, dx, dy };
+            updateJoystick(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect());
           }}
-          onPointerUp={() => {
-            joyRef.current = { active: false, dx: 0, dy: 0 };
-          }}
-          onPointerCancel={() => {
-            joyRef.current = { active: false, dx: 0, dy: 0 };
-          }}
-          className="grid h-16 w-16 shrink-0 touch-none place-items-center rounded-full border-2 border-[var(--gz-accent-border)] bg-[var(--gz-surface-2)] text-[9px] font-bold text-[var(--gz-muted)] select-none"
+          onPointerUp={resetJoystick}
+          onPointerCancel={resetJoystick}
+          className="relative grid h-24 w-24 shrink-0 touch-none place-items-center rounded-full border-2 border-[var(--gz-accent-border)] bg-[var(--gz-surface-2)] select-none"
         >
-          STEER
+          <div
+            ref={knobRef}
+            className="pointer-events-none grid h-10 w-10 place-items-center rounded-full border border-white/30 bg-[var(--gz-accent-1)] text-[8px] font-bold text-white shadow-lg transition-transform duration-75"
+          >
+            FLY
+          </div>
         </div>
 
         <p className="hidden text-center text-[10px] text-[var(--gz-muted)] sm:block">
-          Desktop: WASD / Arrows to fly · Space to fire
+          Desktop: WASD / Arrows to fly · Hold Space to rapid-fire
         </p>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5">
           <button
             type="button"
-            onPointerDown={() => {
+            onPointerDown={e => {
+              e.currentTarget.setPointerCapture(e.pointerId);
               boostRef.current = true;
             }}
             onPointerUp={() => {
               boostRef.current = false;
             }}
-            onPointerLeave={() => {
+            onPointerCancel={() => {
               boostRef.current = false;
             }}
-            className="grid h-14 w-14 touch-none place-items-center rounded-full border border-sky-400/50 bg-sky-500/20 text-sky-300 active:scale-95"
+            className="flex h-16 w-16 touch-none flex-col items-center justify-center gap-0.5 rounded-2xl border border-sky-400/50 bg-sky-500/20 text-sky-300 active:scale-95"
             aria-label="Boost thrusters"
           >
             <Flame className="h-5 w-5" />
+            <span className="text-[9px] font-bold uppercase">Boost</span>
           </button>
+
           <button
             type="button"
-            onClick={fireLaser}
-            className="ios-send-btn grid h-16 w-16 touch-manipulation place-items-center rounded-full text-white shadow-lg active:scale-95"
-            aria-label="Fire plasma laser"
+            onPointerDown={e => {
+              e.currentTarget.setPointerCapture(e.pointerId);
+              firingRef.current = true;
+              fireLaser();
+            }}
+            onPointerUp={() => {
+              firingRef.current = false;
+            }}
+            onPointerCancel={() => {
+              firingRef.current = false;
+            }}
+            className="ios-send-btn flex h-20 w-20 touch-none flex-col items-center justify-center gap-0.5 rounded-full text-white shadow-xl active:scale-95"
+            aria-label="Hold to fire plasma laser"
           >
             <Crosshair className="h-6 w-6" />
+            <span className="text-[10px] font-extrabold uppercase">Fire</span>
           </button>
         </div>
       </div>

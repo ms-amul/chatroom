@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { BellRing, Layers, RotateCcw, Trophy } from 'lucide-react';
+import { Ban, BellRing, Layers, RefreshCw, RotateCcw, Trophy } from 'lucide-react';
 import { playGameSound } from '@/lib/soundEngine';
 
 export type UnoColor = 'red' | 'blue' | 'green' | 'yellow';
@@ -31,7 +31,7 @@ const COLORS: UnoColor[] = ['red', 'blue', 'green', 'yellow'];
 const CARD_VALUES = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'Skip', 'Reverse', '+2'];
 
 function randomUnoCard(): LiveUnoCard {
-  if (Math.random() < 0.14) {
+  if (Math.random() < 0.15) {
     return { color: 'wild', value: Math.random() < 0.45 ? '+4' : 'Wild' };
   }
   return {
@@ -66,12 +66,27 @@ export function createInitialLiveUno(players: Array<{ userId: string; username: 
   };
 }
 
-const UNO_BG: Record<UnoCardColor, string> = {
-  red: 'from-rose-500 to-red-600 border-rose-300/80 text-white',
-  blue: 'from-sky-500 to-blue-600 border-sky-300/80 text-white',
-  green: 'from-emerald-500 to-green-600 border-emerald-300/80 text-white',
-  yellow: 'from-amber-400 to-yellow-500 border-amber-200/90 text-slate-950',
-  wild: 'from-violet-600 via-fuchsia-600 to-amber-500 border-white/75 text-white',
+const UNO_PALETTE: Record<UnoCardColor, { shell: string; glow: string }> = {
+  red: {
+    shell: 'bg-gradient-to-br from-rose-500 via-red-600 to-rose-700 border-rose-200/70 text-white',
+    glow: 'shadow-[0_0_18px_rgba(244,63,94,0.45)]',
+  },
+  blue: {
+    shell: 'bg-gradient-to-br from-sky-400 via-blue-600 to-indigo-700 border-sky-200/70 text-white',
+    glow: 'shadow-[0_0_18px_rgba(56,189,248,0.45)]',
+  },
+  green: {
+    shell: 'bg-gradient-to-br from-emerald-400 via-emerald-600 to-teal-700 border-emerald-200/70 text-white',
+    glow: 'shadow-[0_0_18px_rgba(16,185,129,0.45)]',
+  },
+  yellow: {
+    shell: 'bg-gradient-to-br from-amber-300 via-amber-400 to-orange-500 border-amber-100/80 text-slate-950',
+    glow: 'shadow-[0_0_18px_rgba(251,191,36,0.45)]',
+  },
+  wild: {
+    shell: 'bg-gradient-to-br from-slate-800 via-slate-900 to-black border-white/60 text-white',
+    glow: 'shadow-[0_0_18px_rgba(168,85,247,0.45)]',
+  },
 };
 
 const COLOR_DOT: Record<UnoColor, string> = {
@@ -80,6 +95,99 @@ const COLOR_DOT: Record<UnoColor, string> = {
   green: 'bg-emerald-500',
   yellow: 'bg-amber-400',
 };
+
+function UnoCornerLabel({ value }: { value: string }) {
+  if (value === 'Skip') return <Ban className="h-2.5 w-2.5" />;
+  if (value === 'Reverse') return <RefreshCw className="h-2.5 w-2.5" />;
+  if (value === 'Wild') return <span className="text-[8px] font-black">W</span>;
+  return <span className="text-[9px] font-black leading-none">{value}</span>;
+}
+
+function UnoCenterGlyph({ value }: { value: string }) {
+  if (value === 'Skip') {
+    return <Ban className="h-6 w-6 stroke-[2.5] drop-shadow sm:h-7 sm:w-7" />;
+  }
+  if (value === 'Reverse') {
+    return <RefreshCw className="h-6 w-6 stroke-[2.5] drop-shadow sm:h-7 sm:w-7" />;
+  }
+  if (value === 'Wild') {
+    return (
+      <div className="grid h-7 w-7 rotate-45 grid-cols-2 overflow-hidden rounded-full border-2 border-white/80 shadow sm:h-8 sm:w-8">
+        <span className="bg-rose-500" />
+        <span className="bg-sky-500" />
+        <span className="bg-amber-400" />
+        <span className="bg-emerald-500" />
+      </div>
+    );
+  }
+  if (value === '+4') {
+    return (
+      <div className="relative flex h-7 w-7 items-center justify-center sm:h-8 sm:w-8">
+        <span className="absolute -left-0.5 top-0.5 h-3.5 w-2.5 -rotate-12 rounded-sm border border-white/80 bg-rose-500" />
+        <span className="absolute left-1 top-0 h-3.5 w-2.5 -rotate-3 rounded-sm border border-white/80 bg-sky-500" />
+        <span className="absolute right-1 bottom-0.5 h-3.5 w-2.5 rotate-6 rounded-sm border border-white/80 bg-amber-400" />
+        <span className="absolute -right-0.5 bottom-0 h-3.5 w-2.5 rotate-12 rounded-sm border border-white/80 bg-emerald-500" />
+        <span className="relative z-10 rounded bg-black/55 px-1 text-[10px] font-black text-white">+4</span>
+      </div>
+    );
+  }
+  if (value === '+2') {
+    return (
+      <div className="relative flex items-center justify-center">
+        <span className="absolute -left-2 -top-1.5 h-4 w-3 -rotate-12 rounded-sm border border-white/75 bg-white/25" />
+        <span className="relative text-lg font-black tracking-tight drop-shadow sm:text-xl">+2</span>
+      </div>
+    );
+  }
+  return <span className="text-xl font-black tracking-tight drop-shadow sm:text-2xl">{value}</span>;
+}
+
+function UnoCardView({
+  card,
+  large = false,
+  playable = false,
+  disabled = false,
+  onClick,
+}: {
+  card: LiveUnoCard;
+  large?: boolean;
+  playable?: boolean;
+  disabled?: boolean;
+  onClick?: () => void;
+}) {
+  const pal = UNO_PALETTE[card.color];
+  const cls = `card-deal-in relative flex shrink-0 select-none items-center justify-center overflow-hidden rounded-2xl border-2 transition-all ${
+    pal.shell
+  } ${large ? 'h-28 w-20 sm:h-32 sm:w-22' : 'h-22 w-15 sm:h-24 sm:w-16'} ${
+    playable ? `${pal.glow} cursor-pointer hover:-translate-y-2` : onClick ? 'opacity-40 grayscale-[20%]' : 'shadow-xl'
+  }`;
+
+  const content = (
+    <>
+      <span className="pointer-events-none absolute inset-0 bg-gradient-to-b from-white/25 via-transparent to-black/25" />
+      <span className="absolute left-1.5 top-1.5">
+        <UnoCornerLabel value={card.value} />
+      </span>
+      <span className="relative grid h-[68%] w-[78%] -rotate-12 place-items-center rounded-full border border-white/35 bg-black/20 shadow-inner">
+        <span className="rotate-12">
+          <UnoCenterGlyph value={card.value} />
+        </span>
+      </span>
+      <span className="absolute bottom-1.5 right-1.5 rotate-180">
+        <UnoCornerLabel value={card.value} />
+      </span>
+    </>
+  );
+
+  if (onClick) {
+    return (
+      <button type="button" disabled={disabled} onClick={onClick} className={cls}>
+        {content}
+      </button>
+    );
+  }
+  return <div className={cls}>{content}</div>;
+}
 
 export default function LiveFullUno({
   state,
@@ -129,7 +237,6 @@ export default function LiveFullUno({
 
     const nextUno = { ...state.unoShouted };
     if (nextHand.length === 1 && !nextUno[currentUserId]) {
-      // Auto-draw 2 penalty if player forgot to hit UNO! when dropping to 1 card
       nextHand.push(randomUnoCard(), randomUnoCard());
       note = `${state.playerNames[currentUserId]} forgot UNO! +2 penalty`;
       playGameSound('slide');
@@ -218,7 +325,7 @@ export default function LiveFullUno({
         <Layers className="h-10 w-10 text-[var(--gz-accent-3)]" />
         <h2 className="text-base font-bold text-[var(--foreground)]">Waiting for players ({players.length}/4)</h2>
         <p className="max-w-xs text-xs text-[var(--gz-muted)]">
-          Use the Gear icon below to invite friends. Full UNO starts automatically as soon as 2+ players join.
+          Use the Gear icon below to invite friends. Full UNO starts automatically when 2+ players join.
         </p>
       </div>
     );
@@ -226,7 +333,7 @@ export default function LiveFullUno({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col justify-between gap-3 p-3 sm:p-5">
-      {/* Opponents Bar */}
+      {/* Opponents */}
       <div className="flex flex-wrap items-center justify-center gap-2">
         {order
           .filter(id => id !== currentUserId)
@@ -251,12 +358,12 @@ export default function LiveFullUno({
           })}
       </div>
 
-      {/* Center Tabletop */}
-      <div className="flex flex-col items-center justify-center gap-3 rounded-3xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] p-4 sm:p-6">
+      {/* Arena Center */}
+      <div className="flex flex-col items-center justify-center gap-3.5 rounded-3xl border border-[var(--gz-border)] bg-gradient-to-b from-[var(--gz-surface-2)] to-[var(--gz-surface)] p-4 sm:p-6 shadow-xl">
         {state.winnerId ? (
-          <div className="flex flex-col items-center gap-2 text-center">
-            <Trophy className="h-10 w-10 text-emerald-400" />
-            <p className="text-base font-bold text-[var(--foreground)]">{state.winnerName} wins UNO!</p>
+          <div className="flex flex-col items-center gap-2.5 text-center">
+            <Trophy className="h-11 w-11 text-emerald-400" />
+            <p className="text-base font-bold text-[var(--foreground)]">{state.winnerName} wins Full UNO!</p>
             <button
               type="button"
               onClick={onRestart}
@@ -267,32 +374,26 @@ export default function LiveFullUno({
           </div>
         ) : (
           <>
-            <div className="flex items-center gap-2 text-xs">
-              <span className={`h-3 w-3 rounded-full ${COLOR_DOT[state.activeColor]}`} />
-              <span className="font-semibold capitalize text-[var(--foreground)]">Active: {state.activeColor}</span>
+            <div className="flex items-center gap-2 rounded-full border border-[var(--gz-border)] bg-[var(--gz-surface)] px-3 py-1 text-xs">
+              <span className={`h-2.5 w-2.5 rounded-full ${COLOR_DOT[state.activeColor]}`} />
+              <span className="font-semibold capitalize text-[var(--foreground)]">{state.activeColor}</span>
               <span className="text-[var(--gz-muted)]">· {state.direction === 1 ? 'Clockwise ↻' : 'Counter ↺'}</span>
             </div>
 
-            <div className="flex items-center justify-center gap-5">
+            <div className="flex items-center justify-center gap-6">
               <button
                 type="button"
                 disabled={!isMyTurn}
                 onClick={drawCard}
-                className={`flex h-24 w-16 flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[var(--gz-accent-border)] bg-[var(--gz-surface)] text-xs font-bold text-[var(--gz-accent-3)] transition-transform sm:h-28 sm:w-20 ${
+                className={`relative flex h-28 w-20 flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[var(--gz-accent-border)] bg-[var(--gz-surface)] text-xs font-bold text-[var(--gz-accent-3)] transition-transform sm:h-32 sm:w-22 ${
                   isMyTurn ? 'cursor-pointer hover:-translate-y-1 hover:bg-[var(--gz-accent-soft)]' : 'opacity-45'
                 }`}
               >
-                <span className="text-base">+1</span>
-                <span className="text-[9px] uppercase">Draw</span>
+                <span className="text-lg font-black">+1</span>
+                <span className="mt-0.5 text-[9px] uppercase tracking-wider">Draw</span>
               </button>
 
-              <div
-                className={`relative flex h-24 w-16 items-center justify-center rounded-2xl border-2 bg-gradient-to-br text-xl font-black shadow-xl sm:h-28 sm:w-20 sm:text-2xl ${UNO_BG[state.topCard.color]}`}
-              >
-                <span className="grid h-[70%] w-[78%] -rotate-12 place-items-center rounded-full border border-white/40 bg-black/15">
-                  <span className="rotate-12">{state.topCard.value}</span>
-                </span>
-              </div>
+              <UnoCardView card={state.topCard} large />
             </div>
 
             <p className="text-center text-[11px] font-medium text-[var(--gz-muted)]">{state.lastNote}</p>
@@ -300,12 +401,12 @@ export default function LiveFullUno({
         )}
       </div>
 
-      {/* Wild Color Picker Modal */}
+      {/* Wild Color Modal */}
       {wildChoiceIdx !== null && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
           <div className="ios-glass-panel w-full max-w-xs rounded-3xl p-4 text-center">
             <p className="mb-3 text-xs font-bold text-[var(--foreground)]">Choose Wild Color</p>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-2.5">
               {COLORS.map(c => (
                 <button
                   key={c}
@@ -337,23 +438,17 @@ export default function LiveFullUno({
             </button>
           )}
         </div>
-        <div className="flex gap-2 overflow-x-auto pb-1">
+        <div className="flex gap-2 overflow-x-auto pb-1 pt-2">
           {myHand.map((card, idx) => {
             const playable = isMyTurn && canPlayCard(card);
             return (
-              <button
+              <UnoCardView
                 key={`${card.color}-${card.value}-${idx}`}
-                type="button"
+                card={card}
+                playable={playable}
                 disabled={!playable}
                 onClick={() => playCard(idx)}
-                className={`relative flex h-20 w-14 shrink-0 items-center justify-center rounded-xl border-2 bg-gradient-to-br text-sm font-black transition-all sm:h-24 sm:w-16 sm:text-base ${UNO_BG[card.color]} ${
-                  playable ? 'cursor-pointer shadow-lg hover:-translate-y-1.5' : 'opacity-45'
-                }`}
-              >
-                <span className="grid h-[70%] w-[78%] -rotate-12 place-items-center rounded-full border border-white/40 bg-black/15">
-                  <span className="rotate-12">{card.value}</span>
-                </span>
-              </button>
+              />
             );
           })}
         </div>

@@ -5,25 +5,28 @@ import { playGameSound } from '@/lib/soundEngine';
 
 export interface LiveLudoState {
   started: boolean;
-  playerOrder: string[]; // up to 4
+  playerOrder: string[];
   playerNames: Record<string, string>;
-  // Each player has 4 tokens: -1 = in yard, 0..50 = steps along personal 51-step outer track, 51..55 = home stretch, 56 = finished!
   tokens: Record<string, [number, number, number, number]>;
   turnIndex: number;
   dice: number | null;
+  lastDice?: number | null;
+  lastRollerName?: string | null;
+  rollTick?: number;
   lastNote: string;
   winnerId: string | null;
   winnerName: string | null;
 }
 
 const SEAT_COLORS = [
-  { name: 'Red', hex: '#f43f5e', bg: 'bg-rose-500', soft: 'bg-rose-500/20', startOffset: 0 },
-  { name: 'Blue', hex: '#38bdf8', bg: 'bg-sky-500', soft: 'bg-sky-500/20', startOffset: 13 },
-  { name: 'Green', hex: '#10b981', bg: 'bg-emerald-500', soft: 'bg-emerald-500/20', startOffset: 26 },
-  { name: 'Yellow', hex: '#facc15', bg: 'bg-amber-400', soft: 'bg-amber-400/20', startOffset: 39 },
+  { name: 'Red', hex: '#f43f5e', bg: 'bg-rose-500', startOffset: 0 },
+  { name: 'Blue', hex: '#38bdf8', bg: 'bg-sky-500', startOffset: 13 },
+  { name: 'Green', hex: '#10b981', bg: 'bg-emerald-500', startOffset: 26 },
+  { name: 'Yellow', hex: '#facc15', bg: 'bg-amber-400', startOffset: 39 },
 ] as const;
 
 const SAFE_GLOBAL_INDICES = new Set([0, 8, 13, 21, 26, 34, 39, 47]);
+const DIE_FACES = ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
 
 export function createInitialLiveLudo(players: Array<{ userId: string; username: string }>): LiveLudoState {
   const order = players.slice(0, 4).map(p => p.userId);
@@ -40,13 +43,15 @@ export function createInitialLiveLudo(players: Array<{ userId: string; username:
     tokens,
     turnIndex: 0,
     dice: null,
+    lastDice: null,
+    lastRollerName: null,
+    rollTick: 0,
     lastNote: order.length >= 2 ? `${names[order[0]]} rolls first!` : 'Waiting for another player…',
     winnerId: null,
     winnerName: null,
   };
 }
 
-// 52-cell outer loop coordinates on a 15x15 Ludo grid
 const OUTER_LOOP: Array<[number, number]> = [
   [6, 1], [6, 2], [6, 3], [6, 4], [6, 5],
   [5, 6], [4, 6], [3, 6], [2, 6], [1, 6], [0, 6],
@@ -63,10 +68,10 @@ const OUTER_LOOP: Array<[number, number]> = [
 ];
 
 const HOME_STRETCH: Array<Array<[number, number]>> = [
-  [[7, 1], [7, 2], [7, 3], [7, 4], [7, 5], [7, 6]], // Red (seat 0)
-  [[1, 7], [2, 7], [3, 7], [4, 7], [5, 7], [6, 7]], // Blue (seat 1)
-  [[7, 13], [7, 12], [7, 11], [7, 10], [7, 9], [7, 8]], // Green (seat 2)
-  [[13, 7], [12, 7], [11, 7], [10, 7], [9, 7], [8, 7]], // Yellow (seat 3)
+  [[7, 1], [7, 2], [7, 3], [7, 4], [7, 5], [7, 6]],
+  [[1, 7], [2, 7], [3, 7], [4, 7], [5, 7], [6, 7]],
+  [[7, 13], [7, 12], [7, 11], [7, 10], [7, 9], [7, 8]],
+  [[13, 7], [12, 7], [11, 7], [10, 7], [9, 7], [8, 7]],
 ];
 
 const YARD_SLOTS: Array<Array<[number, number]>> = [
@@ -115,7 +120,7 @@ export default function LiveFullLudo({
     return step + roll <= 56;
   };
 
-  const applyTokenMove = (tokenIdx: number, roll: number) => {
+  const applyTokenMove = (tokenIdx: number, roll: number, rollTickOverride?: number) => {
     if (!isMyTurn || mySeat < 0) return;
     const nextTokens = {
       ...state.tokens,
@@ -127,13 +132,14 @@ export default function LiveFullLudo({
 
     const nextStep = curStep === -1 ? 0 : curStep + roll;
     mine[tokenIdx] = nextStep;
-    let note = `${state.playerNames[currentUserId]} rolled ${roll} → moved #${tokenIdx + 1}`;
+    let note = `${state.playerNames[currentUserId]} rolled ${roll} → token #${tokenIdx + 1}`;
     let bonus = roll === 6;
 
-    // Check capture on shared outer loop (0..50)
     if (nextStep >= 0 && nextStep <= 50) {
       const myGlobal = (SEAT_COLORS[mySeat].startOffset + nextStep) % 52;
-      if (!SAFE_GLOBAL_INDICES.has(myGlobal)) {
+      if (SAFE_GLOBAL_INDICES.has(myGlobal)) {
+        note += ' (Safe ★)';
+      } else {
         order.forEach((oppId, oppSeat) => {
           if (oppId === currentUserId) return;
           const oppArr = [...(nextTokens[oppId] || [-1, -1, -1, -1])] as [number, number, number, number];
@@ -165,6 +171,9 @@ export default function LiveFullLudo({
       ...state,
       tokens: nextTokens,
       dice: null,
+      lastDice: roll,
+      lastRollerName: state.playerNames[currentUserId],
+      rollTick: rollTickOverride ?? state.rollTick ?? 0,
       turnIndex: won || bonus ? state.turnIndex : (state.turnIndex + 1) % order.length,
       lastNote: note,
       winnerId: won ? currentUserId : null,
@@ -176,24 +185,31 @@ export default function LiveFullLudo({
     if (!isMyTurn || state.dice !== null) return;
     playGameSound('dice');
     const roll = Math.floor(Math.random() * 6) + 1;
+    const nextTick = (state.rollTick ?? 0) + 1;
     const movableIndices = [0, 1, 2, 3].filter(i => canTokenMove(myTokens[i], roll));
     if (movableIndices.length === 0) {
       onUpdateState({
         ...state,
         dice: null,
+        lastDice: roll,
+        lastRollerName: state.playerNames[currentUserId],
+        rollTick: nextTick,
         turnIndex: (state.turnIndex + 1) % order.length,
         lastNote: `${state.playerNames[currentUserId]} rolled ${roll} — no legal move`,
       });
       return;
     }
     if (movableIndices.length === 1) {
-      applyTokenMove(movableIndices[0], roll);
+      applyTokenMove(movableIndices[0], roll, nextTick);
       return;
     }
     onUpdateState({
       ...state,
       dice: roll,
-      lastNote: `${state.playerNames[currentUserId]} rolled ${roll} — tap a highlighted token`,
+      lastDice: roll,
+      lastRollerName: state.playerNames[currentUserId],
+      rollTick: nextTick,
+      lastNote: `${state.playerNames[currentUserId]} rolled ${roll} — pick a glowing token`,
     });
   };
 
@@ -211,14 +227,13 @@ export default function LiveFullLudo({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col items-center justify-between gap-2.5 p-2.5 sm:p-4">
-      {/* Seat pills */}
       <div className="flex flex-wrap items-center justify-center gap-1.5">
         {order.map((pid, idx) => (
           <span
             key={pid}
-            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] ${
+            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] transition-all ${
               activePlayerId === pid && !state.winnerId
-                ? 'border-[var(--gz-accent-1)] bg-[var(--gz-accent-soft)] font-semibold'
+                ? 'border-[var(--gz-accent-1)] bg-[var(--gz-accent-soft)] font-semibold shadow-[0_0_12px_var(--gz-accent-glow)]'
                 : 'border-[var(--gz-border)] bg-[var(--gz-surface-2)]'
             }`}
           >
@@ -228,36 +243,54 @@ export default function LiveFullLudo({
         ))}
       </div>
 
-      {/* Classic 15x15 Ludo SVG Board */}
-      <div className="relative aspect-square w-full max-w-[400px] overflow-hidden rounded-2xl border border-[var(--gz-border)] bg-[#0f131f] shadow-2xl">
+      {/* Classic 15x15 Board with Safe Star Spots */}
+      <div className="relative aspect-square w-full max-w-[420px] overflow-hidden rounded-3xl border border-[var(--gz-border)] bg-[#0c101b] shadow-2xl">
         <svg viewBox="0 0 15 15" className="h-full w-full">
-          {/* 4 Corner Yards */}
-          <rect x="0" y="0" width="6" height="6" fill="rgba(244,63,94,0.22)" stroke="rgba(255,255,255,0.12)" strokeWidth="0.06" />
-          <rect x="9" y="0" width="6" height="6" fill="rgba(56,189,248,0.22)" stroke="rgba(255,255,255,0.12)" strokeWidth="0.06" />
-          <rect x="9" y="9" width="6" height="6" fill="rgba(16,185,129,0.22)" stroke="rgba(255,255,255,0.12)" strokeWidth="0.06" />
-          <rect x="0" y="9" width="6" height="6" fill="rgba(250,204,21,0.22)" stroke="rgba(255,255,255,0.12)" strokeWidth="0.06" />
+          <rect x="0" y="0" width="6" height="6" fill="rgba(244,63,94,0.22)" stroke="rgba(255,255,255,0.14)" strokeWidth="0.06" />
+          <rect x="9" y="0" width="6" height="6" fill="rgba(56,189,248,0.22)" stroke="rgba(255,255,255,0.14)" strokeWidth="0.06" />
+          <rect x="9" y="9" width="6" height="6" fill="rgba(16,185,129,0.22)" stroke="rgba(255,255,255,0.14)" strokeWidth="0.06" />
+          <rect x="0" y="9" width="6" height="6" fill="rgba(250,204,21,0.22)" stroke="rgba(255,255,255,0.14)" strokeWidth="0.06" />
 
-          {/* Center Home */}
-          <polygon points="6,6 9,6 7.5,7.5" fill="rgba(56,189,248,0.35)" />
-          <polygon points="9,6 9,9 7.5,7.5" fill="rgba(16,185,129,0.35)" />
-          <polygon points="6,9 9,9 7.5,7.5" fill="rgba(250,204,21,0.35)" />
-          <polygon points="6,6 6,9 7.5,7.5" fill="rgba(244,63,94,0.35)" />
+          {/* Inner Yard Bases */}
+          <rect x="0.9" y="0.9" width="4.2" height="4.2" rx="0.6" fill="rgba(10,14,24,0.68)" stroke="rgba(244,63,94,0.5)" strokeWidth="0.06" />
+          <rect x="9.9" y="0.9" width="4.2" height="4.2" rx="0.6" fill="rgba(10,14,24,0.68)" stroke="rgba(56,189,248,0.5)" strokeWidth="0.06" />
+          <rect x="9.9" y="9.9" width="4.2" height="4.2" rx="0.6" fill="rgba(10,14,24,0.68)" stroke="rgba(16,185,129,0.5)" strokeWidth="0.06" />
+          <rect x="0.9" y="9.9" width="4.2" height="4.2" rx="0.6" fill="rgba(10,14,24,0.68)" stroke="rgba(250,204,21,0.5)" strokeWidth="0.06" />
 
-          {/* Outer Track Cells */}
-          {OUTER_LOOP.map(([r, c], idx) => (
-            <rect
-              key={`o-${idx}`}
-              x={c}
-              y={r}
-              width="1"
-              height="1"
-              fill={SAFE_GLOBAL_INDICES.has(idx) ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.04)'}
-              stroke="rgba(255,255,255,0.12)"
-              strokeWidth="0.04"
-            />
-          ))}
+          <polygon points="6,6 9,6 7.5,7.5" fill="rgba(56,189,248,0.4)" />
+          <polygon points="9,6 9,9 7.5,7.5" fill="rgba(16,185,129,0.4)" />
+          <polygon points="6,9 9,9 7.5,7.5" fill="rgba(250,204,21,0.4)" />
+          <polygon points="6,6 6,9 7.5,7.5" fill="rgba(244,63,94,0.4)" />
+          <circle cx="7.5" cy="7.5" r="0.6" fill="rgba(255,255,255,0.9)" />
 
-          {/* Home Stretches */}
+          {OUTER_LOOP.map(([r, c], idx) => {
+            const safe = SAFE_GLOBAL_INDICES.has(idx);
+            return (
+              <g key={`o-${idx}`}>
+                <rect
+                  x={c}
+                  y={r}
+                  width="1"
+                  height="1"
+                  fill={safe ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.03)'}
+                  stroke="rgba(255,255,255,0.12)"
+                  strokeWidth="0.04"
+                />
+                {safe && (
+                  <text
+                    x={c + 0.5}
+                    y={r + 0.68}
+                    textAnchor="middle"
+                    fontSize="0.58"
+                    fill="rgba(255,255,255,0.6)"
+                  >
+                    ★
+                  </text>
+                )}
+              </g>
+            );
+          })}
+
           {HOME_STRETCH.map((cells, seatIdx) =>
             cells.slice(0, 5).map(([r, c], i) => (
               <rect
@@ -267,15 +300,14 @@ export default function LiveFullLudo({
                 width="1"
                 height="1"
                 fill={SEAT_COLORS[seatIdx].hex}
-                fillOpacity="0.32"
-                stroke="rgba(255,255,255,0.12)"
+                fillOpacity="0.34"
+                stroke="rgba(255,255,255,0.14)"
                 strokeWidth="0.04"
               />
             ))
           )}
         </svg>
 
-        {/* Interactive Tokens Overlay */}
         <div className="absolute inset-0">
           {order.map((pid, seatIdx) => {
             const pTokens = state.tokens[pid] || [-1, -1, -1, -1];
@@ -307,14 +339,32 @@ export default function LiveFullLudo({
         </div>
       </div>
 
-      {/* Controls */}
-      <div className="flex w-full max-w-[400px] items-center justify-between gap-2 rounded-2xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-3 py-2">
-        <p className="min-w-0 flex-1 truncate text-[11px] text-[var(--gz-muted)]">{state.lastNote}</p>
+      {/* Live Shared Die + Controls */}
+      <div className="flex w-full max-w-[420px] items-center justify-between gap-2.5 rounded-2xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-3 py-2">
+        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+          <div
+            key={state.rollTick ?? 0}
+            className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-[var(--gz-accent-border)] bg-[var(--gz-surface)] text-2xl leading-none shadow-inner ${
+              state.lastDice ? 'game-dice-tumble' : ''
+            }`}
+          >
+            {state.lastDice ? DIE_FACES[state.lastDice - 1] : '🎲'}
+          </div>
+          <div className="min-w-0">
+            {state.lastDice && state.lastRollerName && (
+              <p className="truncate text-[10px] font-bold text-[var(--gz-accent-3)]">
+                {state.lastRollerName} rolled {state.lastDice}
+              </p>
+            )}
+            <p className="truncate text-[11px] text-[var(--gz-muted)]">{state.lastNote}</p>
+          </div>
+        </div>
+
         {state.winnerId ? (
           <button
             type="button"
             onClick={onRestart}
-            className="ios-send-btn inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold text-white"
+            className="ios-send-btn inline-flex shrink-0 items-center gap-1 rounded-xl px-3 py-2 text-xs font-semibold text-white"
           >
             <Trophy className="h-3.5 w-3.5" /> <RotateCcw className="h-3.5 w-3.5" /> Replay
           </button>
@@ -326,7 +376,7 @@ export default function LiveFullLudo({
             className="ios-send-btn inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold text-white disabled:opacity-45"
           >
             <Dices className="h-4 w-4" />
-            {state.dice !== null ? `Pick (${state.dice})` : isMyTurn ? 'Roll Dice' : 'Wait…'}
+            {state.dice !== null ? `Pick (${state.dice})` : isMyTurn ? 'Roll' : 'Wait'}
           </button>
         )}
       </div>
