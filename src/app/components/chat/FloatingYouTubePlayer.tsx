@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef, type PointerEvent as ReactPointerEvent, typ
 import {
   CirclePlay as Youtube,
   GripHorizontal,
-  Maximize2,
   Minimize2,
   Pause,
   Play,
@@ -27,7 +26,6 @@ interface FloatingYouTubePlayerProps {
   onPrev: () => void;
   onNext: () => void;
   onMinimize: () => void;
-  onRestore: () => void;
   onClose: () => void;
   onIframeLoad: () => void;
 }
@@ -45,7 +43,6 @@ export default function FloatingYouTubePlayer({
   onPrev,
   onNext,
   onMinimize,
-  onRestore,
   onClose,
   onIframeLoad,
 }: FloatingYouTubePlayerProps) {
@@ -77,9 +74,11 @@ export default function FloatingYouTubePlayer({
       if (!wantPlayingRef.current) return;
       if (document.hidden) {
         // Re-assert playback when browsers emit an automatic visibility pause.
-        timers.push(window.setTimeout(postPlay, 120));
-        timers.push(window.setTimeout(postPlay, 450));
-        timers.push(window.setTimeout(postPlay, 950));
+        postPlay();
+        timers.push(window.setTimeout(postPlay, 80));
+        timers.push(window.setTimeout(postPlay, 300));
+        timers.push(window.setTimeout(postPlay, 800));
+        timers.push(window.setTimeout(postPlay, 1500));
       } else {
         postPlay();
         timers.push(window.setTimeout(postPlay, 180));
@@ -182,7 +181,7 @@ export default function FloatingYouTubePlayer({
       style={youtubePlayerMinimized ? undefined : youtubePos ? { left: youtubePos.x, top: youtubePos.y } : undefined}
       className={
         youtubePlayerMinimized
-          ? 'fixed bottom-[70px] right-2.5 z-[64] w-[124px] overflow-hidden rounded-xl border border-white/[.18] bg-black shadow-xl sm:bottom-[68px] sm:w-[136px]'
+          ? 'pointer-events-none fixed bottom-0 right-0 z-[1] h-[200px] w-[320px] overflow-hidden opacity-[0.002]'
           : `youtube-floating-player fixed z-[65] w-[min(92vw,360px)] overflow-hidden rounded-2xl border border-white/[.14] bg-[#101317] shadow-2xl ${
               youtubePos ? '' : 'bottom-4 right-4'
             }`
@@ -261,17 +260,6 @@ export default function FloatingYouTubePlayer({
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
           allowFullScreen
         />
-        {youtubePlayerMinimized && (
-          <button
-            type="button"
-            onClick={onRestore}
-            aria-label="Expand YouTube player"
-            title={`Expand ${youtubePlayer.title}`}
-            className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-md bg-black/70 text-white/90 transition-colors hover:bg-black"
-          >
-            <Maximize2 className="h-3 w-3" />
-          </button>
-        )}
       </div>
     </aside>
   );

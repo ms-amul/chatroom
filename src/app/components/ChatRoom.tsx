@@ -3469,7 +3469,6 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
               window.setTimeout(() => sendYoutubeCommand('playVideo'), 320);
             }
           }}
-          onRestore={() => setYoutubePlayerMinimized(false)}
           onClose={() => {
             setYoutubePlayer(null);
             setYoutubePos(null);

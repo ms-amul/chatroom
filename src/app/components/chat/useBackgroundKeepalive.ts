@@ -26,6 +26,9 @@ export function useBackgroundKeepalive({
 
   useEffect(() => {
     hasYoutubeRef.current = Boolean(youtubePlayer);
+    if (hasYoutubeRef.current && keepaliveAudioRef.current && !keepaliveAudioRef.current.paused) {
+      keepaliveAudioRef.current.pause();
+    }
   }, [youtubePlayer]);
 
   const playNotificationSound = useCallback((senderName?: string, messagePreview?: string, tag?: string, soundEnabled = true) => {
@@ -116,6 +119,12 @@ export function useBackgroundKeepalive({
     let keepaliveUrl = '';
     const isCoarsePointer = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
     const ensureKeepaliveAudio = (force = false) => {
+      if (hasYoutubeRef.current) {
+        if (keepaliveAudioRef.current && !keepaliveAudioRef.current.paused) {
+          keepaliveAudioRef.current.pause();
+        }
+        return;
+      }
       if (!force && !isCoarsePointer && !document.hidden) return;
       if (!keepaliveAudioRef.current) {
         const sampleRate = 8000;
@@ -193,9 +202,15 @@ export function useBackgroundKeepalive({
     };
     const onVisibilityKeepalive = () => {
       if ('Notification' in window) onSyncPermission(Notification.permission);
-      if (document.hidden || isCoarsePointer || hasYoutubeRef.current) {
+      if (hasYoutubeRef.current) {
+        if (keepaliveAudioRef.current && !keepaliveAudioRef.current.paused) {
+          keepaliveAudioRef.current.pause();
+        }
+        return;
+      }
+      if (document.hidden || isCoarsePointer) {
         ensureKeepaliveAudio(true);
-      } else if (keepaliveAudioRef.current && !keepaliveAudioRef.current.paused && !isCoarsePointer && !hasYoutubeRef.current) {
+      } else if (keepaliveAudioRef.current && !keepaliveAudioRef.current.paused && !isCoarsePointer) {
         keepaliveAudioRef.current.pause();
       }
     };
