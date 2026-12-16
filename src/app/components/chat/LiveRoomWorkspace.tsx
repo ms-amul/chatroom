@@ -136,9 +136,14 @@ const VideoStreamView = memo(function VideoStreamView({
         void el.play().catch(() => {});
       };
       tryPlay();
+      const tracks = stream.getTracks();
+      tracks.forEach(t => t.addEventListener('unmute', tryPlay));
       const onInteraction = () => tryPlay();
       window.addEventListener('pointerdown', onInteraction, { once: true });
-      return () => window.removeEventListener('pointerdown', onInteraction);
+      return () => {
+        tracks.forEach(t => t.removeEventListener('unmute', tryPlay));
+        window.removeEventListener('pointerdown', onInteraction);
+      };
     }
   }, [muted, stream]);
 
@@ -167,9 +172,14 @@ const AudioStreamView = memo(function AudioStreamView({ stream }: { stream: Medi
         void el.play().catch(() => {});
       };
       tryPlay();
+      const tracks = stream.getTracks();
+      tracks.forEach(t => t.addEventListener('unmute', tryPlay));
       const onInteraction = () => tryPlay();
       window.addEventListener('pointerdown', onInteraction, { once: true });
-      return () => window.removeEventListener('pointerdown', onInteraction);
+      return () => {
+        tracks.forEach(t => t.removeEventListener('unmute', tryPlay));
+        window.removeEventListener('pointerdown', onInteraction);
+      };
     }
   }, [stream]);
 
@@ -779,7 +789,7 @@ export default function LiveRoomWorkspace({
       try {
         const res = await fetch(
           `/api/live/signal?roomId=${encodeURIComponent(room.id)}&socketId=${encodeURIComponent(clientId)}&since=${encodeURIComponent(httpSinceRef.current)}`,
-          { headers: { Authorization: `Bearer ${token}` } }
+          { cache: 'no-store', headers: { Authorization: `Bearer ${token}` } }
         );
         if (!res.ok || !active) return;
         const data = (await res.json()) as {
@@ -880,6 +890,7 @@ export default function LiveRoomWorkspace({
       const iceTimeout = window.setTimeout(() => iceAbort.abort(), 1500);
       await Promise.all([
         fetch('/api/live/ice', {
+          cache: 'no-store',
           headers: { Authorization: `Bearer ${token}` },
           signal: iceAbort.signal,
         })
@@ -1577,6 +1588,12 @@ export default function LiveRoomWorkspace({
                       <span className="flex items-center gap-1.5 truncate font-medium">
                         <Users className="h-3 w-3 text-[var(--gz-accent-3)]" />
                         {tile.username}
+                        {!tile.isSelf && (peerIceStates[tile.userId] === 'checking' || peerIceStates[tile.userId] === 'new') && (
+                          <span className="rounded bg-white/15 px-1.5 py-0.5 text-[9px] text-white/85">Connecting…</span>
+                        )}
+                        {!tile.isSelf && peerIceStates[tile.userId] === 'failed' && (
+                          <span className="rounded bg-rose-500/30 px-1.5 py-0.5 text-[9px] text-rose-200">NAT blocked</span>
+                        )}
                       </span>
                       <span className="flex items-center gap-1.5">
                         {!tile.audio && <MicOff className="h-3.5 w-3.5 text-rose-400" />}

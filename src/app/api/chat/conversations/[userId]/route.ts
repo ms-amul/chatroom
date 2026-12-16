@@ -152,7 +152,24 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     }
 
     let gameState: ChatGameState | null = null;
-    if (body.game && typeof body.game.kind === 'string' && ['tictactoe', 'rps', 'dice', 'coin'].includes(body.game.kind)) {
+    if (
+      body.game &&
+      typeof body.game.kind === 'string' &&
+      [
+        'tictactoe',
+        'rps',
+        'dice',
+        'coin',
+        'bingo',
+        'twotruths',
+        'blackjack',
+        'uno',
+        'memory',
+        'ludo',
+        'checkers',
+        'connect4',
+      ].includes(body.game.kind)
+    ) {
       const existingGames = await ChatMessage.find({
         senderId: access.currentUser!._id,
         recipientId: access.peer!._id,
@@ -170,7 +187,11 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       gameState = createInitialGameState(
         body.game.kind as ChatGameKind,
         { id: access.currentUser!._id.toString(), username: access.currentUser!.username },
-        { id: access.peer!._id.toString(), username: access.peer!.username || 'Member' }
+        { id: access.peer!._id.toString(), username: access.peer!.username || 'Member' },
+        {
+          ...(Array.isArray(body.game.statements) ? { statements: body.game.statements } : {}),
+          ...(typeof body.game.lieIndex === 'number' ? { lieIndex: body.game.lieIndex } : {}),
+        }
       );
     }
 

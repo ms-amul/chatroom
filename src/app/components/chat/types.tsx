@@ -139,7 +139,7 @@ export interface ConversationSummary {
   lastMessage?: { text: string; sentAt?: string };
 }
 
-export type ScreenEffectAura = 'love' | 'angry' | 'confetti' | 'warm' | 'cool' | 'none';
+export type ScreenEffectAura = 'love' | 'angry' | 'sad' | 'confetti' | 'warm' | 'cool' | 'none';
 
 export interface ActiveScreenEffect {
   id: string;
@@ -158,9 +158,14 @@ export const CHAT_EFFECTS: ReadonlyArray<{ emoji: string; label: string; aura: S
   { emoji: '😘', label: 'Kiss rain', aura: 'love' },
   { emoji: '🫶', label: 'Heart hands', aura: 'love' },
   { emoji: '💘', label: 'Cupid love', aura: 'love' },
+  { emoji: '🌹', label: 'Romantic rose', aura: 'love' },
   { emoji: '😡', label: 'Angry storm', aura: 'angry' },
   { emoji: '🤬', label: 'Fury blast', aura: 'angry' },
   { emoji: '💢', label: 'Anger pop', aura: 'angry' },
+  { emoji: '😭', label: 'Tearfall', aura: 'sad' },
+  { emoji: '😢', label: 'Raindrop sad', aura: 'sad' },
+  { emoji: '💔', label: 'Heartbreak', aura: 'sad' },
+  { emoji: '🥺', label: 'Puppy eyes', aura: 'sad' },
   { emoji: '🎊', label: 'Confetti cannon', aura: 'confetti' },
   { emoji: '🥳', label: 'Party confetti', aura: 'confetti' },
   { emoji: '🎉', label: 'Celebration', aura: 'confetti' },
@@ -169,7 +174,6 @@ export const CHAT_EFFECTS: ReadonlyArray<{ emoji: string; label: string; aura: S
   { emoji: '❄️', label: 'Snowfall', aura: 'cool' },
   { emoji: '✨', label: 'Stardust', aura: 'cool' },
   { emoji: '😂', label: 'Laugh rain', aura: 'warm' },
-  { emoji: '😭', label: 'Tearfall', aura: 'cool' },
 ];
 
 export const EFFECT_PARTICLES = Array.from({ length: 56 }, (_, i) => {

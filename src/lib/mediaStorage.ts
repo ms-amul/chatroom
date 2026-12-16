@@ -21,6 +21,7 @@ export const ALLOWED_EFFECT_EMOJIS = [
   '😘',
   '🫶',
   '💘',
+  '🌹',
   '😡',
   '🤬',
   '💢',
@@ -33,6 +34,9 @@ export const ALLOWED_EFFECT_EMOJIS = [
   '✨',
   '😂',
   '😭',
+  '😢',
+  '💔',
+  '🥺',
 ] as const;
 
 const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);

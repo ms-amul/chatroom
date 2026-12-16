@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useEffect, useRef, useState } from 'react';
 import { AudioLines, CornerUpLeft, EyeOff, Flame, LoaderCircle, Play, Sparkles, Trash2, Zap } from 'lucide-react';
 import type { ChatroomUser } from '@/app/components/AuthPanel';
@@ -7,7 +8,7 @@ import MemberBadges from '@/app/components/MemberBadges';
 import UserAvatar from '@/app/components/UserAvatar';
 import { hasAdminAccess } from '@/lib/badges';
 import type { ReplyQuote } from '@/lib/reply';
-import GameCard from './GameCard';
+const GameCard = dynamic(() => import('./GameCard'), { loading: () => null });
 import { giphyUrlFromText, youtubeVideoId, type ChatMessage, type Contact, type LiveMedia, type SharedYouTube } from './types';
 
 interface MessageThreadProps {

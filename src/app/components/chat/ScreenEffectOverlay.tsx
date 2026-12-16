@@ -5,7 +5,8 @@ import { EFFECT_BURST_PARTICLES, EFFECT_CONFETTI_RIBBONS, EFFECT_PARTICLES, type
 
 export default function ScreenEffectOverlay({ effect }: { effect: ActiveScreenEffect }) {
   const showConfetti = effect.aura === 'confetti';
-  const showShockRing = effect.aura === 'love' || effect.aura === 'angry' || effect.aura === 'confetti';
+  const showShockRing =
+    effect.aura === 'love' || effect.aura === 'angry' || effect.aura === 'confetti' || effect.aura === 'sad';
 
   return (
     <div
@@ -17,20 +18,37 @@ export default function ScreenEffectOverlay({ effect }: { effect: ActiveScreenEf
     >
       {effect.aura === 'love' && <div className="effect-love-aura absolute inset-0" />}
       {effect.aura === 'angry' && <div className="effect-angry-aura absolute inset-0" />}
+      {effect.aura === 'sad' && <div className="effect-sad-aura absolute inset-0" />}
       {effect.aura === 'confetti' && <div className="effect-confetti-aura absolute inset-0" />}
       {effect.aura === 'warm' && <div className="effect-warm-aura absolute inset-0" />}
       {effect.aura === 'cool' && <div className="effect-cool-aura absolute inset-0" />}
 
       {showShockRing && (
-        <div
-          className={`effect-shock-ring absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full ${
-            effect.aura === 'angry'
-              ? 'border-rose-500/50'
-              : effect.aura === 'confetti'
-                ? 'border-amber-300/50'
-                : 'border-pink-400/50'
-          }`}
-        />
+        <>
+          <div
+            className={`effect-shock-ring absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full ${
+              effect.aura === 'angry'
+                ? 'border-rose-500/60'
+                : effect.aura === 'sad'
+                  ? 'border-sky-400/50'
+                  : effect.aura === 'confetti'
+                    ? 'border-amber-300/55'
+                    : 'border-pink-400/55'
+            }`}
+          />
+          <div
+            style={{ animationDelay: '160ms' }}
+            className={`effect-shock-ring absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full ${
+              effect.aura === 'angry'
+                ? 'border-orange-500/40'
+                : effect.aura === 'sad'
+                  ? 'border-indigo-400/35'
+                  : effect.aura === 'confetti'
+                    ? 'border-emerald-300/40'
+                    : 'border-rose-300/40'
+            }`}
+          />
+        </>
       )}
 
       <div className="effect-hero-halo absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 select-none">

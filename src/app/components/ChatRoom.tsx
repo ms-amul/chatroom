@@ -2489,7 +2489,12 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
         setMessages(current => {
           const list = current[peerId] || [];
           const target = list.find(item => item.id === messageId);
-          if (!target?.game || !['tictactoe', 'rps', 'poll'].includes(target.game.kind)) return current;
+          if (
+            !target?.game ||
+            !['tictactoe', 'rps', 'poll', 'bingo', 'memory', 'checkers', 'connect4'].includes(target.game.kind)
+          ) {
+            return current;
+          }
           const { next, error } = applyGameMove(target.game, { id: user.id, username: user.username }, move);
           if (error) return current;
           previousMessage = target;
@@ -2500,7 +2505,12 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
         setRoomMessages(current => {
           const list = current[roomId] || [];
           const target = list.find(item => item.id === messageId);
-          if (!target?.game || !['tictactoe', 'rps', 'poll'].includes(target.game.kind)) return current;
+          if (
+            !target?.game ||
+            !['tictactoe', 'rps', 'poll', 'bingo', 'memory', 'checkers', 'connect4'].includes(target.game.kind)
+          ) {
+            return current;
+          }
           const { next, error } = applyGameMove(target.game, { id: user.id, username: user.username }, move);
           if (error) return current;
           previousMessage = target;
@@ -2582,7 +2592,10 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
     [token]
   );
 
-  const startChatGame = async (kind: ChatGameKind, custom?: { question?: string; options?: string[] }) => {
+  const startChatGame = async (
+    kind: ChatGameKind,
+    custom?: { question?: string; options?: string[]; statements?: string[]; lieIndex?: number }
+  ) => {
     setGamesModalOpen(false);
     if (!token || !user) return;
     const targetContact = selectedContact;
