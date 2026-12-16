@@ -542,6 +542,12 @@ export default function LiveStudioClient({
               onShareRoom={() => void handleShareRoom()}
               copiedLink={copiedLink}
               onOpenInvite={() => setInviteOpen(open => !open)}
+              onDeleteRoom={() => {
+                if (socket && socket.readyState === WebSocket.OPEN) {
+                  socket.send(JSON.stringify({ type: 'live:leave', roomId: roomCode }));
+                }
+                router.push('/live');
+              }}
               onEmitEvent={evt => {
                 if (socket && socket.readyState === WebSocket.OPEN) {
                   socket.send(JSON.stringify({ type: 'wb:event', roomId: roomCode, event: evt }));
@@ -559,6 +565,7 @@ export default function LiveStudioClient({
             onOpenSettings={() => {}}
             onShareRoom={() => void handleShareRoom()}
             copiedLink={copiedLink}
+            onDeleteRoom={() => router.push('/live')}
           />
         )}
       </div>

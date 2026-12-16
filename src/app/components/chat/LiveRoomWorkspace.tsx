@@ -1,10 +1,12 @@
 'use client';
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import Link from 'next/link';
 import {
   Camera,
   CameraOff,
   Check,
+  MessageCircle,
   Mic,
   MicOff,
   MonitorUp,
@@ -12,6 +14,7 @@ import {
   Send,
   Settings,
   Share2,
+  Trash2,
   UserPlus,
   Users,
 } from 'lucide-react';
@@ -87,6 +90,7 @@ interface LiveRoomWorkspaceProps {
   onOpenSettings: () => void;
   onShareRoom?: () => void;
   copiedLink?: boolean;
+  onDeleteRoom?: () => void;
 }
 
 const VideoStreamView = memo(function VideoStreamView({
@@ -121,6 +125,20 @@ const VideoStreamView = memo(function VideoStreamView({
   );
 });
 
+const AudioStreamView = memo(function AudioStreamView({ stream }: { stream: MediaStream | null }) {
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  useEffect(() => {
+    const el = audioRef.current;
+    if (!el) return;
+    if (el.srcObject !== stream) {
+      el.srcObject = stream;
+    }
+  }, [stream]);
+
+  return <audio ref={audioRef} autoPlay playsInline className="hidden" />;
+});
+
 export default function LiveRoomWorkspace({
   room,
   user,
@@ -130,9 +148,11 @@ export default function LiveRoomWorkspace({
   onOpenSettings,
   onShareRoom,
   copiedLink,
+  onDeleteRoom,
 }: LiveRoomWorkspaceProps) {
   const isVoiceOnly = room.roomType === 'voice';
   const isWatchParty = room.roomType === 'watch';
+  const [gearMenuOpen, setGearMenuOpen] = useState(false);
 
   const [selfSocketId, setSelfSocketId] = useState<string | null>(null);
   const [peers, setPeers] = useState<LivePeerInfo[]>([]);
@@ -226,26 +246,51 @@ export default function LiveRoomWorkspace({
     }, 5200);
   }, []);
 
-  const replaceOutgoingTracks = useCallback((nextStream: MediaStream | null) => {
-    const audioTrack = nextStream?.getAudioTracks()[0] || null;
-    const videoTrack = screenStreamRef.current?.getVideoTracks()[0] || nextStream?.getVideoTracks()[0] || null;
+  const replaceOutgoingTracks = useCallback(
+    (nextStream: MediaStream | null) => {
+      const audioTrack = nextStream?.getAudioTracks()[0] || null;
+      const videoTrack = screenStreamRef.current?.getVideoTracks()[0] || nextStream?.getVideoTracks()[0] || null;
 
-    for (const pc of pcMapRef.current.values()) {
-      const senders = pc.getSenders();
-      const audioSender = senders.find(s => s.track?.kind === 'audio');
-      const videoSender = senders.find(s => s.track?.kind === 'video');
-      if (audioSender) {
-        void audioSender.replaceTrack(audioTrack);
-      } else if (audioTrack && nextStream) {
-        pc.addTrack(audioTrack, nextStream);
+      for (const [remoteSocketId, pc] of pcMapRef.current.entries()) {
+        const senders = pc.getSenders();
+        const audioSender = senders.find(s => s.track?.kind === 'audio');
+        const videoSender = senders.find(s => s.track?.kind === 'video');
+        let needsOffer = false;
+
+        if (audioSender) {
+          void audioSender.replaceTrack(audioTrack);
+        } else if (audioTrack && nextStream) {
+          pc.addTrack(audioTrack, nextStream);
+          needsOffer = true;
+        }
+        if (videoSender) {
+          void videoSender.replaceTrack(videoTrack);
+        } else if (videoTrack && (screenStreamRef.current || nextStream)) {
+          pc.addTrack(videoTrack, (screenStreamRef.current || nextStream)!);
+          needsOffer = true;
+        }
+
+        if (needsOffer) {
+          void (async () => {
+            try {
+              if (pc.signalingState !== 'stable') return;
+              const offer = await pc.createOffer();
+              await pc.setLocalDescription(offer);
+              sendWs({
+                type: 'rtc:signal',
+                roomId: room.id,
+                targetSocketId: remoteSocketId,
+                signal: { type: 'offer', sdp: pc.localDescription! },
+              });
+            } catch {
+              // Ignore transient negotiation race.
+            }
+          })();
+        }
       }
-      if (videoSender) {
-        void videoSender.replaceTrack(videoTrack);
-      } else if (videoTrack && (screenStreamRef.current || nextStream)) {
-        pc.addTrack(videoTrack, (screenStreamRef.current || nextStream)!);
-      }
-    }
-  }, []);
+    },
+    [room.id, sendWs]
+  );
 
   // Initialize lightweight local media on room entry
   useEffect(() => {
@@ -318,10 +363,18 @@ export default function LiveRoomWorkspace({
       };
 
       pc.ontrack = event => {
-        const [inbound] = event.streams;
+        const inbound = event.streams[0];
         if (inbound) {
           setRemoteStreams(current => ({ ...current, [remoteSocketId]: inbound }));
+          return;
         }
+        setRemoteStreams(current => {
+          const existingStream = current[remoteSocketId] || new MediaStream();
+          if (!existingStream.getTracks().some(t => t.id === event.track.id)) {
+            existingStream.addTrack(event.track);
+          }
+          return { ...current, [remoteSocketId]: existingStream };
+        });
       };
 
       pc.onconnectionstatechange = () => {
@@ -435,6 +488,9 @@ export default function LiveRoomWorkspace({
         void (async () => {
           try {
             if (evt.signal.type === 'offer' && evt.signal.sdp) {
+              if (pc.signalingState !== 'stable') {
+                await pc.setLocalDescription({ type: 'rollback' });
+              }
               await pc.setRemoteDescription(new RTCSessionDescription(evt.signal.sdp));
               const answer = await pc.createAnswer();
               await pc.setLocalDescription(answer);
@@ -445,7 +501,9 @@ export default function LiveRoomWorkspace({
                 signal: { type: 'answer', sdp: pc.localDescription! },
               });
             } else if (evt.signal.type === 'answer' && evt.signal.sdp) {
-              await pc.setRemoteDescription(new RTCSessionDescription(evt.signal.sdp));
+              if (pc.signalingState === 'have-local-offer') {
+                await pc.setRemoteDescription(new RTCSessionDescription(evt.signal.sdp));
+              }
             } else if (evt.signal.type === 'ice' && evt.signal.candidate) {
               await pc.addIceCandidate(new RTCIceCandidate(evt.signal.candidate));
             }
@@ -644,114 +702,188 @@ export default function LiveRoomWorkspace({
 
   return (
     <section className="relative flex flex-1 flex-col overflow-hidden bg-[var(--background)]">
-      {/* Single Compact Top Row */}
-      <header className="flex items-center justify-between gap-2 border-b border-[var(--gz-border)] bg-[var(--gz-surface)] px-2.5 py-1.5 sm:px-4">
-        <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto [scrollbar-width:none]">
-          <span className="inline-flex shrink-0 items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-emerald-400">
-            <Users className="h-3 w-3" />
-            Joined ({participantTiles.length})
+      {/* Minimal Top-Left Gear Control */}
+      <div className="pointer-events-none absolute left-2.5 top-2.5 z-30 flex items-center gap-2 sm:left-3.5 sm:top-3">
+        <div className="pointer-events-auto relative">
+          <button
+            type="button"
+            onClick={() => setGearMenuOpen(open => !open)}
+            aria-label="Room menu"
+            aria-expanded={gearMenuOpen}
+            title="Room controls, joined users & navigation"
+            className="ios-glass-pill grid h-9 w-9 place-items-center rounded-full text-[var(--foreground)] transition-colors hover:text-[var(--gz-accent-3)]"
+          >
+            <Settings className={`h-4 w-4 transition-transform duration-200 ${gearMenuOpen ? 'rotate-45 text-[var(--gz-accent-3)]' : ''}`} />
+          </button>
+
+          {gearMenuOpen && (
+            <>
+              <button
+                type="button"
+                aria-label="Close room menu"
+                onClick={() => setGearMenuOpen(false)}
+                className="fixed inset-0 z-20 cursor-default bg-transparent"
+              />
+              <div
+                role="menu"
+                aria-label="Room controls"
+                className="ios-glass-popover absolute left-0 top-11 z-30 w-64 space-y-3 rounded-2xl p-3 shadow-2xl"
+              >
+                {/* Joined Users */}
+                <div>
+                  <p className="mb-1.5 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-400">
+                    <Users className="h-3 w-3" />
+                    Joined ({participantTiles.length})
+                  </p>
+                  <div className="max-h-28 space-y-1 overflow-y-auto pr-0.5">
+                    {participantTiles.map(tile => {
+                      const contact = contactById.get(tile.userId);
+                      return (
+                        <div
+                          key={tile.key}
+                          className="flex items-center gap-2 rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-2 py-1 text-[11px] font-medium text-[var(--foreground)]"
+                        >
+                          <UserAvatar
+                            username={tile.username}
+                            src={tile.isSelf ? user.profileImage : contact?.profileImage}
+                            gender={tile.isSelf ? user.gender : contact?.gender}
+                            size="xxs"
+                          />
+                          <span className="min-w-0 flex-1 truncate">{tile.username}</span>
+                          {!tile.audio && <MicOff className="h-3 w-3 shrink-0 text-rose-400" />}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Aspect Ratio */}
+                {!isVoiceOnly && (
+                  <div>
+                    <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--gz-muted)]">
+                      Aspect ratio
+                    </p>
+                    <div className="grid grid-cols-4 gap-1 rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] p-1" role="group" aria-label="Video aspect ratio">
+                      {(['16:9', '4:3', '1:1', '9:16'] as const).map(ratio => (
+                        <button
+                          key={ratio}
+                          type="button"
+                          onClick={() => setAspectRatio(ratio)}
+                          className={`rounded-lg py-1 text-[10px] font-semibold transition-colors ${
+                            aspectRatio === ratio
+                              ? 'ios-send-btn text-white'
+                              : 'text-[var(--gz-muted)] hover:text-[var(--foreground)]'
+                          }`}
+                        >
+                          {ratio}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Quick Actions */}
+                <div className="space-y-1.5 border-t border-[var(--gz-border)] pt-2.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setWhiteboardOpen(current => !current);
+                      setGearMenuOpen(false);
+                    }}
+                    className={`flex w-full items-center gap-2 rounded-xl border px-2.5 py-2 text-xs font-medium transition-colors ${
+                      whiteboardOpen
+                        ? 'border-[var(--gz-accent-1)] bg-[var(--gz-accent-soft-2)] text-[var(--gz-accent-3)]'
+                        : 'border-[var(--gz-border)] bg-[var(--gz-surface-2)] text-[var(--foreground)] hover:bg-[var(--gz-surface-hover)]'
+                    }`}
+                  >
+                    <PenTool className="h-3.5 w-3.5 text-[var(--gz-accent-3)]" />
+                    <span>{whiteboardOpen ? 'Hide Whiteboard' : 'Open Whiteboard'}</span>
+                  </button>
+
+                  {onShareRoom && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onShareRoom();
+                        setGearMenuOpen(false);
+                      }}
+                      className="flex w-full items-center gap-2 rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-2.5 py-2 text-xs font-medium text-[var(--foreground)] hover:bg-[var(--gz-surface-hover)]"
+                    >
+                      {copiedLink ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Share2 className="h-3.5 w-3.5 text-[var(--gz-accent-3)]" />}
+                      <span>{copiedLink ? 'Link copied' : 'Share room link'}</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setGearMenuOpen(false);
+                      onOpenSidebar();
+                    }}
+                    className="flex w-full items-center gap-2 rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-2.5 py-2 text-xs font-medium text-[var(--foreground)] hover:bg-[var(--gz-surface-hover)] lg:hidden"
+                  >
+                    <UserPlus className="h-3.5 w-3.5 text-[var(--gz-accent-3)]" />
+                    <span>Invite people</span>
+                  </button>
+
+                  <Link
+                    href="/chat"
+                    onClick={() => setGearMenuOpen(false)}
+                    className="flex w-full items-center gap-2 rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-2.5 py-2 text-xs font-medium text-[var(--foreground)] hover:bg-[var(--gz-surface-hover)]"
+                  >
+                    <MessageCircle className="h-3.5 w-3.5 text-[var(--gz-accent-3)]" />
+                    <span>Chat page</span>
+                  </Link>
+
+                  {room.canManage && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setGearMenuOpen(false);
+                        onOpenSettings();
+                      }}
+                      className="flex w-full items-center gap-2 rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-2.5 py-2 text-xs font-medium text-[var(--foreground)] hover:bg-[var(--gz-surface-hover)]"
+                    >
+                      <Settings className="h-3.5 w-3.5 text-[var(--gz-accent-3)]" />
+                      <span>Room settings</span>
+                    </button>
+                  )}
+
+                  {onDeleteRoom && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setGearMenuOpen(false);
+                        sendWs({ type: 'live:leave', roomId: room.id });
+                        onDeleteRoom();
+                      }}
+                      className="flex w-full items-center gap-2 rounded-xl border border-rose-400/25 bg-rose-500/10 px-2.5 py-2 text-xs font-medium text-rose-300 hover:bg-rose-500/20"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      <span>Delete / Leave room</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+
+        {watchStatusNote && (
+          <span className="ios-glass-pill rounded-full px-2.5 py-1 text-[10px] font-medium text-[var(--gz-muted)]">
+            {watchStatusNote}
           </span>
-          <div className="flex items-center gap-1.5">
-            {participantTiles.map(tile => {
-              const contact = contactById.get(tile.userId);
-              return (
-                <span
-                  key={tile.key}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--gz-border)] bg-[var(--gz-surface-2)] py-0.5 pl-1 pr-2 text-[11px] font-medium text-[var(--foreground)]"
-                >
-                  <UserAvatar
-                    username={tile.username}
-                    src={tile.isSelf ? user.profileImage : contact?.profileImage}
-                    gender={tile.isSelf ? user.gender : contact?.gender}
-                    size="xxs"
-                  />
-                  <span className="max-w-[100px] truncate">{tile.username}</span>
-                </span>
-              );
-            })}
-          </div>
-          {watchStatusNote && (
-            <span className="shrink-0 text-[10px] text-[var(--gz-muted)]">· {watchStatusNote}</span>
-          )}
-        </div>
-
-        <div className="flex shrink-0 items-center gap-1">
-          {!isVoiceOnly && (
-            <div className="flex items-center gap-0.5 rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] p-0.5" role="group" aria-label="Video aspect ratio">
-              {(['16:9', '4:3', '1:1', '9:16'] as const).map(ratio => (
-                <button
-                  key={ratio}
-                  type="button"
-                  onClick={() => setAspectRatio(ratio)}
-                  className={`rounded-lg px-1.5 py-1 text-[10px] font-semibold transition-colors ${
-                    aspectRatio === ratio
-                      ? 'ios-send-btn text-white'
-                      : 'text-[var(--gz-muted)] hover:text-[var(--foreground)]'
-                  }`}
-                >
-                  {ratio}
-                </button>
-              ))}
-            </div>
-          )}
-
-          <button
-            type="button"
-            onClick={() => setWhiteboardOpen(current => !current)}
-            className={`inline-flex h-8 items-center gap-1 rounded-xl border px-2 text-[11px] font-semibold transition-colors ${
-              whiteboardOpen
-                ? 'border-[var(--gz-accent-1)] bg-[var(--gz-accent-soft-2)] text-[var(--gz-accent-3)]'
-                : 'border-[var(--gz-border)] bg-[var(--gz-surface-2)] text-[var(--gz-muted)] hover:bg-[var(--gz-surface-hover)]'
-            }`}
-            title="Toggle Whiteboard"
-          >
-            <PenTool className="h-3.5 w-3.5 text-[var(--gz-accent-3)]" />
-            <span className="hidden sm:inline">Board</span>
-          </button>
-
-          {onShareRoom && (
-            <button
-              type="button"
-              onClick={onShareRoom}
-              className="gz-accent-pill inline-flex h-8 items-center gap-1 rounded-xl px-2 text-[11px] font-semibold"
-              title="Share room link"
-            >
-              {copiedLink ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Share2 className="h-3.5 w-3.5" />}
-              <span className="hidden sm:inline">{copiedLink ? 'Copied' : 'Share'}</span>
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={onOpenSidebar}
-            className="ios-send-btn inline-flex h-8 items-center gap-1 rounded-xl px-2 text-[11px] font-semibold text-white lg:hidden"
-            aria-label="Invite users"
-          >
-            <UserPlus className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Invite</span>
-          </button>
-
-          {room.canManage && (
-            <button
-              type="button"
-              onClick={onOpenSettings}
-              className="grid h-8 w-8 place-items-center rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] text-[var(--gz-muted)] hover:bg-[var(--gz-surface-hover)]"
-              aria-label="Room settings"
-            >
-              <Settings className="h-3.5 w-3.5" />
-            </button>
-          )}
-        </div>
-      </header>
+        )}
+      </div>
 
       {mediaError && (
-        <div className="border-b border-rose-500/20 bg-rose-500/10 px-4 py-1.5 text-[11px] text-rose-200">
+        <div className="border-b border-rose-500/20 bg-rose-500/10 px-4 py-1.5 pl-14 text-[11px] text-rose-200">
           {mediaError}
         </div>
       )}
 
       {/* Main Live Stage */}
-      <div className="relative flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 sm:p-4">
+      <div className="relative flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 pb-3 pt-14 sm:px-4 sm:pb-4">
         {/* Floating Ephemeral Reaction/Chat Bubbles Overlay */}
         <div className="pointer-events-none fixed bottom-24 right-4 z-30 flex max-w-[260px] flex-col items-end gap-2 sm:right-6">
           {bubbles.map(bubble => (
@@ -848,7 +980,7 @@ export default function LiveRoomWorkspace({
                   <iframe
                     ref={ytIframeRef}
                     title="Watch Party Synchronized YouTube"
-                    src={`https://www.youtube.com/embed/${watchVideoId}?enablejsapi=1&autoplay=1&rel=0&playsinline=1`}
+                    src={`https://www.youtube.com/embed/${watchVideoId}?enablejsapi=1&autoplay=1&controls=0&disablekb=1&modestbranding=1&rel=0&playsinline=1`}
                     onLoad={() => {
                       ytIframeRef.current?.contentWindow?.postMessage(
                         JSON.stringify({ event: 'listening', id: 'goszip-watch' }),
@@ -856,8 +988,7 @@ export default function LiveRoomWorkspace({
                       );
                     }}
                     allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                    allowFullScreen
-                    className="absolute inset-0 h-full w-full border-0"
+                    className="pointer-events-none absolute inset-0 h-full w-full border-0"
                   />
                 )}
               </div>
@@ -875,14 +1006,17 @@ export default function LiveRoomWorkspace({
                     {tile.video && tile.stream ? (
                       <VideoStreamView stream={tile.stream} muted={tile.isSelf} mirror={tile.isSelf} />
                     ) : (
-                      <div className="grid h-full w-full place-items-center bg-[var(--gz-surface-2)]">
-                        <UserAvatar
-                          username={tile.username}
-                          src={tile.isSelf ? user.profileImage : contact?.profileImage}
-                          gender={tile.isSelf ? user.gender : contact?.gender}
-                          size="md"
-                        />
-                      </div>
+                      <>
+                        {!tile.isSelf && tile.stream && <AudioStreamView stream={tile.stream} />}
+                        <div className="grid h-full w-full place-items-center bg-[var(--gz-surface-2)]">
+                          <UserAvatar
+                            username={tile.username}
+                            src={tile.isSelf ? user.profileImage : contact?.profileImage}
+                            gender={tile.isSelf ? user.gender : contact?.gender}
+                            size="md"
+                          />
+                        </div>
+                      </>
                     )}
                     <div className="absolute inset-x-2 bottom-2 flex items-center justify-between rounded-lg bg-black/60 px-2 py-1 text-[10px] text-white">
                       <span className="truncate font-medium">{tile.username}</span>
@@ -924,14 +1058,17 @@ export default function LiveRoomWorkspace({
                     {!isVoiceOnly && tile.video && tile.stream ? (
                       <VideoStreamView stream={tile.stream} muted={tile.isSelf} mirror={tile.isSelf} />
                     ) : (
-                      <div className="grid h-full w-full place-items-center">
-                        <UserAvatar
-                          username={tile.username}
-                          src={tile.isSelf ? user.profileImage : contact?.profileImage}
-                          gender={tile.isSelf ? user.gender : contact?.gender}
-                          size="md"
-                        />
-                      </div>
+                      <>
+                        {!tile.isSelf && tile.stream && <AudioStreamView stream={tile.stream} />}
+                        <div className="grid h-full w-full place-items-center">
+                          <UserAvatar
+                            username={tile.username}
+                            src={tile.isSelf ? user.profileImage : contact?.profileImage}
+                            gender={tile.isSelf ? user.gender : contact?.gender}
+                            size="md"
+                          />
+                        </div>
+                      </>
                     )}
                     <div className="absolute inset-x-2 bottom-2 flex items-center justify-between rounded-lg bg-black/60 px-2 py-1 text-[10px] text-white">
                       <span className="truncate font-medium">{tile.username}</span>
@@ -1000,14 +1137,17 @@ export default function LiveRoomWorkspace({
                   {tile.video && tile.stream ? (
                     <VideoStreamView stream={tile.stream} muted={tile.isSelf} mirror={tile.isSelf} />
                   ) : (
-                    <div className="grid h-full w-full place-items-center bg-[var(--gz-surface-2)]">
-                      <UserAvatar
-                        username={tile.username}
-                        src={tile.isSelf ? user.profileImage : contact?.profileImage}
-                        gender={tile.isSelf ? user.gender : contact?.gender}
-                        size="lg"
-                      />
-                    </div>
+                    <>
+                      {!tile.isSelf && tile.stream && <AudioStreamView stream={tile.stream} />}
+                      <div className="grid h-full w-full place-items-center bg-[var(--gz-surface-2)]">
+                        <UserAvatar
+                          username={tile.username}
+                          src={tile.isSelf ? user.profileImage : contact?.profileImage}
+                          gender={tile.isSelf ? user.gender : contact?.gender}
+                          size="lg"
+                        />
+                      </div>
+                    </>
                   )}
                   <div className="absolute inset-x-3 bottom-3 flex items-center justify-between rounded-xl bg-black/65 px-3 py-1.5 text-xs text-white">
                     <span className="flex items-center gap-1.5 truncate font-medium">

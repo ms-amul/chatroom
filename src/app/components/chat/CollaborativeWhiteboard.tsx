@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { Check, Eraser, PenTool, Share2, Trash2, UserPlus, Users, X } from 'lucide-react';
+import Link from 'next/link';
+import { Check, Eraser, MessageCircle, PenTool, Settings, Share2, Trash2, UserPlus, Users, X } from 'lucide-react';
 import UserAvatar from '@/app/components/UserAvatar';
 
 export interface WhiteboardStroke {
@@ -31,6 +32,7 @@ interface CollaborativeWhiteboardProps {
   onShareRoom?: () => void;
   copiedLink?: boolean;
   onOpenInvite?: () => void;
+  onDeleteRoom?: () => void;
 }
 
 const COLORS = ['#8b5cf6', '#38bdf8', '#ffffff', '#6366f1', '#34d399', '#fbbf24'] as const;
@@ -43,7 +45,9 @@ export default function CollaborativeWhiteboard({
   onShareRoom,
   copiedLink,
   onOpenInvite,
+  onDeleteRoom,
 }: CollaborativeWhiteboardProps) {
+  const [gearOpen, setGearOpen] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const strokesRef = useRef<WhiteboardStroke[]>([]);
   const activeStrokeRef = useRef<WhiteboardStroke | null>(null);
@@ -164,56 +168,108 @@ export default function CollaborativeWhiteboard({
     onEmitEvent({ action: 'clear' });
   };
 
+  const hasStandaloneMenu = Boolean(onShareRoom || onOpenInvite || onDeleteRoom);
+
   return (
-    <div className="flex h-full w-full flex-col overflow-hidden rounded-2xl border border-[var(--gz-border-strong)] bg-[var(--gz-surface)]">
-      {(participants.length > 0 || onShareRoom || onOpenInvite) && (
-        <div className="flex items-center justify-between gap-2 border-b border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-3 py-1.5">
-          <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto [scrollbar-width:none]">
-            <span className="inline-flex shrink-0 items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-emerald-400">
-              <Users className="h-3 w-3" />
-              Joined ({participants.length})
-            </span>
-            <div className="flex items-center gap-1.5">
-              {participants.map(p => (
-                <span
-                  key={p.id}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--gz-border)] bg-[var(--gz-surface)] py-0.5 pl-1 pr-2 text-[11px] font-medium text-[var(--foreground)]"
-                >
-                  <UserAvatar username={p.username} src={p.profileImage} gender={p.gender} size="xxs" />
-                  <span className="max-w-[100px] truncate">{p.username}</span>
-                </span>
-              ))}
-            </div>
-          </div>
-          {(onShareRoom || onOpenInvite) && (
-            <div className="flex shrink-0 items-center gap-1.5">
-              {onShareRoom && (
-                <button
-                  type="button"
-                  onClick={onShareRoom}
-                  className="gz-accent-pill inline-flex h-7 items-center gap-1 rounded-lg px-2 text-[11px] font-semibold"
-                >
-                  {copiedLink ? <Check className="h-3 w-3 text-emerald-400" /> : <Share2 className="h-3 w-3" />}
-                  <span className="hidden sm:inline">{copiedLink ? 'Copied' : 'Share'}</span>
-                </button>
-              )}
-              {onOpenInvite && (
-                <button
-                  type="button"
-                  onClick={onOpenInvite}
-                  className="ios-send-btn inline-flex h-7 items-center gap-1 rounded-lg px-2 text-[11px] font-semibold text-white lg:hidden"
-                >
-                  <UserPlus className="h-3 w-3" />
-                  <span className="hidden sm:inline">Invite</span>
-                </button>
+    <div className="relative flex h-full w-full flex-col overflow-hidden rounded-2xl border border-[var(--gz-border-strong)] bg-[var(--gz-surface)]">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--gz-border)] px-3 py-2">
+        <div className="flex items-center gap-2">
+          {hasStandaloneMenu && (
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setGearOpen(open => !open)}
+                aria-label="Room menu"
+                aria-expanded={gearOpen}
+                className="ios-glass-pill grid h-8 w-8 place-items-center rounded-full text-[var(--foreground)] hover:text-[var(--gz-accent-3)]"
+              >
+                <Settings className={`h-3.5 w-3.5 transition-transform duration-200 ${gearOpen ? 'rotate-45 text-[var(--gz-accent-3)]' : ''}`} />
+              </button>
+              {gearOpen && (
+                <>
+                  <button
+                    type="button"
+                    aria-label="Close menu"
+                    onClick={() => setGearOpen(false)}
+                    className="fixed inset-0 z-20 cursor-default bg-transparent"
+                  />
+                  <div
+                    role="menu"
+                    className="ios-glass-popover absolute left-0 top-10 z-30 w-60 space-y-2.5 rounded-2xl p-3 shadow-2xl"
+                  >
+                    {participants.length > 0 && (
+                      <div>
+                        <p className="mb-1.5 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-400">
+                          <Users className="h-3 w-3" />
+                          Joined ({participants.length})
+                        </p>
+                        <div className="max-h-28 space-y-1 overflow-y-auto">
+                          {participants.map(p => (
+                            <div
+                              key={p.id}
+                              className="flex items-center gap-2 rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-2 py-1 text-[11px] font-medium text-[var(--foreground)]"
+                            >
+                              <UserAvatar username={p.username} src={p.profileImage} gender={p.gender} size="xxs" />
+                              <span className="truncate">{p.username}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    <div className="space-y-1.5 border-t border-[var(--gz-border)] pt-2">
+                      {onShareRoom && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onShareRoom();
+                            setGearOpen(false);
+                          }}
+                          className="flex w-full items-center gap-2 rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-2.5 py-2 text-xs font-medium text-[var(--foreground)] hover:bg-[var(--gz-surface-hover)]"
+                        >
+                          {copiedLink ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Share2 className="h-3.5 w-3.5 text-[var(--gz-accent-3)]" />}
+                          <span>{copiedLink ? 'Link copied' : 'Share room link'}</span>
+                        </button>
+                      )}
+                      {onOpenInvite && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setGearOpen(false);
+                            onOpenInvite();
+                          }}
+                          className="flex w-full items-center gap-2 rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-2.5 py-2 text-xs font-medium text-[var(--foreground)] hover:bg-[var(--gz-surface-hover)] lg:hidden"
+                        >
+                          <UserPlus className="h-3.5 w-3.5 text-[var(--gz-accent-3)]" />
+                          <span>Invite people</span>
+                        </button>
+                      )}
+                      <Link
+                        href="/chat"
+                        onClick={() => setGearOpen(false)}
+                        className="flex w-full items-center gap-2 rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-2.5 py-2 text-xs font-medium text-[var(--foreground)] hover:bg-[var(--gz-surface-hover)]"
+                      >
+                        <MessageCircle className="h-3.5 w-3.5 text-[var(--gz-accent-3)]" />
+                        <span>Chat page</span>
+                      </Link>
+                      {onDeleteRoom && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setGearOpen(false);
+                            onDeleteRoom();
+                          }}
+                          className="flex w-full items-center gap-2 rounded-xl border border-rose-400/25 bg-rose-500/10 px-2.5 py-2 text-xs font-medium text-rose-300 hover:bg-rose-500/20"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          <span>Delete / Leave room</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </>
               )}
             </div>
           )}
-        </div>
-      )}
-
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--gz-border)] px-3 py-2">
-        <div className="flex items-center gap-2">
           <PenTool className="h-3.5 w-3.5 text-[var(--gz-accent-3)]" />
           <span className="text-xs font-semibold text-[var(--foreground)]">Whiteboard</span>
         </div>
