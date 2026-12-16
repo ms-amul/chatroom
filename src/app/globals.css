@@ -71,7 +71,8 @@ body {
   text-rendering: optimizeLegibility;
 }
 
-html, body { overscroll-behavior: none; overscroll-behavior-x: none; }
+html, body { overscroll-behavior: none; overscroll-behavior-x: none; touch-action: pan-x pan-y; }
+button, a, input, textarea, select { touch-action: manipulation; }
 html:has(.chat-shell), body:has(.chat-shell) { height: 100%; overflow: hidden; overscroll-behavior: none; overscroll-behavior-x: none; }
 .chat-shell { position: fixed; top: var(--chat-top, 0px); left: 0; right: 0; height: var(--chat-vh, 100dvh); width: 100%; overscroll-behavior: none; overscroll-behavior-x: none; }
 .chat-shell .overflow-y-auto { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }

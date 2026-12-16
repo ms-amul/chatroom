@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, type ClipboardEvent, type FormEvent, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
-import { CirclePlay as Youtube, CornerUpLeft, Gamepad2, ImagePlus, LoaderCircle, Menu, Mic, Plus, Send, Sparkles, Sticker, X, Zap } from 'lucide-react';
+import { CirclePlay as Youtube, CornerUpLeft, Gamepad2, ImagePlus, LoaderCircle, Menu, Mic, Pencil, Plus, Send, Sparkles, Sticker, Tv, X, Zap } from 'lucide-react';
 import UserAvatar from '@/app/components/UserAvatar';
 import type { ReplyQuote } from '@/lib/reply';
 import { CHAT_EFFECTS, type Contact, type SharedYouTube } from './types';
@@ -38,6 +38,8 @@ interface ChatComposerProps {
   onOpenYouTubeModal: () => void;
   onOpenGiphyModal: () => void;
   onOpenGamesModal: () => void;
+  onOpenDoodleModal?: () => void;
+  onStartWatchTogether?: () => void;
   onSendLiveMedia: (file: File | undefined) => void;
   recordingState: VoiceRecordingState;
   recordingSeconds: number;
@@ -77,6 +79,8 @@ export default function ChatComposer({
   onOpenYouTubeModal,
   onOpenGiphyModal,
   onOpenGamesModal,
+  onOpenDoodleModal,
+  onStartWatchTogether,
   onSendLiveMedia,
   recordingState,
   recordingSeconds,
@@ -328,6 +332,40 @@ export default function ChatComposer({
                           <span className="mt-0.5 block text-[9px] text-[#8b867f]">
                             Hide your name in this room
                           </span>
+                        </span>
+                      </button>
+                    )}
+                    {showEffects && onOpenDoodleModal && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          onToggleShareMenu();
+                          onOpenDoodleModal();
+                        }}
+                        className="ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs text-[#e7e1d9]"
+                      >
+                        <Pencil className="h-4 w-4 text-sky-300" />
+                        <span>
+                          <span className="block font-medium">Quick Doodle</span>
+                          <span className="mt-0.5 block text-[9px] text-[#8b867f]">Sketch &amp; send · View once</span>
+                        </span>
+                      </button>
+                    )}
+                    {showEffects && onStartWatchTogether && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          onToggleShareMenu();
+                          onStartWatchTogether();
+                        }}
+                        className="ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs text-[#e7e1d9]"
+                      >
+                        <Tv className="h-4 w-4 text-emerald-300" />
+                        <span>
+                          <span className="block font-medium">Watch Together</span>
+                          <span className="mt-0.5 block text-[9px] text-[#8b867f]">2-person synced YouTube &amp; cam</span>
                         </span>
                       </button>
                     )}

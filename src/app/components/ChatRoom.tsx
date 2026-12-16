@@ -1,5 +1,6 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import {
   FormEvent,
   KeyboardEvent,
@@ -63,6 +64,7 @@ const ImageLightbox = dynamic(() => import('./chat/ImageLightbox'), { loading: (
 const ImageSendModal = dynamic(() => import('./chat/ImageSendModal'), { loading: () => null });
 const ViewOnceLightbox = dynamic(() => import('./chat/ViewOnceLightbox'), { loading: () => null });
 const GamePickerModal = dynamic(() => import('./chat/GamePickerModal'), { loading: () => null });
+const QuickDoodleModal = dynamic(() => import('./chat/QuickDoodleModal'), { loading: () => null });
 const ScribbleWorkspace = dynamic(() => import('./chat/ScribbleWorkspace'), { loading: () => null });
 const ProfanityBanner = dynamic(() => import('./chat/ProfanityBanner'), { loading: () => null });
 const YouTubeSearchModal = dynamic(() => import('./chat/YouTubeSearchModal'), { loading: () => null });
@@ -81,6 +83,7 @@ const DeleteChatModal = dynamic(() => import('./chat/ConfirmDialogs').then(m => 
 
 export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () => void } = {}) {
   const { theme, setTheme } = useThemePreference();
+  const router = useRouter();
   const [user, setUser] = useState<ChatroomUser | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [sessionLoading, setSessionLoading] = useState(true);
@@ -121,6 +124,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
     mode: string;
   } | null>(null);
   const [gamesModalOpen, setGamesModalOpen] = useState(false);
+  const [doodleModalOpen, setDoodleModalOpen] = useState(false);
   const [adminBroadcast, setAdminBroadcast] = useState<{
     id: string;
     title: string;
@@ -2643,6 +2647,47 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
     }
   };
 
+  const startWatchTogether = useCallback(async () => {
+    if (!token || !selectedContact) return;
+    const rawId =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID().replace(/-/g, '')
+        : `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+    const code = rawId.slice(0, 8);
+    const watchUrl = `${window.location.origin}/live/${code}`;
+    if (socketRef.current?.readyState === WebSocket.OPEN) {
+      socketRef.current.send(
+        JSON.stringify({
+          type: 'live:invite',
+          roomCode: code,
+          mode: 'watch',
+          targetUserId: selectedContact.id,
+        })
+      );
+    }
+    try {
+      const response = await fetch(`/api/chat/conversations/${selectedContact.id}`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: `📺 Watch Together! Join me live: ${watchUrl}` }),
+      });
+      const data = await response.json();
+      if (response.ok && data.success && data.message) {
+        const saved = data.message as ChatMessage;
+        seenMessageIdsRef.current.add(saved.id);
+        setMessages(current => {
+          const existing = current[selectedContact.id] || [];
+          return existing.some(item => item.id === saved.id)
+            ? current
+            : { ...current, [selectedContact.id]: [...existing, saved] };
+        });
+      }
+    } catch {
+      // Navigate into the watch room even if invite message fails.
+    }
+    router.push(`/live/${code}?mode=watch`);
+  }, [router, selectedContact, token]);
+
   const handleComposerKey = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault();
@@ -3014,6 +3059,8 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       onOpenYouTubeModal={() => setYoutubeModalOpen(true)}
       onOpenGiphyModal={() => setGiphyModalOpen(true)}
       onOpenGamesModal={() => setGamesModalOpen(true)}
+      onOpenDoodleModal={() => setDoodleModalOpen(true)}
+      onStartWatchTogether={() => void startWatchTogether()}
       onSendLiveMedia={sendLiveMedia}
       recordingState={recordingState}
       recordingSeconds={recordingSeconds}
@@ -3311,6 +3358,15 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
           mode={selectedContact ? 'dm' : 'room'}
           onStartGame={(kind, custom) => void startChatGame(kind, custom)}
           onClose={() => setGamesModalOpen(false)}
+        />
+      )}
+
+      {doodleModalOpen && selectedContact && (
+        <QuickDoodleModal
+          onSendDoodle={async (file, viewOnce) => {
+            await uploadAndSendMediaFile(file, selectedContact, null, viewOnce);
+          }}
+          onClose={() => setDoodleModalOpen(false)}
         />
       )}
 
