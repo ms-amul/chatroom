@@ -1,0 +1,18 @@
+/* Live Arena Studio & Watch/Video/Voice/Game Shells */
+html:has(.live-shell),
+body:has(.live-shell) {
+  height: 100%;
+  overflow: hidden;
+  background: var(--background) !important;
+  background-color: var(--background) !important;
+  overscroll-behavior: none;
+  overscroll-behavior-x: none;
+}
+
+.live-ephemeral-bubble { animation: live-bubble-pop 5.2s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+@keyframes live-bubble-pop {
+  0% { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.94); }
+  14% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  82% { opacity: 1; transform: translate3d(0, -10px, 0) scale(1); }
+  100% { opacity: 0; transform: translate3d(0, -24px, 0) scale(0.96); }
+}

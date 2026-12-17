@@ -1,0 +1,21 @@
+/* Scribble Room Workspace (loaded on demand with ScribbleWorkspace) */
+.scribble-guess-chip,
+.scribble-input {
+  background: var(--surface-primary);
+  border-color: var(--glass-border-strong);
+  color: var(--text-primary);
+}
+.scribble-timer {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.scribble-next-btn {
+  background: var(--surface-secondary);
+  border-color: var(--glass-border-strong);
+  color: var(--text-primary);
+}
+.scribble-stop-btn {
+  background: rgba(217, 83, 79, 0.14);
+  border-color: rgba(217, 83, 79, 0.40);
+  color: var(--danger);
+}
