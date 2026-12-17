@@ -520,12 +520,37 @@ export default function ProfileModal({
                       </div>
                     </section>
 
-                    {/* Section 4: Install / Uninstall App */}
+                    {profileError && (
+                      <p role="alert" className="rounded-xl border border-[var(--danger)]/35 bg-[var(--danger)]/10 px-3 py-2 text-xs text-[var(--danger)]">
+                        {profileError}
+                      </p>
+                    )}
+
+                    <button
+                      type="submit"
+                      disabled={profileSaving || profileSaved}
+                      className={`flex h-10 w-full items-center justify-center gap-2 rounded-xl text-xs font-semibold shadow-sm transition-all duration-300 ${
+                        profileSaved
+                          ? 'scale-[1.01] bg-[var(--success)] text-white shadow-[0_6px_22px_rgba(35,139,100,0.35)]'
+                          : 'ios-send-btn disabled:opacity-65'
+                      }`}
+                    >
+                      {profileSaving ? (
+                        <LoaderCircle className="h-4 w-4 animate-spin" />
+                      ) : profileSaved ? (
+                        <Check className="theme-toggle-icon h-4 w-4 stroke-[2.6]" />
+                      ) : (
+                        <Sparkles className="h-3.5 w-3.5" />
+                      )}
+                      {profileSaving ? 'Saving changes…' : profileSaved ? 'Profile saved' : 'Save profile'}
+                    </button>
+
+                    {/* Install / Uninstall App */}
                     <section className="space-y-2 rounded-2xl border border-[var(--glass-border)] bg-[var(--surface-secondary)] p-3.5">
                       <div className="flex items-center justify-between gap-2">
                         <div className="min-w-0">
                           <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--accent-text)]">
-                            App Experience
+                            App
                           </p>
                           <p className="mt-0.5 flex items-center gap-1.5 text-xs font-medium text-[var(--text-primary)]">
                             <Smartphone className="h-3.5 w-3.5 shrink-0 text-[var(--accent-text)]" />
@@ -617,31 +642,6 @@ export default function ProfileModal({
                         </div>
                       )}
                     </section>
-
-                    {profileError && (
-                      <p role="alert" className="rounded-xl border border-[var(--danger)]/35 bg-[var(--danger)]/10 px-3 py-2 text-xs text-[var(--danger)]">
-                        {profileError}
-                      </p>
-                    )}
-
-                    <button
-                      type="submit"
-                      disabled={profileSaving || profileSaved}
-                      className={`flex h-10 w-full items-center justify-center gap-2 rounded-xl text-xs font-semibold shadow-sm transition-all duration-300 ${
-                        profileSaved
-                          ? 'scale-[1.01] bg-[var(--success)] text-white shadow-[0_6px_22px_rgba(35,139,100,0.35)]'
-                          : 'ios-send-btn disabled:opacity-65'
-                      }`}
-                    >
-                      {profileSaving ? (
-                        <LoaderCircle className="h-4 w-4 animate-spin" />
-                      ) : profileSaved ? (
-                        <Check className="theme-toggle-icon h-4 w-4 stroke-[2.6]" />
-                      ) : (
-                        <Sparkles className="h-3.5 w-3.5" />
-                      )}
-                      {profileSaving ? 'Saving changes…' : profileSaved ? 'Profile saved' : 'Save profile'}
-                    </button>
                   </form>
                 ) : (
                   <div className="space-y-3.5">

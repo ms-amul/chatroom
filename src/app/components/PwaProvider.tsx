@@ -72,6 +72,19 @@ export function PwaProvider({ children }: { children: ReactNode }) {
       setPlatform(nextPlatform);
     });
 
+    if ('caches' in window && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
+      void caches
+        .keys()
+        .then(keys =>
+          Promise.all(
+            keys
+              .filter(key => key.startsWith('goszip-next-chunks-') || key.startsWith('goszip-pages-'))
+              .map(key => caches.delete(key))
+          )
+        )
+        .catch(() => {});
+    }
+
     if ('serviceWorker' in navigator) {
       void navigator.serviceWorker
         .register('/sw.js', { scope: '/', updateViaCache: 'none' })

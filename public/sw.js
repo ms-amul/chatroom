@@ -1,8 +1,7 @@
 const CACHE_PREFIX = 'goszip-';
-const STATIC_MEDIA_CACHE = `${CACHE_PREFIX}public-media-v1`;
-const NEXT_CHUNKS_CACHE = `${CACHE_PREFIX}next-chunks-v1`;
-const IMAGE_OPTIMIZER_CACHE = `${CACHE_PREFIX}images-v1`;
-const PAGES_CACHE = `${CACHE_PREFIX}pages-v1`;
+const STATIC_MEDIA_CACHE = `${CACHE_PREFIX}public-media-v2`;
+const NEXT_CHUNKS_CACHE = `${CACHE_PREFIX}next-chunks-v2`;
+const IMAGE_OPTIMIZER_CACHE = `${CACHE_PREFIX}images-v2`;
 
 const PRECACHE_PUBLIC_ASSETS = [
   '/icons/icon-192x192.png',
@@ -30,27 +29,34 @@ async function trimCache(cacheName, maxEntries) {
 }
 
 async function cacheFirst(request, cacheName, maxEntries) {
-  const cached = await caches.match(request);
-  if (cached) return cached;
+  try {
+    const cached = await caches.match(request);
+    if (cached) return cached;
+  } catch {
+    // Continue to network.
+  }
   const response = await fetch(request);
   if (response && response.ok && response.type === 'basic') {
-    const cache = await caches.open(cacheName);
-    void cache.put(request, response.clone()).then(() => trimCache(cacheName, maxEntries));
+    caches
+      .open(cacheName)
+      .then(cache => cache.put(request, response.clone()).then(() => trimCache(cacheName, maxEntries)))
+      .catch(() => {});
   }
   return response;
 }
 
 async function staleWhileRevalidate(request, cacheName, maxEntries) {
-  const cache = await caches.open(cacheName);
-  const cached = await cache.match(request);
-  const networkPromise = fetch(request)
-    .then(response => {
-      if (response && response.ok && response.type === 'basic') {
-        void cache.put(request, response.clone()).then(() => trimCache(cacheName, maxEntries));
-      }
-      return response;
-    })
-    .catch(() => cached);
+  const cache = await caches.open(cacheName).catch(() => null);
+  const cached = cache ? await cache.match(request).catch(() => null) : null;
+  const networkPromise = fetch(request).then(response => {
+    if (cache && response && response.ok && response.type === 'basic') {
+      cache
+        .put(request, response.clone())
+        .then(() => trimCache(cacheName, maxEntries))
+        .catch(() => {});
+    }
+    return response;
+  });
   return cached || networkPromise;
 }
 
@@ -64,11 +70,15 @@ self.addEventListener('install', event => {
 });
 
 self.addEventListener('activate', event => {
-  const keep = new Set([STATIC_MEDIA_CACHE, NEXT_CHUNKS_CACHE, IMAGE_OPTIMIZER_CACHE, PAGES_CACHE]);
+  const keep = new Set([STATIC_MEDIA_CACHE, NEXT_CHUNKS_CACHE, IMAGE_OPTIMIZER_CACHE]);
   event.waitUntil(
     caches
       .keys()
-      .then(keys => Promise.all(keys.filter(key => key.startsWith(CACHE_PREFIX) && !keep.has(key)).map(key => caches.delete(key))))
+      .then(keys =>
+        Promise.all(
+          keys.filter(key => key.startsWith(CACHE_PREFIX) && !keep.has(key)).map(key => caches.delete(key))
+        )
+      )
       .then(() => self.clients.claim())
   );
 });
@@ -79,12 +89,15 @@ self.addEventListener('fetch', event => {
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  // Never interfere with local dev HMR / unhashed chunks.
+  if (url.hostname === 'localhost' || url.hostname === '127.0.0.1') return;
 
-  // Never intercept APIs, WebSocket upgrades, signed media streams, or admin pages.
+  // Never intercept navigations, RSC Flight payloads, APIs, WebSocket upgrades, or admin routes.
+  if (request.mode === 'navigate' || url.searchParams.has('_rsc')) return;
   if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/admin')) return;
   if (request.headers.get('upgrade')?.toLowerCase() === 'websocket') return;
 
-  // 1. Immutable hashed Next.js JS/CSS/font chunks
+  // 1. Production immutable hashed Next.js JS/CSS/font chunks
   if (url.pathname.startsWith('/_next/static/')) {
     event.respondWith(cacheFirst(request, NEXT_CHUNKS_CACHE, 160));
     return;
@@ -106,29 +119,6 @@ self.addEventListener('fetch', event => {
   // 3. Local optimized images (PFPs & role assets)
   if (url.pathname === '/_next/image') {
     event.respondWith(staleWhileRevalidate(request, IMAGE_OPTIMIZER_CACHE, 80));
-    return;
-  }
-
-  // 4. Document navigation fallback for fast PWA resume / flaky connections
-  if (request.mode === 'navigate') {
-    event.respondWith(
-      fetch(request)
-        .then(response => {
-          if (response && response.ok && response.type === 'basic') {
-            const copy = response.clone();
-            void caches.open(PAGES_CACHE).then(cache => cache.put(request, copy).then(() => trimCache(PAGES_CACHE, 12)));
-          }
-          return response;
-        })
-        .catch(async () => {
-          const exact = await caches.match(request);
-          if (exact) return exact;
-          const chatShell = await caches.match('/chat');
-          if (chatShell) return chatShell;
-          const homeShell = await caches.match('/');
-          return homeShell || Response.error();
-        })
-    );
   }
 });
 

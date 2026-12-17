@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Fraunces, Geist, Geist_Mono, Plus_Jakarta_Sans } from "next/font/google";
+import Script from "next/script";
 import "./globals.css";
 import { PwaProvider } from "@/app/components/PwaProvider";
 import { ThemeProvider } from "@/app/components/ThemeProvider";
@@ -34,7 +35,7 @@ const googleSiteVerification =
   process.env.GOOGLE_SITE_VERIFICATION ||
   "I5hRM2gxU2sOa4H5cAwgB6WvUp0xhAtb8fpRSuFd1no";
 
-const THEME_INIT_SCRIPT = `(function(){try{var s=localStorage.getItem('chatroom-theme');var m=window.matchMedia('(prefers-color-scheme: light)').matches;var r=(s==='light'||s==='dark')?s:(m?'light':'dark');var c=r==='light'?'#F4F2EE':'#0B0D12';var d=document.documentElement;d.dataset.theme=r;d.dataset.themePreference=(s==='light'||s==='dark'||s==='system')?s:'system';d.style.colorScheme=r;d.style.backgroundColor=c;var ts=document.querySelectorAll('meta[name="theme-color"]');if(ts.length){ts[0].removeAttribute('media');ts[0].setAttribute('content',c);for(var i=1;i<ts.length;i++)ts[i].remove();}var am=document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');if(am)am.setAttribute('content',r==='light'?'default':'black-translucent');}catch(e){}})();`;
+const THEME_INIT_SCRIPT = `(function(){try{var s=localStorage.getItem('chatroom-theme');var m=window.matchMedia('(prefers-color-scheme: light)').matches;var r=(s==='light'||s==='dark')?s:(m?'light':'dark');var c=r==='light'?'#F4F2EE':'#0B0D12';var d=document.documentElement;d.dataset.theme=r;d.dataset.themePreference=(s==='light'||s==='dark'||s==='system')?s:'system';d.style.colorScheme=r;d.style.backgroundColor=c;var t=document.querySelector('meta[name="theme-color"]');if(t)t.setAttribute('content',c);var am=document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');if(am)am.setAttribute('content',r==='light'?'default':'black-translucent');}catch(e){}})();`;
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
@@ -107,10 +108,7 @@ export const viewport: Viewport = {
   maximumScale: 1,
   userScalable: false,
   viewportFit: "cover",
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#F4F2EE" },
-    { media: "(prefers-color-scheme: dark)", color: "#0B0D12" },
-  ],
+  themeColor: "#0B0D12",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -120,10 +118,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} ${plusJakartaSans.variable} ${fraunces.variable} h-full antialiased`}
     >
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
-      </head>
       <body className="min-h-full flex flex-col">
+        <Script id="goszip-theme-init" strategy="beforeInteractive">
+          {THEME_INIT_SCRIPT}
+        </Script>
         <ThemeProvider>
           <PwaProvider>{children}</PwaProvider>
         </ThemeProvider>
