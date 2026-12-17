@@ -130,40 +130,50 @@ export default function FloatingYouTubePlayer({
 
   useEffect(() => {
     if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
+    const setHandler = (action: MediaSessionAction, handler: MediaSessionActionHandler | null) => {
+      try {
+        navigator.mediaSession.setActionHandler(action, handler);
+      } catch {
+        // Ignore unsupported MediaSession action on this browser.
+      }
+    };
     try {
       navigator.mediaSession.metadata = new MediaMetadata({
         title: youtubePlayer.title || (hasPlaylist ? 'YouTube Playlist' : 'YouTube Video'),
-        artist: 'Goszip Player',
+        artist: 'GosZip Player',
+        album: hasPlaylist ? 'Playlist Queue' : 'Watch Together',
+        artwork: [
+          { src: '/icons/icon-192x192.png', sizes: '192x192', type: 'image/png' },
+          { src: '/icons/icon-512x512.png', sizes: '512x512', type: 'image/png' },
+        ],
       });
       navigator.mediaSession.playbackState = youtubePlaying ? 'playing' : 'paused';
-      navigator.mediaSession.setActionHandler('play', () => {
+      setHandler('play', () => {
         if (!wantPlayingRef.current) onTogglePlay();
       });
-      navigator.mediaSession.setActionHandler('pause', () => {
+      setHandler('pause', () => {
         if (wantPlayingRef.current) onTogglePlay();
       });
+      setHandler('stop', onClose);
       if (hasPlaylist) {
-        navigator.mediaSession.setActionHandler('previoustrack', onPrev);
-        navigator.mediaSession.setActionHandler('nexttrack', onNext);
+        setHandler('previoustrack', onPrev);
+        setHandler('nexttrack', onNext);
       } else {
-        navigator.mediaSession.setActionHandler('previoustrack', null);
-        navigator.mediaSession.setActionHandler('nexttrack', null);
+        setHandler('previoustrack', null);
+        setHandler('nexttrack', null);
       }
     } catch {
       // Ignore MediaSession action restrictions on unsupported browsers.
     }
     return () => {
       if (!('mediaSession' in navigator)) return;
-      try {
-        navigator.mediaSession.setActionHandler('play', null);
-        navigator.mediaSession.setActionHandler('pause', null);
-        navigator.mediaSession.setActionHandler('previoustrack', null);
-        navigator.mediaSession.setActionHandler('nexttrack', null);
-      } catch {
-        // Ignore cleanup errors.
-      }
+      setHandler('play', null);
+      setHandler('pause', null);
+      setHandler('stop', null);
+      setHandler('previoustrack', null);
+      setHandler('nexttrack', null);
     };
-  }, [youtubePlayer.title, youtubePlaying, hasPlaylist, onTogglePlay, onPrev, onNext]);
+  }, [youtubePlayer.title, youtubePlaying, hasPlaylist, onTogglePlay, onPrev, onNext, onClose]);
 
   const origin = typeof window !== 'undefined' ? window.location.origin : undefined;
   const embedSrc = useMemo(
@@ -214,7 +224,7 @@ export default function FloatingYouTubePlayer({
         <button
           type="button"
           onClick={onTogglePlay}
-          className="rounded-md p-1 text-[#aaa39a] hover:bg-white/[.08] hover:text-white"
+          className="rounded-md p-1 text-[var(--text-secondary)] hover:bg-[var(--glass-background-hover)] hover:text-[var(--text-primary)]"
           aria-label={youtubePlaying ? 'Pause video' : 'Play video'}
           title={youtubePlaying ? 'Pause' : 'Play'}
         >
@@ -224,7 +234,7 @@ export default function FloatingYouTubePlayer({
           <button
             type="button"
             onClick={onNext}
-            className="rounded-md p-1 text-[var(--text-secondary)] hover:bg-[var(--glass-bg-hover)] hover:text-[var(--text-primary)]"
+            className="rounded-md p-1 text-[var(--text-secondary)] hover:bg-[var(--glass-background-hover)] hover:text-[var(--text-primary)]"
             aria-label="Next video"
             title="Next track"
           >
@@ -234,7 +244,7 @@ export default function FloatingYouTubePlayer({
         <button
           type="button"
           onClick={onMinimize}
-          className="rounded-md p-1 text-[#aaa39a] hover:bg-white/[.08] hover:text-white"
+          className="rounded-md p-1 text-[var(--text-secondary)] hover:bg-[var(--glass-background-hover)] hover:text-[var(--text-primary)]"
           aria-label="Minimize player"
           title="Minimize to dock"
         >
@@ -243,7 +253,7 @@ export default function FloatingYouTubePlayer({
         <button
           type="button"
           onClick={onClose}
-          className="rounded-md p-1 text-[#aaa39a] hover:bg-white/[.08] hover:text-white"
+          className="rounded-md p-1 text-[var(--text-secondary)] hover:bg-[var(--glass-background-hover)] hover:text-[var(--text-primary)]"
           aria-label="Stop and close player"
           title="Close player"
         >

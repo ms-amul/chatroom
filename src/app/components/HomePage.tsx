@@ -2,10 +2,12 @@
 
 import { useEffect, useRef } from 'react';
 import Link from 'next/link';
+import { usePwa } from './PwaProvider';
 import ThemeToggleButton from './ThemeToggleButton';
 import {
   ArrowRight,
   AudioLines,
+  Download,
   EyeOff,
   Gamepad2,
   MessageCircle,
@@ -13,6 +15,7 @@ import {
   Radio,
   Tv,
   Video,
+  X,
   Zap,
 } from 'lucide-react';
 
@@ -43,6 +46,7 @@ const CONFETTI_PIECES = [
 export default function HomePage({ onEnter, onPreload }: { onEnter: () => void; onPreload?: () => void }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const pageRef = useRef<HTMLElement>(null);
+  const { canInstall, installing, iosHintOpen, setIosHintOpen, promptInstall } = usePwa();
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -275,7 +279,31 @@ export default function HomePage({ onEnter, onPreload }: { onEnter: () => void; 
               <Link href="/live" className="goszip-secondary-cta">
                 Live Studio <ArrowRight className="h-3.5 w-3.5" />
               </Link>
+              {canInstall && (
+                <button
+                  type="button"
+                  disabled={installing}
+                  onClick={() => void promptInstall()}
+                  className="goszip-secondary-cta"
+                >
+                  <Download className="h-3.5 w-3.5 text-[var(--accent-text)]" />
+                  {installing ? 'Installing…' : 'Install App'}
+                </button>
+              )}
             </div>
+            {iosHintOpen && (
+              <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl border border-[var(--accent-border)] bg-[var(--surface-primary)] px-3 py-2 text-[11px] text-[var(--text-secondary)] shadow-sm">
+                <span>Tap Safari&apos;s Share button, then choose &ldquo;Add to Home Screen&rdquo; to install GosZip.</span>
+                <button
+                  type="button"
+                  onClick={() => setIosHintOpen(false)}
+                  aria-label="Dismiss install hint"
+                  className="rounded-md p-0.5 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
 
             {/* Compact Point-to-Point Highlights */}
             <div className="mt-7 grid grid-cols-3 gap-2">

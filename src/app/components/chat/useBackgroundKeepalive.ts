@@ -31,90 +31,111 @@ export function useBackgroundKeepalive({
     }
   }, [youtubePlayer]);
 
-  const playNotificationSound = useCallback((senderName?: string, messagePreview?: string, tag?: string, soundEnabled = true) => {
-    const now = Date.now();
-    if (soundEnabled && now - lastSoundAtRef.current >= 450) {
-      lastSoundAtRef.current = now;
-      try {
-        if (!notificationAudioRef.current) {
-          const audio = new Audio('/notification.mp3');
-          audio.volume = 0.72;
-          notificationAudioRef.current = audio;
-        }
-        if (audioCtxRef.current?.state === 'suspended') {
-          void audioCtxRef.current.resume().catch(() => {});
-        }
-        notificationAudioRef.current.currentTime = 0;
-        void notificationAudioRef.current.play().catch(() => {
-          const ctx = audioCtxRef.current;
-          if (!ctx) return;
-          try {
-            const osc = ctx.createOscillator();
-            const gain = ctx.createGain();
-            osc.type = 'sine';
-            osc.frequency.setValueAtTime(880, ctx.currentTime);
-            osc.frequency.exponentialRampToValueAtTime(1174.66, ctx.currentTime + 0.09);
-            gain.gain.setValueAtTime(0.08, ctx.currentTime);
-            gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.35);
-            osc.connect(gain);
-            gain.connect(ctx.destination);
-            osc.start();
-            osc.stop(ctx.currentTime + 0.36);
-          } catch {
-            // Ignore audio synth errors.
-          }
-        });
-      } catch {
-        // Ignore audio playback errors when blocked before user interaction.
-      }
-    }
-    const shouldShowDeviceNotif =
-      Boolean(senderName) &&
-      typeof document !== 'undefined' &&
-      (document.hidden || !document.hasFocus()) &&
-      'Notification' in window &&
-      Notification.permission === 'granted';
-    if (shouldShowDeviceNotif && senderName) {
-      const title = `${senderName} · Goszip`;
-      const options: NotificationOptions & { renotify?: boolean } = {
-        body: messagePreview || 'New personal message',
-        icon: '/icon.svg',
-        badge: '/icon.svg',
-        tag: `${tag || `msg-${senderName}`}-${now}`,
-        renotify: true,
-      };
-      const showFallback = () => {
+  const playNotificationSound = useCallback(
+    (
+      senderName?: string,
+      messagePreview?: string,
+      tag?: string,
+      soundEnabled = true,
+      navData?: { url?: string; chatId?: string; roomId?: string }
+    ) => {
+      const now = Date.now();
+      if (soundEnabled && now - lastSoundAtRef.current >= 450) {
+        lastSoundAtRef.current = now;
         try {
-          const notice = new Notification(title, options);
-          notice.onclick = () => {
-            window.focus();
-            notice.close();
-          };
+          if (!notificationAudioRef.current) {
+            const audio = new Audio('/notification.mp3');
+            audio.volume = 0.72;
+            notificationAudioRef.current = audio;
+          }
+          if (audioCtxRef.current?.state === 'suspended') {
+            void audioCtxRef.current.resume().catch(() => {});
+          }
+          notificationAudioRef.current.currentTime = 0;
+          void notificationAudioRef.current.play().catch(() => {
+            const ctx = audioCtxRef.current;
+            if (!ctx) return;
+            try {
+              const osc = ctx.createOscillator();
+              const gain = ctx.createGain();
+              osc.type = 'sine';
+              osc.frequency.setValueAtTime(880, ctx.currentTime);
+              osc.frequency.exponentialRampToValueAtTime(1174.66, ctx.currentTime + 0.09);
+              gain.gain.setValueAtTime(0.08, ctx.currentTime);
+              gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.35);
+              osc.connect(gain);
+              gain.connect(ctx.destination);
+              osc.start();
+              osc.stop(ctx.currentTime + 0.36);
+            } catch {
+              // Ignore audio synth errors.
+            }
+          });
         } catch {
-          // Ignore where direct Notification constructor is disallowed (e.g. Android Chrome).
+          // Ignore audio playback errors when blocked before user interaction.
         }
-      };
-      try {
-        if ('serviceWorker' in navigator) {
-          void navigator.serviceWorker
-            .register('/sw.js')
-            .catch(() => undefined)
-            .then(() => navigator.serviceWorker.ready)
-            .then(registration => registration.showNotification(title, options))
-            .catch(() => showFallback());
-        } else {
+      }
+      const shouldShowDeviceNotif =
+        Boolean(senderName) &&
+        typeof document !== 'undefined' &&
+        (document.hidden || !document.hasFocus()) &&
+        'Notification' in window &&
+        Notification.permission === 'granted';
+      if (shouldShowDeviceNotif && senderName) {
+        const title = `${senderName} · GosZip`;
+        const targetUrl =
+          navData?.url ||
+          (navData?.chatId
+            ? `/chat?chat=${encodeURIComponent(navData.chatId)}`
+            : navData?.roomId
+              ? `/chat?room=${encodeURIComponent(navData.roomId)}`
+              : '/chat');
+        const options: NotificationOptions & { renotify?: boolean } = {
+          body: messagePreview || 'New personal message',
+          icon: '/icons/icon-192x192.png',
+          badge: '/icons/badge-96x96.png',
+          tag: `${tag || `msg-${senderName}`}-${now}`,
+          renotify: true,
+          data: {
+            url: targetUrl,
+            chatId: navData?.chatId,
+            roomId: navData?.roomId,
+          },
+        };
+        const showFallback = () => {
+          try {
+            const notice = new Notification(title, options);
+            notice.onclick = () => {
+              window.focus();
+              notice.close();
+            };
+          } catch {
+            // Ignore where direct Notification constructor is disallowed (e.g. Android Chrome).
+          }
+        };
+        try {
+          if ('serviceWorker' in navigator) {
+            void navigator.serviceWorker
+              .getRegistration('/sw.js')
+              .then(reg => reg || navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' }))
+              .then(() => navigator.serviceWorker.ready)
+              .then(registration => registration.showNotification(title, options))
+              .catch(() => showFallback());
+          } else {
+            showFallback();
+          }
+        } catch {
           showFallback();
         }
-      } catch {
-        showFallback();
       }
-    }
-  }, []);
+    },
+    []
+  );
 
   useEffect(() => {
     if (!user || !token) return;
     if ('serviceWorker' in navigator) {
-      void navigator.serviceWorker.register('/sw.js').catch(() => {});
+      void navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' }).catch(() => {});
     }
     let keepaliveUrl = '';
     const isCoarsePointer = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
@@ -163,8 +184,12 @@ export function useBackgroundKeepalive({
             if (!hasYoutubeRef.current && 'mediaSession' in navigator) {
               try {
                 navigator.mediaSession.metadata = new MediaMetadata({
-                  title: 'Goszip',
+                  title: 'GosZip',
                   artist: 'Live Chat Active',
+                  artwork: [
+                    { src: '/icons/icon-192x192.png', sizes: '192x192', type: 'image/png' },
+                    { src: '/icons/icon-512x512.png', sizes: '512x512', type: 'image/png' },
+                  ],
                 });
                 navigator.mediaSession.playbackState = 'playing';
               } catch {

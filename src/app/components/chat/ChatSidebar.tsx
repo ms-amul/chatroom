@@ -4,6 +4,7 @@ import Link from 'next/link';
 import {
   ArrowUpRight,
   ChevronLeft,
+  Download,
   LoaderCircle,
   LockKeyhole,
   LogOut,
@@ -16,9 +17,11 @@ import {
   Sun,
   Trash2,
   UserRound,
+  X,
 } from 'lucide-react';
 import type { ChatroomUser } from '@/app/components/AuthPanel';
 import MemberBadges from '@/app/components/MemberBadges';
+import { usePwa } from '@/app/components/PwaProvider';
 import UserAvatar from '@/app/components/UserAvatar';
 import { BADGE_LABELS, hasAdminAccess, type MemberBadge } from '@/lib/badges';
 import { lastSeenLabel, RoomGlyph, type ChatMessage, type ChatRoomInfo, type Contact } from './types';
@@ -84,6 +87,7 @@ export default function ChatSidebar({
   onDeleteChat,
   onOpenLogoutConfirm,
 }: ChatSidebarProps) {
+  const { canInstall, installing, iosHintOpen, setIosHintOpen, promptInstall } = usePwa();
   const isEffectiveOnline = (contact: Contact) => onlineIds.has(contact.id) && contact.status !== 'offline';
   const onlineVisibleContacts = peopleTab === 'all' ? visibleContacts.filter(isEffectiveOnline) : [];
   const offlineVisibleContacts = peopleTab === 'all' ? visibleContacts.filter(contact => !isEffectiveOnline(contact)) : [];
@@ -259,6 +263,18 @@ export default function ChatSidebar({
           </button>
 
           <div className="flex shrink-0 items-center gap-1.5">
+            {canInstall && (
+              <button
+                type="button"
+                disabled={installing}
+                onClick={() => void promptInstall()}
+                aria-label="Install GosZip app"
+                title="Install app"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-text)] transition-colors hover:bg-[var(--accent-soft-2)] disabled:opacity-50"
+              >
+                <Download className="h-3.5 w-3.5" />
+              </button>
+            )}
             <button
               type="button"
               onClick={() => onOpenProfile(user.id)}
@@ -299,6 +315,20 @@ export default function ChatSidebar({
             <LogOut className="h-4 w-4" />
           </button>
         </header>
+
+        {iosHintOpen && (
+          <div className="mx-3 mt-2 flex items-center justify-between gap-2 rounded-lg border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 py-1.5 text-[10px] leading-4 text-[var(--text-primary)]">
+            <span>Tap Safari Share → Add to Home Screen to install.</span>
+            <button
+              type="button"
+              onClick={() => setIosHintOpen(false)}
+              aria-label="Dismiss install hint"
+              className="shrink-0 rounded p-0.5 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+            >
+              <X className="h-3 w-3" />
+            </button>
+          </div>
+        )}
 
         {/* Segmented Slider Tabs */}
         <nav

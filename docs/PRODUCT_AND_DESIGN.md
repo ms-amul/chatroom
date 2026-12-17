@@ -27,3 +27,8 @@
   - **Games Tracker**: Unified real-time list of active `Running`, `Stale`, and `Done` games across Live Studio (`/live`), Scribble rooms, and embedded chat games with per-item and bulk (`Purge Stale`, `Clear Done`, `Delete All`) controls.
   - **Cleanup & Storage**: Broadcast push announcements (`AdminBroadcast`), Clear all wall chats, Clear all personal chats, and total + per-app UploadThing storage usage bars & cleanup controls.
   - **Accounts**: Badge granting/removal, owner toggle, and account deletion.
+- **PWA, Status Bar Theme & Media**:
+  - Installable standalone Web App (`src/app/manifest.ts`, `PwaProvider`) with rasterized icons & audio stored inside `public/` (`public/icons/icon-192x192.png`, `icon-512x512.png`, `icon-maskable-512x512.png`, `apple-touch-icon.png`, `badge-96x96.png`).
+  - `public/sw.js` uses chunk-wise caches (`goszip-next-chunks-v1` for `/_next/static/*`, `goszip-public-media-v1` for `public/` icons/audio/PFPs/roles, `goszip-images-v1` SWR for `/_next/image`, and network-first `goszip-pages-v1` navigation fallback), bypassing `/api/*`, WebSockets, and cross-origin YouTube/media hosts.
+  - Dynamic `<meta name="theme-color">` and `apple-mobile-web-app-status-bar-style` sync pre-paint and on every theme switch (`#0B0D12` Dark / `#F4F2EE` Light) for seamless Android/iOS status bars.
+  - SW notification deep-linking (`goszip:notification-click`), launcher app badge sync, and YouTube `MediaMetadata` artwork/controls (`play`, `pause`, `stop`, `previoustrack`, `nexttrack`).

@@ -164,6 +164,10 @@ html[data-theme="light"] {
    BASE DOCUMENT & MOBILE SHELL PERFORMANCE
    ========================================================================== */
 
+html {
+  background-color: var(--background);
+}
+
 body {
   background: var(--background-atmosphere);
   color: var(--text-primary);

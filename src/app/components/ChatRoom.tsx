@@ -284,6 +284,19 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
         .sort((left, right) => right.summary.latestSentAt.localeCompare(left.summary.latestSentAt)),
     [roomNotifications, rooms, activeRoomId, selectedId]
   );
+
+  useEffect(() => {
+    const total = unreadTotal + unreadRooms.reduce((sum, item) => sum + item.summary.unreadCount, 0);
+    const nav = navigator as Navigator & {
+      setAppBadge?: (contents?: number) => Promise<void>;
+      clearAppBadge?: () => Promise<void>;
+    };
+    if (total > 0) {
+      void nav.setAppBadge?.(total).catch(() => {});
+    } else {
+      void nav.clearAppBadge?.().catch(() => {});
+    }
+  }, [unreadRooms, unreadTotal]);
   const visibleContacts = useMemo(() => {
     const query = search.trim().toLowerCase();
     if (peopleTab === 'all') {
@@ -918,8 +931,12 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
               : message.game
                 ? 'Started a game'
                 : 'New message');
-      if (!alreadySeen && message.senderId !== user.id && !isCurrentThread && notifPrefsRef.current.dm.enabled) {
-        playNotificationSound(message.senderUsername, previewText, peerId, notifPrefsRef.current.dm.sound);
+      const isWindowFocused = typeof document !== 'undefined' && !document.hidden && document.hasFocus();
+      if (!alreadySeen && message.senderId !== user.id && (!isCurrentThread || !isWindowFocused) && notifPrefsRef.current.dm.enabled) {
+        playNotificationSound(message.senderUsername, previewText, peerId, notifPrefsRef.current.dm.sound, {
+          chatId: peerId,
+          url: `/chat?chat=${encodeURIComponent(peerId)}`,
+        });
       }
       if (!contactsRef.current.some(contact => contact.id === peerId)) {
         void syncUsersList();
@@ -966,7 +983,8 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
         return existing.some(item => item.id === message.id) ? current : { ...current, [roomId]: [...existing, { ...message, roomId }] };
       });
       const targetRoom = roomsRef.current.find(room => room.id === roomId);
-      const viewingRoom = !selectedIdRef.current && activeRoomIdRef.current === roomId && document.visibilityState !== 'hidden';
+      const isWindowFocused = typeof document !== 'undefined' && !document.hidden && document.hasFocus();
+      const viewingRoom = !selectedIdRef.current && activeRoomIdRef.current === roomId && isWindowFocused;
       const escapedUsername = user.username.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const isMentioned =
         message.senderId !== user.id &&
@@ -987,7 +1005,10 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
                 ? 'Started a game'
                 : 'New message');
         const soundAllowed = mentionAllowed ? notifPrefsRef.current.mentions.sound : notifPrefsRef.current.rooms.sound;
-        playNotificationSound(`#${targetRoom.name} · ${message.senderUsername}`, msgPreview, `room:${roomId}`, soundAllowed);
+        playNotificationSound(`#${targetRoom.name} · ${message.senderUsername}`, msgPreview, `room:${roomId}`, soundAllowed, {
+          roomId,
+          url: `/chat?room=${encodeURIComponent(roomId)}`,
+        });
         setRoomNotifications(current => {
           const prev = current[roomId];
           const nextSenders = [
@@ -1117,7 +1138,10 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
           );
           if (latestUnreadNotice && notifPrefsRef.current.dm.enabled) {
             const notice = latestUnreadNotice as { username: string; text: string; userId: string };
-            playNotificationSound(notice.username, notice.text, notice.userId, notifPrefsRef.current.dm.sound);
+            playNotificationSound(notice.username, notice.text, notice.userId, notifPrefsRef.current.dm.sound, {
+              chatId: notice.userId,
+              url: `/chat?chat=${encodeURIComponent(notice.userId)}`,
+            });
           }
         }
       } catch {
@@ -1303,7 +1327,9 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
             }
             if (!alreadySeen) {
               setAdminBroadcast(b);
-              playNotificationSound(b.title || 'Goszip Announcement', b.body, `broadcast:${b.id}`);
+              playNotificationSound(b.title || 'GosZip Announcement', b.body, `broadcast:${b.id}`, true, {
+                url: '/chat',
+              });
             }
           } else if (message.type === 'chat:cleared') {
             if (message.all === true) {
@@ -2004,13 +2030,19 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       try {
         const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.ready.catch(() => undefined) : undefined;
         if (reg) {
-          await reg.showNotification('Goszip', {
+          await reg.showNotification('GosZip', {
             body: 'Push notifications are enabled.',
-            icon: '/icon.svg',
+            icon: '/icons/icon-192x192.png',
+            badge: '/icons/badge-96x96.png',
             tag: `goszip-test-${Date.now()}`,
+            data: { url: '/chat' },
           });
         } else {
-          new Notification('Goszip', { body: 'Push notifications are enabled.', icon: '/icon.svg', tag: `goszip-test-${Date.now()}` });
+          new Notification('GosZip', {
+            body: 'Push notifications are enabled.',
+            icon: '/icons/icon-192x192.png',
+            tag: `goszip-test-${Date.now()}`,
+          });
         }
       } catch {
         // Ignore display failure.
@@ -2023,7 +2055,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
     }
     try {
       if ('serviceWorker' in navigator) {
-        await navigator.serviceWorker.register('/sw.js').catch(() => {});
+        await navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' }).catch(() => {});
       }
       const next = await Notification.requestPermission();
       setNotifPermission(next);
@@ -2229,6 +2261,32 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       setHistoryLoading(false);
     }
   }
+
+  const openTargetsRef = useRef({ openRoom, openConversation });
+  useEffect(() => {
+    openTargetsRef.current = { openRoom, openConversation };
+  });
+
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+    const onSwMessage = (event: MessageEvent) => {
+      const payload = event.data as
+        | { type?: string; data?: { chatId?: string; roomId?: string; url?: string } }
+        | undefined;
+      if (!payload || payload.type !== 'goszip:notification-click') return;
+      const chatId = payload.data?.chatId;
+      const roomId = payload.data?.roomId;
+      if (chatId) {
+        const contact = contactsRef.current.find(c => c.id === chatId);
+        if (contact) void openTargetsRef.current.openConversation(contact);
+      } else if (roomId) {
+        const room = roomsRef.current.find(r => r.id === roomId);
+        if (room) void openTargetsRef.current.openRoom(room);
+      }
+    };
+    navigator.serviceWorker.addEventListener('message', onSwMessage);
+    return () => navigator.serviceWorker.removeEventListener('message', onSwMessage);
+  }, []);
 
   useEffect(() => {
     if (!urlReady) return;

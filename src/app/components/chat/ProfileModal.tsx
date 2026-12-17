@@ -9,11 +9,14 @@ import {
   Calendar,
   Check,
   Copy,
+  Download,
   LoaderCircle,
   MapPin,
   MessageCircle,
   Shield,
+  Smartphone,
   Sparkles,
+  Trash2,
   UserRound,
   Volume2,
   VolumeX,
@@ -21,6 +24,7 @@ import {
 } from 'lucide-react';
 import type { ChatroomUser } from '@/app/components/AuthPanel';
 import MemberBadges from '@/app/components/MemberBadges';
+import { usePwa } from '@/app/components/PwaProvider';
 import UserAvatar from '@/app/components/UserAvatar';
 import { BADGE_LABELS, MEMBER_BADGES, hasAdminAccess } from '@/lib/badges';
 import type { NotificationCategory, NotificationPreferences } from '@/lib/notificationPrefs';
@@ -134,6 +138,10 @@ export default function ProfileModal({
   onClose,
 }: ProfileModalProps) {
   const isOwn = profileTarget === user.id;
+  const { isInstalled, platform, installing, promptInstall, clearOfflineData } = usePwa();
+  const [installGuideOpen, setInstallGuideOpen] = useState(false);
+  const [uninstallGuideOpen, setUninstallGuideOpen] = useState(false);
+  const [cacheCleared, setCacheCleared] = useState(false);
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const copyTimerRef = useRef<number | null>(null);
 
@@ -510,6 +518,104 @@ export default function ProfileModal({
                           );
                         })}
                       </div>
+                    </section>
+
+                    {/* Section 4: Install / Uninstall App */}
+                    <section className="space-y-2 rounded-2xl border border-[var(--glass-border)] bg-[var(--surface-secondary)] p-3.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--accent-text)]">
+                            App Experience
+                          </p>
+                          <p className="mt-0.5 flex items-center gap-1.5 text-xs font-medium text-[var(--text-primary)]">
+                            <Smartphone className="h-3.5 w-3.5 shrink-0 text-[var(--accent-text)]" />
+                            <span>{isInstalled ? 'GosZip App · Installed' : 'Install GosZip App'}</span>
+                          </p>
+                        </div>
+
+                        {isInstalled ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setInstallGuideOpen(false);
+                              setUninstallGuideOpen(open => !open);
+                            }}
+                            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-xl border border-[var(--danger)]/35 bg-[var(--danger)]/10 px-3 text-[11px] font-semibold text-[var(--danger)] transition-colors hover:bg-[var(--danger)]/20"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            <span>Uninstall</span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={installing}
+                            onClick={async () => {
+                              setUninstallGuideOpen(false);
+                              const result = await promptInstall();
+                              if (result === 'ios' || result === 'unavailable') {
+                                setInstallGuideOpen(true);
+                              } else {
+                                setInstallGuideOpen(false);
+                              }
+                            }}
+                            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-xl border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 text-[11px] font-semibold text-[var(--accent-text)] transition-colors hover:bg-[var(--accent-soft-2)] disabled:opacity-50"
+                          >
+                            <Download className="h-3.5 w-3.5" />
+                            <span>{installing ? 'Installing…' : 'Install App'}</span>
+                          </button>
+                        )}
+                      </div>
+
+                      {!isInstalled && installGuideOpen && (
+                        <div className="rounded-xl border border-[var(--accent-border)] bg-[var(--surface-primary)] px-3 py-2 text-[11px] leading-4 text-[var(--text-secondary)]">
+                          <p>
+                            {platform === 'ios'
+                              ? 'On iPhone/iPad Safari, tap the Share button at the bottom bar and choose "Add to Home Screen".'
+                              : platform === 'android'
+                                ? 'In Chrome on Android, tap the ⋮ menu at the top right and select "Install app" or "Add to Home screen".'
+                                : 'In Chrome or Edge, click the Install icon on the right side of the address bar (or open ⋮ → Cast, save, and share → Install GosZip).'}
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => setInstallGuideOpen(false)}
+                            className="mt-1.5 text-[10px] font-semibold text-[var(--accent-text)] underline"
+                          >
+                            Dismiss
+                          </button>
+                        </div>
+                      )}
+
+                      {isInstalled && uninstallGuideOpen && (
+                        <div className="space-y-2 rounded-xl border border-[var(--danger)]/30 bg-[var(--surface-primary)] px-3 py-2.5 text-[11px] leading-4 text-[var(--text-secondary)]">
+                          <p>
+                            {platform === 'android'
+                              ? 'Browsers require OS confirmation to remove installed apps: press and hold the GosZip icon on your home screen → tap Uninstall (or App info → Uninstall).'
+                              : platform === 'ios'
+                                ? 'Browsers require OS confirmation to remove apps: press and hold the GosZip icon on your Home Screen → tap Remove Bookmark / Delete App.'
+                                : 'Click the ⋮ menu in the top bar of the GosZip app window and choose "Uninstall GosZip…".'}
+                          </p>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const cleared = await clearOfflineData();
+                                if (cleared) setCacheCleared(true);
+                              }}
+                              className="inline-flex h-7 items-center gap-1 rounded-lg border border-[var(--glass-border-strong)] bg-[var(--surface-secondary)] px-2.5 text-[10px] font-semibold text-[var(--text-primary)] hover:border-[var(--danger)]/40 hover:text-[var(--danger)]"
+                            >
+                              {cacheCleared ? <Check className="h-3 w-3 text-[var(--success)]" /> : <Trash2 className="h-3 w-3" />}
+                              <span>{cacheCleared ? 'App cache cleared' : 'Clear app cache'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setUninstallGuideOpen(false)}
+                              className="text-[10px] font-semibold text-[var(--accent-text)] underline"
+                            >
+                              Close
+                            </button>
+                          </div>
+                        </div>
+                      )}
                     </section>
 
                     {profileError && (
