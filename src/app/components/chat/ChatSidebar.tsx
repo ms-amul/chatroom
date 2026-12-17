@@ -135,21 +135,21 @@ export default function ChatSidebar({
       <div
         key={contact.id}
         data-active={active}
-        className={`user-list-card group mb-1 flex min-h-[40px] items-center gap-2.5 rounded-lg px-2 py-1.5 transition-[colors,opacity] ${
+        className={`user-list-card group mb-1 flex min-h-[40px] items-center gap-2.5 rounded-[10px] px-2 py-1.5 transition-[colors,opacity] ${
           !isOnline && !active ? 'opacity-65 hover:opacity-95' : ''
         }`}
       >
         <button
           type="button"
           onClick={() => onOpenProfile(contact.id)}
-          className="relative inline-flex shrink-0 items-center justify-center rounded-full"
+          className="relative inline-flex shrink-0 items-center justify-center rounded-[10px]"
           aria-label={`View ${contact.username}'s profile`}
         >
-          <UserAvatar username={contact.username} src={contact.profileImage} gender={contact.gender} size="sm" />
+          <UserAvatar username={contact.username} src={contact.profileImage} gender={contact.gender} size="sm" shape="squircle" />
           <span
             title={isDnd ? 'Do not disturb' : isOnline ? 'Free' : 'Offline'}
             className={
-              'absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-[var(--surface-primary)] ' +
+              'absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[var(--surface-primary)] ' +
               (isDnd ? 'bg-rose-500' : isOnline ? 'bg-emerald-400' : 'bg-[var(--text-muted)]')
             }
           />
@@ -219,7 +219,7 @@ export default function ChatSidebar({
             onClick={onCloseSidebar}
             aria-label="Close sidebar"
             title="Close sidebar"
-            className="absolute -right-4 bottom-[66px] z-50 grid h-8 w-8 place-items-center rounded-lg border border-[var(--glass-border-strong)] bg-[var(--surface-primary)] text-[var(--text-primary)] shadow-[0_6px_18px_rgba(0,0,0,0.24)] transition-colors hover:border-[var(--accent-border)] hover:bg-[var(--surface-secondary)] md:hidden"
+            className="absolute -right-4 bottom-[66px] z-50 grid h-8 w-8 place-items-center rounded-[6px] border border-[var(--glass-border-strong)] bg-[var(--surface-primary)] text-[var(--text-primary)] shadow-[0_6px_18px_rgba(0,0,0,0.24)] transition-colors hover:border-[var(--accent-border)] hover:bg-[var(--surface-secondary)] md:hidden"
           >
             <ChevronLeft className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -234,9 +234,9 @@ export default function ChatSidebar({
             aria-label="View your profile"
           >
             <span className="relative inline-flex shrink-0 items-center justify-center">
-              <UserAvatar username={user.username} src={user.profileImage} gender={user.gender} size="md" />
+              <UserAvatar username={user.username} src={user.profileImage} gender={user.gender} size="md" shape="squircle" />
               <span
-                className={`absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-[var(--surface-primary)] ${
+                className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[var(--surface-primary)] ${
                   user.status === 'dnd'
                     ? 'bg-[var(--danger)]'
                     : user.status === 'offline'
@@ -264,7 +264,7 @@ export default function ChatSidebar({
               onClick={() => onOpenProfile(user.id)}
               aria-label="Edit profile"
               title="Edit profile"
-              className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--glass-border)] bg-[var(--surface-secondary)] text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-border)] hover:text-[var(--accent-text)]"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-[9px] border border-[var(--glass-border)] bg-[var(--surface-secondary)] text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-border)] hover:text-[var(--accent-text)]"
             >
               <Pencil className="h-3.5 w-3.5" />
             </button>
@@ -282,7 +282,7 @@ export default function ChatSidebar({
                 }}
                 title="Owner Console"
                 aria-label="Owner Console"
-                className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-text)] transition-colors hover:bg-[var(--accent-soft-2)]"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-[9px] border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-text)] transition-colors hover:bg-[var(--accent-soft-2)]"
               >
                 <Shield className="h-3.5 w-3.5" />
               </Link>
@@ -303,11 +303,11 @@ export default function ChatSidebar({
         {/* Segmented Slider Tabs */}
         <nav
           aria-label="Chat sections"
-          className="relative mx-3 mb-2 mt-2.5 grid grid-cols-3 rounded-xl border border-[var(--glass-border)] bg-[var(--surface-secondary)] p-1"
+          className="relative mx-3 mb-2 mt-2.5 grid grid-cols-3 rounded-[11px] border border-[var(--glass-border)] bg-[var(--surface-secondary)] p-1"
         >
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute inset-y-1 left-1 w-[calc((100%-0.5rem)/3)] rounded-lg bg-[var(--cta-bg)] shadow-sm transition-transform duration-200 ease-out"
+            className="pointer-events-none absolute inset-y-1 left-1 w-[calc((100%-0.5rem)/3)] rounded-[8px] bg-[var(--cta-bg)] shadow-sm transition-transform duration-200 ease-out"
             style={{ transform: `translateX(${activeTabIndex * 100}%)` }}
           />
           {tabs.map(tab => {
@@ -319,7 +319,7 @@ export default function ChatSidebar({
                 onClick={() => onTabChange(tab.id)}
                 aria-pressed={isActive}
                 title={tab.title}
-                className={`relative z-10 flex min-w-0 items-center justify-center gap-1 rounded-lg px-1.5 py-1.5 text-[10.5px] font-semibold transition-colors ${
+                className={`relative z-10 flex min-w-0 items-center justify-center gap-1 rounded-[8px] px-1.5 py-1.5 text-[10.5px] font-semibold transition-colors ${
                   isActive ? 'text-[var(--cta-text)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
@@ -341,7 +341,7 @@ export default function ChatSidebar({
                 value={search}
                 onChange={event => onSearchChange(event.target.value)}
                 placeholder="Search people"
-                className="gz-accent-ring h-8 w-full rounded-xl border border-[var(--glass-border)] bg-[var(--surface-secondary)] pl-8 pr-3 text-base text-[var(--text-primary)] outline-none transition-colors placeholder:text-[var(--text-muted)] sm:text-xs"
+                className="gz-accent-ring h-8 w-full rounded-[10px] border border-[var(--glass-border)] bg-[var(--surface-secondary)] pl-8 pr-3 text-base text-[var(--text-primary)] outline-none transition-colors placeholder:text-[var(--text-muted)] sm:text-xs"
               />
             </label>
           </div>
@@ -355,7 +355,7 @@ export default function ChatSidebar({
                 return (
                   <div
                     key={room.id}
-                    className={`room-list-card flex items-center rounded-lg border transition-colors ${
+                    className={`room-list-card flex items-center rounded-[10px] border transition-colors ${
                       isActive
                         ? 'border-[var(--gz-accent-border)] bg-[var(--gz-accent-soft-2)]'
                         : 'border-transparent hover:bg-[var(--gz-surface-hover)]'
@@ -364,7 +364,7 @@ export default function ChatSidebar({
                   >
                     <button onClick={() => onOpenRoom(room)} className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-left">
                       <span
-                        className={`grid h-7 w-7 shrink-0 place-items-center rounded-md border ${
+                        className={`grid h-7 w-7 shrink-0 place-items-center rounded-[8px] border ${
                           isActive
                             ? 'border-[var(--gz-accent-border)] bg-[var(--gz-accent-soft)] text-[var(--gz-accent-3)]'
                             : 'border-[var(--gz-border)] bg-[var(--gz-surface-2)] text-[var(--gz-accent-3)]'
@@ -411,7 +411,7 @@ export default function ChatSidebar({
                         )}
                       </span>
                       <span
-                        className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[var(--glass-border)] bg-[var(--surface-secondary)] px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-[var(--text-secondary)]"
+                        className="inline-flex shrink-0 items-center gap-1 rounded-[6px] border border-[var(--glass-border)] bg-[var(--surface-secondary)] px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-[var(--text-secondary)]"
                         title={`${room.onlineCount} online in ${room.name}`}
                       >
                         <span
@@ -427,7 +427,7 @@ export default function ChatSidebar({
                       <button
                         type="button"
                         onClick={() => onDeleteRoom(room)}
-                        className="mr-1 rounded-md p-1.5 text-[var(--text-muted)] transition-colors hover:bg-rose-500/15 hover:text-[var(--danger)]"
+                        className="mr-1 rounded-[6px] p-1.5 text-[var(--text-muted)] transition-colors hover:bg-rose-500/15 hover:text-[var(--danger)]"
                         title={`Delete ${room.name}`}
                         aria-label={`Delete ${room.name}`}
                       >
@@ -440,7 +440,7 @@ export default function ChatSidebar({
               {hasAdminAccess(user) && (
                 <button
                   onClick={onOpenRoomCreate}
-                  className="mt-1.5 w-full rounded-lg border border-dashed border-[var(--gz-accent-border)] py-1.5 text-[11px] font-medium text-[var(--gz-accent-3)] transition-colors hover:border-[var(--gz-accent-1)] hover:bg-[var(--gz-accent-soft)]"
+                  className="mt-1.5 w-full rounded-[10px] border border-dashed border-[var(--gz-accent-border)] py-1.5 text-[11px] font-medium text-[var(--gz-accent-3)] transition-colors hover:border-[var(--gz-accent-1)] hover:bg-[var(--gz-accent-soft)]"
                 >
                   + Create a room
                 </button>
@@ -450,10 +450,10 @@ export default function ChatSidebar({
             <div className="shrink-0 px-2.5 pb-1 pt-2">
               <Link
                 href="/live"
-                className="live-rooms-glow-tile flex w-full items-center justify-between gap-2 rounded-xl border border-[var(--gz-accent-border)] px-2.5 py-2 text-left transition-colors hover:bg-[var(--gz-accent-soft)]"
+                className="live-rooms-glow-tile flex w-full items-center justify-between gap-2 rounded-[10px] border border-[var(--gz-accent-border)] px-2.5 py-2 text-left transition-colors hover:bg-[var(--gz-accent-soft)]"
               >
                 <div className="flex min-w-0 items-center gap-2">
-                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[var(--gz-accent-soft)] text-[var(--gz-accent-3)]">
+                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-[8px] bg-[var(--gz-accent-soft)] text-[var(--gz-accent-3)]">
                     <Radio className="h-3.5 w-3.5" />
                   </span>
                   <div className="min-w-0">
@@ -535,15 +535,15 @@ export default function ChatSidebar({
           </div>
         )}
 
-        <footer className="shrink-0 bg-[var(--surface-primary)] px-3 pb-3 pt-1.5">
+        <footer className="shrink-0 bg-[var(--surface-primary)] px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-1.5">
           <div
             role="radiogroup"
             aria-label="Theme"
-            className="relative grid grid-cols-3 rounded-full border border-[var(--glass-border)] bg-[var(--surface-secondary)] p-1"
+            className="relative grid grid-cols-3 rounded-[11px] border border-[var(--glass-border)] bg-[var(--surface-secondary)] p-1"
           >
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute inset-y-1 left-1 w-[calc((100%-0.5rem)/3)] rounded-full bg-[var(--surface-primary)] shadow-sm ring-1 ring-[var(--glass-border-strong)] transition-transform duration-200 ease-out"
+              className="pointer-events-none absolute inset-y-1 left-1 w-[calc((100%-0.5rem)/3)] rounded-[8px] bg-[var(--surface-primary)] shadow-sm ring-1 ring-[var(--glass-border-strong)] transition-transform duration-200 ease-out"
               style={{ transform: `translateX(${activeThemeIndex * 100}%)` }}
             />
             {themeOptions.map(({ value, label, Icon }) => {
@@ -555,7 +555,7 @@ export default function ChatSidebar({
                   role="radio"
                   aria-checked={active}
                   onClick={() => onSelectTheme(value)}
-                  className={`relative z-10 flex items-center justify-center gap-1 rounded-full py-1.5 text-[11px] font-medium transition-colors ${
+                  className={`relative z-10 flex items-center justify-center gap-1 rounded-[8px] py-1.5 text-[11px] font-medium transition-colors ${
                     active ? 'font-semibold text-[var(--text-primary)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >

@@ -257,7 +257,7 @@ export default function ChatComposer({
                 {shareMenuOpen && (
                   <div
                     role="menu"
-                    className="share-media-menu ios-glass-popover absolute bottom-11 left-0 z-30 w-56 space-y-1 rounded-2xl p-1.5 shadow-2xl"
+                    className="share-media-menu ios-glass-popover absolute bottom-11 left-0 z-30 w-56 space-y-1 rounded-[11px] p-1.5 shadow-2xl"
                   >
                     <button
                       type="button"
@@ -266,7 +266,7 @@ export default function ChatComposer({
                         onToggleShareMenu();
                         imageInputRef.current?.click();
                       }}
-                      className="ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs text-[var(--text-primary)]"
+                      className="ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-[8px] px-3 py-2.5 text-left text-xs text-[var(--text-primary)]"
                     >
                       <ImagePlus className="h-4 w-4 text-[var(--accent-text)]" />
                       <span>
@@ -283,7 +283,7 @@ export default function ChatComposer({
                         onToggleShareMenu();
                         onStartRecording();
                       }}
-                      className="ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs text-[var(--text-primary)]"
+                      className="ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-[8px] px-3 py-2.5 text-left text-xs text-[var(--text-primary)]"
                     >
                       <Mic className="h-4 w-4 text-[var(--success)]" />
                       <span>
@@ -300,7 +300,7 @@ export default function ChatComposer({
                         onToggleShareMenu();
                         onOpenGiphyModal();
                       }}
-                      className="ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs text-[var(--text-primary)]"
+                      className="ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-[8px] px-3 py-2.5 text-left text-xs text-[var(--text-primary)]"
                     >
                       <Sticker className="h-4 w-4 text-sky-400" />
                       <span>
@@ -315,7 +315,7 @@ export default function ChatComposer({
                         onToggleShareMenu();
                         onOpenYouTubeModal();
                       }}
-                      className="ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs text-[var(--text-primary)]"
+                      className="ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-[8px] px-3 py-2.5 text-left text-xs text-[var(--text-primary)]"
                     >
                       <Youtube className="h-4 w-4 text-red-400" />
                       <span>
@@ -330,7 +330,7 @@ export default function ChatComposer({
                         onToggleShareMenu();
                         onOpenGamesModal();
                       }}
-                      className="ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs text-[var(--text-primary)]"
+                      className="ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-[8px] px-3 py-2.5 text-left text-xs text-[var(--text-primary)]"
                     >
                       <Gamepad2 className="h-4 w-4 text-[var(--accent-text)]" />
                       <span>
@@ -348,7 +348,7 @@ export default function ChatComposer({
                           onToggleShareMenu();
                           onToggleAnonymousMode();
                         }}
-                        className={`ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs text-[var(--text-primary)] ${
+                        className={`ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-[8px] px-3 py-2.5 text-left text-xs text-[var(--text-primary)] ${
                           anonymousMode ? 'border-[var(--accent)] bg-[var(--accent-soft-2)]' : ''
                         }`}
                       >
@@ -371,7 +371,7 @@ export default function ChatComposer({
                           onToggleShareMenu();
                           onOpenDoodleModal();
                         }}
-                        className="ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs text-[var(--text-primary)]"
+                        className="ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-[8px] px-3 py-2.5 text-left text-xs text-[var(--text-primary)]"
                       >
                         <Pencil className="h-4 w-4 text-sky-400" />
                         <span>
@@ -388,7 +388,7 @@ export default function ChatComposer({
                           onToggleShareMenu();
                           onStartWatchTogether();
                         }}
-                        className="ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs text-[var(--text-primary)]"
+                        className="ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-[8px] px-3 py-2.5 text-left text-xs text-[var(--text-primary)]"
                       >
                         <Tv className="h-4 w-4 text-[var(--success)]" />
                         <span>
@@ -405,7 +405,7 @@ export default function ChatComposer({
                           onToggleShareMenu();
                           onToggleEffectsMenu();
                         }}
-                        className="ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs text-[var(--text-primary)]"
+                        className="ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-[8px] px-3 py-2.5 text-left text-xs text-[var(--text-primary)]"
                       >
                         <Sparkles className="h-4 w-4 text-pink-400" />
                         <span>
@@ -420,7 +420,7 @@ export default function ChatComposer({
                   <div
                     role="menu"
                     aria-label="Special effects"
-                    className="effects-popover ios-glass-popover absolute bottom-11 left-0 z-30 w-56 rounded-2xl p-2 shadow-2xl"
+                    className="effects-popover ios-glass-popover absolute bottom-11 left-0 z-30 w-56 rounded-[11px] p-2 shadow-2xl"
                   >
                     <p className="mb-1.5 px-1 text-[9px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-text)]">
                       DM screen effects · 5m
@@ -434,7 +434,7 @@ export default function ChatComposer({
                           onClick={() => onTriggerEffect(fx.emoji)}
                           aria-label={fx.label}
                           title={fx.label}
-                          className="ios-glass-menu-tile grid h-10 place-items-center rounded-xl text-lg active:scale-95"
+                          className="ios-glass-menu-tile grid h-10 place-items-center rounded-[8px] text-lg active:scale-95"
                         >
                           {fx.emoji}
                         </button>
@@ -541,7 +541,7 @@ export default function ChatComposer({
               onClick={onOpenSidebar}
               aria-label="Open sidebar"
               title="Open chats and rooms"
-              className="composer-menu-btn inline-flex h-6 w-8 items-center justify-center rounded-[4px] border border-[var(--accent-border)] text-[var(--accent-text)] transition-colors hover:border-[var(--accent)] md:hidden"
+              className="composer-menu-btn inline-flex h-6 w-8 items-center justify-center rounded-[7px] border border-[var(--accent-border)] text-[var(--accent-text)] transition-colors hover:border-[var(--accent)] md:hidden"
             >
               <Menu className="h-3.5 w-3.5 stroke-[2.2]" />
             </button>

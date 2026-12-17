@@ -750,7 +750,9 @@ export async function GET(request: NextRequest) {
         typeof message.mode === 'string'
       ) {
         const roomCode = message.roomCode.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
-        const mode = ['watch', 'video', 'voice', 'whiteboard'].includes(message.mode) ? message.mode : 'video';
+        const mode = ['watch', 'video', 'voice', 'whiteboard', 'uno', 'ludo', 'space', 'snakes'].includes(message.mode)
+          ? message.mode
+          : 'video';
         if (!roomCode || !mongoose.isValidObjectId(message.targetUserId) || message.targetUserId === user.id) return;
         try {
           await connectDB();

@@ -99,10 +99,10 @@ export default function LiveGameLobby({
 
   return (
     <div className="flex flex-1 flex-col items-center justify-center p-3 sm:p-5">
-      <div className="ios-glass-panel w-full max-w-md rounded-2xl p-4 sm:p-5">
+      <div className="ios-glass-panel w-full max-w-md rounded-[12px] p-4 sm:p-5">
         {/* Header */}
         <div className="flex items-start gap-3">
-          <div className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl border ${meta.accentClass}`}>
+          <div className={`grid h-10 w-10 shrink-0 place-items-center rounded-[9px] border ${meta.accentClass}`}>
             <Icon className="h-5 w-5" />
           </div>
           <div className="min-w-0 flex-1">
@@ -123,7 +123,7 @@ export default function LiveGameLobby({
         </div>
 
         {/* Rule Strip */}
-        <div className="mt-3 flex items-center gap-2.5 rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-3 py-2">
+        <div className="mt-3 flex items-center gap-2.5 rounded-[9px] border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-3 py-2">
           {gameMode === 'uno' && (
             <div className="flex shrink-0 items-center gap-1" aria-hidden="true">
               <span className="h-2.5 w-2.5 rounded-full bg-rose-500" />
@@ -137,7 +137,7 @@ export default function LiveGameLobby({
 
         {/* Host UNO Mode & Power Settings */}
         {gameMode === 'uno' && (
-          <div className="mt-3 rounded-xl border border-[var(--gz-accent-border)] bg-[var(--surface-secondary)] p-3">
+          <div className="mt-3 rounded-[9px] border border-[var(--gz-accent-border)] bg-[var(--surface-secondary)] p-3">
             <div className="mb-2 flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--accent-text)]">
                 <Settings2 className="h-3.5 w-3.5" />
@@ -316,7 +316,7 @@ export default function LiveGameLobby({
               return (
                 <div
                   key={player.userId}
-                  className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 ${
+                  className={`flex items-center gap-2 rounded-[9px] border px-2.5 py-2 ${
                     isMe
                       ? 'border-[var(--gz-accent-border)] bg-[var(--gz-accent-soft)]'
                       : 'border-[var(--gz-border)] bg-[var(--gz-surface-2)]'
@@ -352,7 +352,7 @@ export default function LiveGameLobby({
             {Array.from({ length: openSlots }).map((_, idx) => (
               <div
                 key={`slot-${idx}`}
-                className="flex items-center gap-2 rounded-xl border border-dashed border-[var(--gz-border)] px-2.5 py-2 opacity-65"
+                className="flex items-center gap-2 rounded-[9px] border border-dashed border-[var(--gz-border)] px-2.5 py-2 opacity-65"
               >
                 <div className="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-dashed border-[var(--gz-border)] text-[10px] text-[var(--gz-muted)]">
                   ?
@@ -375,7 +375,7 @@ export default function LiveGameLobby({
             <button
               type="button"
               onClick={onOpenInvite}
-              className="ios-glass-tile flex h-9 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-semibold text-[var(--foreground)] transition-colors hover:border-[var(--gz-accent-border)]"
+              className="ios-glass-tile flex h-9 items-center justify-center gap-1.5 rounded-[8px] px-3 text-xs font-semibold text-[var(--foreground)] transition-colors hover:border-[var(--gz-accent-border)]"
             >
               <UserPlus className="h-3.5 w-3.5 text-[var(--gz-accent-3)]" />
               Invite Friends
@@ -383,7 +383,7 @@ export default function LiveGameLobby({
             <button
               type="button"
               onClick={onShareRoom}
-              className="ios-glass-tile flex h-9 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-semibold text-[var(--foreground)] transition-colors hover:border-[var(--gz-accent-border)]"
+              className="ios-glass-tile flex h-9 items-center justify-center gap-1.5 rounded-[8px] px-3 text-xs font-semibold text-[var(--foreground)] transition-colors hover:border-[var(--gz-accent-border)]"
             >
               <Share2 className="h-3.5 w-3.5 text-sky-400" />
               Share Link
@@ -395,13 +395,13 @@ export default function LiveGameLobby({
               type="button"
               disabled={!canStart}
               onClick={onStartMatch}
-              className="ios-send-btn flex h-10 w-full items-center justify-center gap-2 rounded-xl px-4 text-xs font-bold transition-opacity disabled:cursor-not-allowed disabled:opacity-45"
+              className="ios-send-btn flex h-10 w-full items-center justify-center gap-2 rounded-[9px] px-4 text-xs font-bold transition-opacity disabled:cursor-not-allowed disabled:opacity-45"
             >
               <Play className="h-3.5 w-3.5 fill-current" />
               {canStart ? `Start Match (${visiblePlayers.length} Players)` : 'Waiting for at least 2 players'}
             </button>
           ) : (
-            <div className="flex h-10 items-center justify-center gap-2 rounded-xl border border-[var(--gz-accent-border)] bg-[var(--gz-accent-soft)] px-4 text-xs font-semibold text-[var(--foreground)]">
+            <div className="flex h-10 items-center justify-center gap-2 rounded-[9px] border border-[var(--gz-accent-border)] bg-[var(--gz-accent-soft)] px-4 text-xs font-semibold text-[var(--foreground)]">
               <span className="h-2 w-2 rounded-full bg-[var(--gz-accent-1)] animate-ping" />
               <span>Waiting for {hostName} to start the match…</span>
             </div>

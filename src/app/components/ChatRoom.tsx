@@ -933,10 +933,18 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
                 : 'New message');
       const isWindowFocused = typeof document !== 'undefined' && !document.hidden && document.hasFocus();
       if (!alreadySeen && message.senderId !== user.id && (!isCurrentThread || !isWindowFocused) && notifPrefsRef.current.dm.enabled) {
-        playNotificationSound(message.senderUsername, previewText, peerId, notifPrefsRef.current.dm.sound, {
-          chatId: peerId,
-          url: `/chat?chat=${encodeURIComponent(peerId)}`,
-        });
+        const senderAvatar = contactsRef.current.find(c => c.id === message.senderId)?.profileImage;
+        playNotificationSound(
+          message.senderUsername,
+          previewText,
+          peerId,
+          notifPrefsRef.current.dm.sound,
+          {
+            chatId: peerId,
+            url: `/chat?chat=${encodeURIComponent(peerId)}`,
+          },
+          senderAvatar
+        );
       }
       if (!contactsRef.current.some(contact => contact.id === peerId)) {
         void syncUsersList();
@@ -1005,10 +1013,20 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
                 ? 'Started a game'
                 : 'New message');
         const soundAllowed = mentionAllowed ? notifPrefsRef.current.mentions.sound : notifPrefsRef.current.rooms.sound;
-        playNotificationSound(`#${targetRoom.name} · ${message.senderUsername}`, msgPreview, `room:${roomId}`, soundAllowed, {
-          roomId,
-          url: `/chat?room=${encodeURIComponent(roomId)}`,
-        });
+        const senderAvatar = message.anonymous
+          ? undefined
+          : contactsRef.current.find(c => c.id === message.senderId)?.profileImage;
+        playNotificationSound(
+          `#${targetRoom.name} · ${message.senderUsername}`,
+          msgPreview,
+          `room:${roomId}`,
+          soundAllowed,
+          {
+            roomId,
+            url: `/chat?room=${encodeURIComponent(roomId)}`,
+          },
+          senderAvatar
+        );
         setRoomNotifications(current => {
           const prev = current[roomId];
           const nextSenders = [
@@ -1112,7 +1130,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
           const summaryMap = new Map<string, ConversationSummary>(
             convData.conversations.map((conversation: ConversationSummary) => [conversation.userId, conversation])
           );
-          let latestUnreadNotice: { username: string; text: string; userId: string } | null = null;
+          let latestUnreadNotice: { username: string; text: string; userId: string; profileImage?: string } | null = null;
           setContacts(current =>
             current.map(contact => {
               const summary = summaryMap.get(contact.id);
@@ -1126,6 +1144,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
                   username: contact.username,
                   text: summary.lastMessage?.text || 'New personal message',
                   userId: contact.id,
+                  profileImage: contact.profileImage,
                 };
               }
               return {
@@ -1137,11 +1156,23 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
             })
           );
           if (latestUnreadNotice && notifPrefsRef.current.dm.enabled) {
-            const notice = latestUnreadNotice as { username: string; text: string; userId: string };
-            playNotificationSound(notice.username, notice.text, notice.userId, notifPrefsRef.current.dm.sound, {
-              chatId: notice.userId,
-              url: `/chat?chat=${encodeURIComponent(notice.userId)}`,
-            });
+            const notice = latestUnreadNotice as {
+              username: string;
+              text: string;
+              userId: string;
+              profileImage?: string;
+            };
+            playNotificationSound(
+              notice.username,
+              notice.text,
+              notice.userId,
+              notifPrefsRef.current.dm.sound,
+              {
+                chatId: notice.userId,
+                url: `/chat?chat=${encodeURIComponent(notice.userId)}`,
+              },
+              notice.profileImage
+            );
           }
         }
       } catch {
@@ -1302,11 +1333,24 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
               current.map(r => (r.id === message.roomId ? { ...r, scribbleStatus: nextStatus } : r))
             );
           } else if (message.type === 'live:invite' && typeof message.roomCode === 'string') {
+            const fromUsername = String(message.fromUsername || 'Someone');
+            const inviteMode = String(message.mode || 'video');
             setLiveInviteBanner({
-              fromUsername: String(message.fromUsername || 'Someone'),
+              fromUsername,
               roomCode: message.roomCode,
-              mode: String(message.mode || 'video'),
+              mode: inviteMode,
             });
+            const inviterAvatar = contactsRef.current.find(c => c.id === message.fromUserId)?.profileImage;
+            if (notifPrefsRef.current.dm.enabled) {
+              playNotificationSound(
+                `${fromUsername} · Live Invite`,
+                `Invited you to a live ${inviteMode} session`,
+                `invite:${message.roomCode}`,
+                notifPrefsRef.current.dm.sound,
+                { url: `/live/${encodeURIComponent(message.roomCode)}` },
+                inviterAvatar
+              );
+            }
           } else if (message.type === 'admin:broadcast' && message.broadcast) {
             const b = message.broadcast as { id: string; title: string; body: string; sentByUsername: string };
             let alreadySeen = seenBroadcastIdsRef.current.has(b.id);
@@ -1769,6 +1813,13 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
     selectedIdRef.current = null;
     activeRoomIdRef.current = activeRoom.id;
     setActiveRoomId(activeRoom.id);
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      void navigator.serviceWorker
+        .getRegistration('/sw.js')
+        .then(reg => reg?.getNotifications({ tag: `room:${activeRoom.id}` }))
+        .then(list => list?.forEach(n => n.close()))
+        .catch(() => {});
+    }
     setRoomNotifications(current => {
       if (!(activeRoom.id in current)) return current;
       const next = { ...current };
@@ -2241,6 +2292,13 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
     setHistoryLoading(!loadedConversationIds.current.has(contact.id));
     setContacts(current => current.map(item => (item.id === contact.id ? { ...item, unreadCount: 0 } : item)));
     markConversationRead(contact.id);
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      void navigator.serviceWorker
+        .getRegistration('/sw.js')
+        .then(reg => reg?.getNotifications({ tag: contact.id }))
+        .then(list => list?.forEach(n => n.close()))
+        .catch(() => {});
+    }
 
     if (loadedConversationIds.current.has(contact.id)) {
       setHistoryLoading(false);
@@ -2276,17 +2334,20 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       if (!payload || payload.type !== 'goszip:notification-click') return;
       const chatId = payload.data?.chatId;
       const roomId = payload.data?.roomId;
+      const targetUrl = payload.data?.url;
       if (chatId) {
         const contact = contactsRef.current.find(c => c.id === chatId);
         if (contact) void openTargetsRef.current.openConversation(contact);
       } else if (roomId) {
         const room = roomsRef.current.find(r => r.id === roomId);
         if (room) void openTargetsRef.current.openRoom(room);
+      } else if (typeof targetUrl === 'string' && targetUrl.startsWith('/live/')) {
+        router.push(targetUrl);
       }
     };
     navigator.serviceWorker.addEventListener('message', onSwMessage);
     return () => navigator.serviceWorker.removeEventListener('message', onSwMessage);
-  }, []);
+  }, [router]);
 
   useEffect(() => {
     if (!urlReady) return;

@@ -557,14 +557,14 @@ export default function LiveGameWorkspace({
 
       {/* Gear Menu Popover */}
       {gearOpen && (
-        <div className="ios-glass-popover fixed bottom-16 left-3 z-40 flex w-56 flex-col gap-1.5 rounded-2xl p-2.5 shadow-2xl">
+        <div className="ios-glass-popover fixed bottom-16 left-3 z-40 flex w-56 flex-col gap-1.5 rounded-[11px] p-2 shadow-2xl">
           <button
             type="button"
             onClick={() => {
               setGearOpen(false);
               onOpenInvite();
             }}
-            className="ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs text-[var(--foreground)]"
+            className="ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-[8px] px-3 py-2 text-left text-xs text-[var(--foreground)]"
           >
             <Users className="h-4 w-4 text-[var(--gz-accent-3)]" />
             Invite Players ({allPlayers.length})
@@ -575,7 +575,7 @@ export default function LiveGameWorkspace({
               setGearOpen(false);
               onShareRoom();
             }}
-            className="ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs text-[var(--foreground)]"
+            className="ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-[8px] px-3 py-2 text-left text-xs text-[var(--foreground)]"
           >
             <Share2 className="h-4 w-4 text-sky-400" />
             Share Room Link
@@ -587,7 +587,7 @@ export default function LiveGameWorkspace({
                 setGearOpen(false);
                 handleBackToLobby();
               }}
-              className="ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs text-[var(--foreground)]"
+              className="ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-[8px] px-3 py-2 text-left text-xs text-[var(--foreground)]"
             >
               <RotateCcw className="h-4 w-4 text-[var(--success)]" />
               Back to Lobby
@@ -595,7 +595,7 @@ export default function LiveGameWorkspace({
           )}
           <Link
             href="/chat"
-            className="ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs text-[var(--foreground)]"
+            className="ios-glass-menu-tile flex w-full items-center gap-2.5 rounded-[8px] px-3 py-2 text-left text-xs text-[var(--foreground)]"
           >
             <MessageSquare className="h-4 w-4 text-[var(--gz-muted)]" />
             Back to Chat
@@ -604,12 +604,12 @@ export default function LiveGameWorkspace({
       )}
 
       {/* Bottom Ephemeral Bubble Bar + Gear */}
-      <footer className="chat-footer-dock flex items-center gap-2 border-t border-[var(--glass-border)] px-3 py-2.5">
+      <footer className="chat-footer-dock flex items-center gap-2 border-t border-[var(--glass-border)] px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2.5 sm:pb-2.5">
         <button
           type="button"
           onClick={() => setGearOpen(o => !o)}
           aria-label="Game options and invite"
-          className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] text-[var(--foreground)] hover:border-[var(--gz-accent-border)]"
+          className="grid h-9 w-9 shrink-0 place-items-center rounded-[9px] border border-[var(--gz-border)] bg-[var(--gz-surface-2)] text-[var(--foreground)] hover:border-[var(--gz-accent-border)]"
         >
           <Settings className="h-4 w-4" />
         </button>
@@ -620,13 +620,13 @@ export default function LiveGameWorkspace({
             onChange={e => setBubbleDraft(e.target.value)}
             placeholder="Say something…"
             maxLength={120}
-            className="no-inner-focus gz-accent-ring h-9 min-w-0 flex-1 rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-3 text-xs text-[var(--foreground)] outline-none placeholder:text-[var(--gz-muted)]"
+            className="no-inner-focus gz-accent-ring h-9 min-w-0 flex-1 rounded-[9px] border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-3 text-xs text-[var(--foreground)] outline-none placeholder:text-[var(--gz-muted)]"
           />
           <button
             type="submit"
             disabled={!bubbleDraft.trim()}
             aria-label="Send bubble message"
-            className="ios-send-btn grid h-9 w-9 shrink-0 place-items-center rounded-xl disabled:opacity-40"
+            className="ios-send-btn grid h-9 w-9 shrink-0 place-items-center rounded-[9px] disabled:opacity-40"
           >
             <Send className="h-3.5 w-3.5" />
           </button>

@@ -1654,7 +1654,7 @@ export default function LiveRoomWorkspace({
       </div>
 
       {/* Compact Live Controls (Gear + Mic + Cam) & Full-Width Message Input */}
-      <footer className="relative flex items-center gap-2 border-t border-[var(--gz-border)] bg-[var(--gz-surface)] px-2.5 py-2 sm:px-4">
+      <footer className="chat-footer-dock relative flex items-center gap-2 px-2.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 sm:px-4 sm:pb-2">
         <div className="relative flex shrink-0 items-center gap-1.5">
           <button
             type="button"
@@ -1662,7 +1662,7 @@ export default function LiveRoomWorkspace({
             aria-label="Room menu"
             aria-expanded={gearMenuOpen}
             title="Room controls, joined users & navigation"
-            className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl border transition-colors ${
+            className={`grid h-9 w-9 shrink-0 place-items-center rounded-[9px] border transition-colors ${
               gearMenuOpen
                 ? 'border-[var(--gz-accent-1)] bg-[var(--gz-accent-soft-2)] text-[var(--gz-accent-3)]'
                 : 'border-[var(--gz-border)] bg-[var(--gz-surface-2)] text-[var(--foreground)] hover:bg-[var(--gz-surface-hover)]'
@@ -1682,7 +1682,7 @@ export default function LiveRoomWorkspace({
               <div
                 role="menu"
                 aria-label="Room controls"
-                className="ios-glass-popover absolute bottom-12 left-0 z-30 w-64 space-y-3 rounded-2xl p-3 shadow-2xl"
+                className="ios-glass-popover absolute bottom-12 left-0 z-30 w-64 space-y-3 rounded-[11px] p-2.5 shadow-2xl"
               >
                 <div>
                   <p className="mb-1.5 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--success)]">
@@ -1695,7 +1695,7 @@ export default function LiveRoomWorkspace({
                       return (
                         <div
                           key={tile.key}
-                          className="flex items-center gap-2 rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-2 py-1 text-[11px] font-medium text-[var(--foreground)]"
+                          className="flex items-center gap-2 rounded-[8px] border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-2 py-1 text-[11px] font-medium text-[var(--foreground)]"
                         >
                           <UserAvatar
                             username={tile.username}
@@ -1716,13 +1716,13 @@ export default function LiveRoomWorkspace({
                     <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--gz-muted)]">
                       Aspect ratio
                     </p>
-                    <div className="grid grid-cols-4 gap-1 rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] p-1" role="group" aria-label="Video aspect ratio">
+                    <div className="grid grid-cols-4 gap-1 rounded-[9px] border border-[var(--gz-border)] bg-[var(--gz-surface-2)] p-1" role="group" aria-label="Video aspect ratio">
                       {(['16:9', '4:3', '1:1', '9:16'] as const).map(ratio => (
                         <button
                           key={ratio}
                           type="button"
                           onClick={() => setAspectRatio(ratio)}
-                          className={`rounded-lg py-1 text-[10px] font-semibold transition-colors ${
+                          className={`rounded-[6px] py-1 text-[10px] font-semibold transition-colors ${
                             aspectRatio === ratio
                               ? 'ios-send-btn'
                               : 'text-[var(--gz-muted)] hover:text-[var(--foreground)]'
@@ -1743,7 +1743,7 @@ export default function LiveRoomWorkspace({
                         setGearMenuOpen(false);
                         void toggleScreenShare();
                       }}
-                      className={`flex w-full items-center gap-2 rounded-xl border px-2.5 py-2 text-xs font-medium transition-colors ${
+                      className={`flex w-full items-center gap-2 rounded-[8px] border px-2.5 py-2 text-xs font-medium transition-colors ${
                         screenOn
                           ? 'border-[var(--gz-accent-1)] bg-[var(--gz-accent-soft-2)] text-[var(--gz-accent-3)]'
                           : 'border-[var(--gz-border)] bg-[var(--gz-surface-2)] text-[var(--foreground)] hover:bg-[var(--gz-surface-hover)]'
@@ -1760,7 +1760,7 @@ export default function LiveRoomWorkspace({
                       toggleWhiteboard(!whiteboardOpen);
                       setGearMenuOpen(false);
                     }}
-                    className={`flex w-full items-center gap-2 rounded-xl border px-2.5 py-2 text-xs font-medium transition-colors ${
+                    className={`flex w-full items-center gap-2 rounded-[8px] border px-2.5 py-2 text-xs font-medium transition-colors ${
                       whiteboardOpen
                         ? 'border-[var(--gz-accent-1)] bg-[var(--gz-accent-soft-2)] text-[var(--gz-accent-3)]'
                         : 'border-[var(--gz-border)] bg-[var(--gz-surface-2)] text-[var(--foreground)] hover:bg-[var(--gz-surface-hover)]'
@@ -1777,7 +1777,7 @@ export default function LiveRoomWorkspace({
                         onShareRoom();
                         setGearMenuOpen(false);
                       }}
-                      className="flex w-full items-center gap-2 rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-2.5 py-2 text-xs font-medium text-[var(--foreground)] hover:bg-[var(--gz-surface-hover)]"
+                      className="flex w-full items-center gap-2 rounded-[8px] border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-2.5 py-2 text-xs font-medium text-[var(--foreground)] hover:bg-[var(--gz-surface-hover)]"
                     >
                       {copiedLink ? <Check className="h-3.5 w-3.5 text-[var(--success)]" /> : <Share2 className="h-3.5 w-3.5 text-[var(--accent-text)]" />}
                       <span>{copiedLink ? 'Link copied' : 'Share room link'}</span>
@@ -1790,7 +1790,7 @@ export default function LiveRoomWorkspace({
                       setGearMenuOpen(false);
                       onOpenSidebar();
                     }}
-                    className="flex w-full items-center gap-2 rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-2.5 py-2 text-xs font-medium text-[var(--foreground)] hover:bg-[var(--gz-surface-hover)] lg:hidden"
+                    className="flex w-full items-center gap-2 rounded-[8px] border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-2.5 py-2 text-xs font-medium text-[var(--foreground)] hover:bg-[var(--gz-surface-hover)] lg:hidden"
                   >
                     <UserPlus className="h-3.5 w-3.5 text-[var(--gz-accent-3)]" />
                     <span>Invite people</span>
@@ -1799,7 +1799,7 @@ export default function LiveRoomWorkspace({
                   <Link
                     href="/chat"
                     onClick={() => setGearMenuOpen(false)}
-                    className="flex w-full items-center gap-2 rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-2.5 py-2 text-xs font-medium text-[var(--foreground)] hover:bg-[var(--gz-surface-hover)]"
+                    className="flex w-full items-center gap-2 rounded-[8px] border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-2.5 py-2 text-xs font-medium text-[var(--foreground)] hover:bg-[var(--gz-surface-hover)]"
                   >
                     <MessageCircle className="h-3.5 w-3.5 text-[var(--gz-accent-3)]" />
                     <span>Chat page</span>
@@ -1812,7 +1812,7 @@ export default function LiveRoomWorkspace({
                         setGearMenuOpen(false);
                         onOpenSettings();
                       }}
-                      className="flex w-full items-center gap-2 rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-2.5 py-2 text-xs font-medium text-[var(--foreground)] hover:bg-[var(--gz-surface-hover)]"
+                      className="flex w-full items-center gap-2 rounded-[8px] border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-2.5 py-2 text-xs font-medium text-[var(--foreground)] hover:bg-[var(--gz-surface-hover)]"
                     >
                       <Settings className="h-3.5 w-3.5 text-[var(--gz-accent-3)]" />
                       <span>Room settings</span>
@@ -1827,7 +1827,7 @@ export default function LiveRoomWorkspace({
                         sendWs({ type: 'live:leave', roomId: room.id });
                         onDeleteRoom();
                       }}
-                      className="flex w-full items-center gap-2 rounded-xl border border-[var(--danger)]/35 bg-[var(--danger)]/10 px-2.5 py-2 text-xs font-medium text-[var(--danger)] hover:bg-[var(--danger)]/20"
+                      className="flex w-full items-center gap-2 rounded-[8px] border border-[var(--danger)]/35 bg-[var(--danger)]/10 px-2.5 py-2 text-xs font-medium text-[var(--danger)] hover:bg-[var(--danger)]/20"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                       <span>Delete / Leave room</span>
@@ -1843,7 +1843,7 @@ export default function LiveRoomWorkspace({
             onClick={toggleMic}
             aria-label={micOn ? 'Mute mic' : 'Unmute mic'}
             title={micOn ? 'Mute mic' : 'Unmute mic'}
-            className={`grid h-9 w-9 place-items-center rounded-xl border transition-colors ${
+            className={`grid h-9 w-9 place-items-center rounded-[9px] border transition-colors ${
               micOn
                 ? 'border-[var(--glass-border)] bg-[var(--surface-secondary)] text-[var(--text-primary)] hover:bg-[var(--glass-bg-hover)]'
                 : 'border-[var(--danger)]/45 bg-[var(--danger)]/15 text-[var(--danger)]'
@@ -1858,7 +1858,7 @@ export default function LiveRoomWorkspace({
               onClick={() => void toggleCam()}
               aria-label={camOn ? 'Turn camera off' : 'Turn camera on'}
               title={camOn ? 'Turn camera off' : 'Turn camera on'}
-              className={`grid h-9 w-9 place-items-center rounded-xl border transition-colors ${
+              className={`grid h-9 w-9 place-items-center rounded-[9px] border transition-colors ${
                 camOn
                   ? 'border-[var(--gz-border)] bg-[var(--gz-surface-2)] text-[var(--foreground)] hover:bg-[var(--gz-surface-hover)]'
                   : 'border-[var(--gz-accent-border)] bg-[var(--gz-accent-soft)] text-[var(--gz-accent-3)]'
@@ -1876,7 +1876,7 @@ export default function LiveRoomWorkspace({
               e.preventDefault();
               sendBubble(bubbleDraft);
             }}
-            className="gz-accent-ring flex h-9 min-w-0 flex-1 items-center gap-1.5 rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-3 transition-colors"
+            className="gz-accent-ring flex h-9 min-w-0 flex-1 items-center gap-1.5 rounded-[9px] border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-3 transition-colors"
           >
             <input
               value={bubbleDraft}
@@ -1888,7 +1888,7 @@ export default function LiveRoomWorkspace({
             <button
               type="submit"
               disabled={!bubbleDraft.trim()}
-              className="ios-send-btn grid h-7 w-7 shrink-0 place-items-center rounded-lg disabled:opacity-40"
+              className="ios-send-btn grid h-7 w-7 shrink-0 place-items-center rounded-[7px] disabled:opacity-40"
               aria-label="Send live bubble"
             >
               <Send className="h-3.5 w-3.5" />
@@ -1901,7 +1901,7 @@ export default function LiveRoomWorkspace({
                 key={emoji}
                 type="button"
                 onClick={() => sendBubble(emoji, emoji)}
-                className="grid h-9 w-9 place-items-center rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] text-xs transition-colors hover:border-[var(--gz-accent-border)] hover:bg-[var(--gz-accent-soft)]"
+                className="grid h-9 w-9 place-items-center rounded-[9px] border border-[var(--gz-border)] bg-[var(--gz-surface-2)] text-xs transition-colors hover:border-[var(--gz-accent-border)] hover:bg-[var(--gz-accent-soft)]"
                 title={`Send ${emoji} reaction`}
               >
                 {emoji}

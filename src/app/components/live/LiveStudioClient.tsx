@@ -11,11 +11,15 @@ import {
   Dices,
   Layers,
   Link2,
+  LoaderCircle,
+  LockKeyhole,
   MessageCircle,
   Mic,
   PenTool,
   Rocket,
   Search,
+  Send,
+  Share2,
   Sparkles,
   Tv,
   Users,
@@ -29,7 +33,7 @@ import ThemeToggleButton from '@/app/components/ThemeToggleButton';
 import UserAvatar from '@/app/components/UserAvatar';
 import type { WhiteboardEvent } from '@/app/components/chat/CollaborativeWhiteboard';
 import type { LiveGameMode } from '@/app/components/live/LiveGameWorkspace';
-import type { ChatRoomInfo, Contact } from '@/app/components/chat/types';
+import { RoomGlyph, type ChatRoomInfo, type Contact } from '@/app/components/chat/types';
 
 const AuthPanel = dynamic(() => import('@/app/components/AuthPanel'), {
   loading: () => <InitialLoader label="Preparing sign in" />,
@@ -168,8 +172,12 @@ export default function LiveStudioClient({
   const socketRef = useRef<WebSocket | null>(null);
   const presenceClientIdRef = useRef<string>('');
   const [inviteOpen, setInviteOpen] = useState(false);
+  const [inviteTab, setInviteTab] = useState<'friends' | 'rooms'>('friends');
   const [inviteSearch, setInviteSearch] = useState('');
   const [invitedIds, setInvitedIds] = useState<Set<string>>(new Set());
+  const [rooms, setRooms] = useState<ChatRoomInfo[]>([]);
+  const [invitedRoomIds, setInvitedRoomIds] = useState<Set<string>>(new Set());
+  const [invitingRoomId, setInvitingRoomId] = useState<string | null>(null);
   const [inviteFeedback, setInviteFeedback] = useState('');
   const [copiedLink, setCopiedLink] = useState(false);
 
@@ -214,21 +222,29 @@ export default function LiveStudioClient({
 
     const syncUsersAndPresence = async () => {
       try {
-        const [usersRes, presenceRes] = await Promise.all([
+        const [usersRes, presenceRes, roomsRes] = await Promise.all([
           fetch('/api/chat/users', { headers: { Authorization: `Bearer ${token}` } }),
           fetch('/api/chat/presence', {
             method: 'POST',
             headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
             body: JSON.stringify({ clientId: presenceClientIdRef.current, inLiveGame: true, activeRoomId: '' }),
           }),
+          fetch('/api/chat/rooms', { headers: { Authorization: `Bearer ${token}` } }),
         ]);
-        const [usersData, presenceData] = await Promise.all([usersRes.json(), presenceRes.json()]);
+        const [usersData, presenceData, roomsData] = await Promise.all([
+          usersRes.json(),
+          presenceRes.json(),
+          roomsRes.json(),
+        ]);
         if (!active) return;
         if (Array.isArray(usersData?.users)) {
           setContacts(usersData.users as Contact[]);
         }
         if (Array.isArray(presenceData?.userIds)) {
           setOnlineIds(new Set((presenceData.userIds as string[]).filter(id => id !== user.id)));
+        }
+        if (Array.isArray(roomsData?.rooms)) {
+          setRooms(roomsData.rooms as ChatRoomInfo[]);
         }
       } catch {
         // Ignore transient network errors.
@@ -493,6 +509,45 @@ export default function LiveStudioClient({
     [filteredContacts, onlineIds]
   );
 
+  const offlineContacts = useMemo(
+    () => filteredContacts.filter(c => !onlineIds.has(c.id) || c.status === 'offline'),
+    [filteredContacts, onlineIds]
+  );
+
+  const availableRooms = useMemo(() => {
+    const q = inviteSearch.trim().toLowerCase();
+    return rooms.filter(
+      room => room.joined && room.roomType !== 'scribble' && (!q || room.name.toLowerCase().includes(q))
+    );
+  }, [inviteSearch, rooms]);
+
+  const handleInviteRoom = async (room: ChatRoomInfo) => {
+    if (!roomCode || !token || invitingRoomId) return;
+    const shareUrl = `${window.location.origin}/live/${encodeURIComponent(roomCode)}`;
+    setInvitingRoomId(room.id);
+    try {
+      const response = await fetch(`/api/chat/rooms/${room.id}/messages`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: `Join my ${MODE_META[mode].label}: ${shareUrl}` }),
+      });
+      if (response.ok) {
+        setInvitedRoomIds(cur => new Set(cur).add(room.id));
+        setInviteFeedback(`Invite posted in #${room.name}`);
+        window.setTimeout(() => setInviteFeedback(''), 3000);
+      } else {
+        const data = (await response.json().catch(() => null)) as { error?: string } | null;
+        setInviteFeedback(data?.error || `Unable to post invite in #${room.name}`);
+        window.setTimeout(() => setInviteFeedback(''), 3500);
+      }
+    } catch {
+      setInviteFeedback(`Unable to post invite in #${room.name}`);
+      window.setTimeout(() => setInviteFeedback(''), 3500);
+    } finally {
+      setInvitingRoomId(null);
+    }
+  };
+
   if (loadingSession) {
     return <InitialLoader label="Opening Live Spaces" />;
   }
@@ -555,13 +610,13 @@ export default function LiveStudioClient({
               <Link
                 href="/"
                 aria-label="Back to Home"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-[var(--glass-border)] bg-[var(--surface-secondary)] text-[var(--text-secondary)] hover:bg-[var(--glass-bg-hover)] hover:text-[var(--text-primary)]"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-[8px] border border-[var(--glass-border)] bg-[var(--surface-secondary)] text-[var(--text-secondary)] hover:bg-[var(--glass-bg-hover)] hover:text-[var(--text-primary)]"
               >
                 <ArrowLeft className="h-4 w-4" />
               </Link>
               <Link
                 href="/chat"
-                className="gz-accent-pill inline-flex h-8 items-center gap-1.5 rounded-xl px-2.5 text-xs font-medium"
+                className="gz-accent-pill inline-flex h-8 items-center gap-1.5 rounded-[8px] px-2.5 text-xs font-medium"
               >
                 <MessageCircle className="h-3.5 w-3.5" /> Chat
               </Link>
@@ -588,19 +643,19 @@ export default function LiveStudioClient({
                 <div
                   key={key}
                   onClick={() => setSelectedLobbyMode(key)}
-                  className={`ios-glass-tile flex cursor-pointer flex-col justify-between gap-3 rounded-2xl p-4 ${
+                  className={`ios-glass-tile flex cursor-pointer flex-col justify-between gap-3 rounded-[11px] p-4 ${
                     active ? 'ring-1 ring-[var(--gz-accent-1)]' : ''
                   } ${requiresTurn ? 'opacity-85' : ''}`}
                 >
                   <div className="flex items-start gap-3">
-                    <span className="gz-accent-soft grid h-9 w-9 shrink-0 place-items-center rounded-xl border">
+                    <span className="gz-accent-soft grid h-9 w-9 shrink-0 place-items-center rounded-[8px] border">
                       <Icon className="h-4 w-4" />
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center justify-between gap-1.5">
                         <h2 className="text-sm font-semibold">{info.label}</h2>
                         {requiresTurn && (
-                          <span className="rounded-full border border-amber-400/35 bg-amber-500/15 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-400">
+                          <span className="rounded-[6px] border border-amber-400/35 bg-amber-500/15 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-400">
                             Unavailable
                           </span>
                         )}
@@ -617,7 +672,7 @@ export default function LiveStudioClient({
                       e.stopPropagation();
                       createRoom(key);
                     }}
-                    className="ios-send-btn inline-flex h-9 w-full items-center justify-center gap-2 rounded-xl text-xs font-semibold"
+                    className="ios-send-btn inline-flex h-9 w-full items-center justify-center gap-2 rounded-[8px] text-xs font-semibold"
                   >
                     Create {info.label} <ArrowRight className="h-3.5 w-3.5" />
                   </button>
@@ -628,7 +683,7 @@ export default function LiveStudioClient({
 
           <form
             onSubmit={handleJoinSubmit}
-            className="ios-glass-panel mt-4 flex flex-col gap-2 rounded-2xl p-3 sm:flex-row sm:items-center"
+            className="ios-glass-panel mt-4 flex flex-col gap-2 rounded-[11px] p-3 sm:flex-row sm:items-center"
           >
             <div className="flex min-w-0 flex-1 items-center gap-2">
               <Link2 className="h-4 w-4 shrink-0 text-[var(--gz-accent-3)]" />
@@ -636,13 +691,13 @@ export default function LiveStudioClient({
                 value={joinInput}
                 onChange={e => setJoinInput(e.target.value)}
                 placeholder="Paste live link or code (e.g. gz-a1b2c3)…"
-                className="no-inner-focus gz-accent-ring h-9 min-w-0 flex-1 rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-3 text-xs text-[var(--foreground)] outline-none placeholder:text-[var(--gz-muted)]"
+                className="no-inner-focus gz-accent-ring h-9 min-w-0 flex-1 rounded-[8px] border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-3 text-xs text-[var(--foreground)] outline-none placeholder:text-[var(--gz-muted)]"
               />
             </div>
             <button
               type="submit"
               disabled={!joinInput.trim()}
-              className="ios-send-btn h-9 shrink-0 rounded-xl px-4 text-xs font-semibold disabled:opacity-45"
+              className="ios-send-btn h-9 shrink-0 rounded-[8px] px-4 text-xs font-semibold disabled:opacity-45"
             >
               Join
             </button>
@@ -672,7 +727,7 @@ export default function LiveStudioClient({
   };
 
   return (
-    <main className="flex h-[100dvh] overflow-hidden bg-[var(--background)] text-[var(--foreground)]">
+    <main className="live-shell flex h-[100dvh] overflow-hidden bg-[var(--background)] text-[var(--foreground)]">
       <div className="flex min-w-0 flex-1 flex-col">
         {mode === 'whiteboard' ? (
           <div className="min-h-0 flex-1 p-2 sm:p-3">
@@ -770,28 +825,74 @@ export default function LiveStudioClient({
               <Users className="h-3.5 w-3.5" />
             </span>
             <div className="min-w-0">
-              <h2 className="truncate text-xs font-semibold text-[var(--text-primary)]">Invite Friends</h2>
+              <h2 className="truncate text-xs font-semibold text-[var(--text-primary)]">Invite Players</h2>
               <p className="truncate text-[9.5px] text-[var(--text-secondary)]">{info.label}</p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => setInviteOpen(false)}
-            className="rounded-lg p-1.5 text-[var(--text-secondary)] transition-colors hover:bg-[var(--accent-soft)] hover:text-[var(--text-primary)] lg:hidden"
-            aria-label="Close invite sidebar"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
+          <div className="flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              onClick={() => void handleShareRoom()}
+              title="Share room link"
+              aria-label="Share room link"
+              className="rounded-lg border border-[var(--glass-border)] bg-[var(--surface-secondary)] p-1.5 text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-border)] hover:text-[var(--accent-text)]"
+            >
+              {copiedLink ? <Check className="h-3.5 w-3.5 text-[var(--success)]" /> : <Share2 className="h-3.5 w-3.5" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => setInviteOpen(false)}
+              className="rounded-lg p-1.5 text-[var(--text-secondary)] transition-colors hover:bg-[var(--accent-soft)] hover:text-[var(--text-primary)] lg:hidden"
+              aria-label="Close invite sidebar"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
         </div>
 
-        <div className="shrink-0 px-3 pb-2 pt-2.5">
+        {/* Friends / Available Rooms Segmented Tabs */}
+        <div className="px-3 pt-2.5">
+          <div className="relative grid grid-cols-2 rounded-[10px] border border-[var(--glass-border)] bg-[var(--surface-secondary)] p-1">
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-1 left-1 w-[calc((100%-0.5rem)/2)] rounded-[7px] bg-[var(--cta-bg)] shadow-sm transition-transform duration-200 ease-out"
+              style={{ transform: `translateX(${inviteTab === 'rooms' ? '100%' : '0%'})` }}
+            />
+            <button
+              type="button"
+              onClick={() => setInviteTab('friends')}
+              className={`relative z-10 flex items-center justify-center gap-1 rounded-[7px] py-1 text-[11px] font-semibold transition-colors ${
+                inviteTab === 'friends' ? 'text-[var(--cta-text)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              <span>Friends</span>
+              <span className={`text-[9px] tabular-nums ${inviteTab === 'friends' ? 'text-[var(--cta-text)]/85' : 'text-[var(--text-muted)]'}`}>
+                {onlineContacts.length}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setInviteTab('rooms')}
+              className={`relative z-10 flex items-center justify-center gap-1 rounded-[7px] py-1 text-[11px] font-semibold transition-colors ${
+                inviteTab === 'rooms' ? 'text-[var(--cta-text)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              <span>Rooms</span>
+              <span className={`text-[9px] tabular-nums ${inviteTab === 'rooms' ? 'text-[var(--cta-text)]/85' : 'text-[var(--text-muted)]'}`}>
+                {availableRooms.length}
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <div className="shrink-0 px-3 pb-2 pt-2">
           <div className="relative">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
             <input
               value={inviteSearch}
               onChange={e => setInviteSearch(e.target.value)}
-              placeholder="Search online friends…"
-              className="gz-accent-ring h-8 w-full rounded-lg border border-[var(--glass-border)] bg-[var(--surface-secondary)] pl-8 pr-2.5 text-base text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)] sm:text-xs"
+              placeholder={inviteTab === 'rooms' ? 'Search available rooms…' : 'Search friends…'}
+              className="gz-accent-ring h-8 w-full rounded-[10px] border border-[var(--glass-border)] bg-[var(--surface-secondary)] pl-8 pr-2.5 text-base text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)] sm:text-xs"
             />
           </div>
           {inviteFeedback && (
@@ -801,78 +902,202 @@ export default function LiveStudioClient({
           )}
         </div>
 
-        <div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-3 pb-3">
-          <div className="flex items-center justify-between px-0.5">
-            <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--success)]">
-              <span className="h-1.5 w-1.5 rounded-full bg-[var(--success)] animate-pulse" />
-              Online now
-            </span>
-            <span className="text-[10px] tabular-nums text-[var(--text-muted)]">{onlineContacts.length}</span>
-          </div>
-
-          {onlineContacts.length > 0 ? (
-            <div className="space-y-1.5">
-              {onlineContacts.map(person => {
-                const sent = invitedIds.has(person.id);
-                const isDnd = person.status === 'dnd';
-                return (
-                  <div
-                    key={person.id}
-                    className="flex items-center justify-between gap-2.5 rounded-lg border border-[var(--glass-border)] bg-[var(--surface-secondary)] px-2.5 py-2 transition-colors hover:border-[var(--accent-border)]"
-                  >
-                    <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                      <span className="relative inline-flex shrink-0 items-center justify-center">
-                        <UserAvatar
-                          username={person.username}
-                          src={person.profileImage}
-                          gender={person.gender}
-                          size="sm"
-                        />
-                        <span
-                          className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[var(--surface-secondary)] ${
-                            isDnd ? 'bg-[var(--danger)]' : 'bg-[var(--success)]'
-                          }`}
-                        />
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex min-w-0 items-center gap-1 overflow-hidden">
-                          <MemberBadges badges={person.badges} role={person.role} size="xs" />
-                          <p className="truncate text-xs font-semibold leading-tight text-[var(--text-primary)]">{person.username}</p>
+        <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto px-3 pb-3">
+          {inviteTab === 'rooms' ? (
+            <>
+              <div className="flex items-center justify-between px-0.5">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--accent-text)]">
+                  Available rooms
+                </span>
+                <span className="text-[10px] tabular-nums text-[var(--text-muted)]">{availableRooms.length}</span>
+              </div>
+              {availableRooms.length > 0 ? (
+                <div className="space-y-1.5">
+                  {availableRooms.map(room => {
+                    const sent = invitedRoomIds.has(room.id);
+                    const sending = invitingRoomId === room.id;
+                    return (
+                      <div
+                        key={room.id}
+                        className="flex items-center justify-between gap-2 rounded-[10px] border border-[var(--glass-border)] bg-[var(--surface-secondary)] px-2.5 py-2 transition-colors hover:border-[var(--accent-border)]"
+                      >
+                        <div className="flex min-w-0 flex-1 items-center gap-2">
+                          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] border border-[var(--glass-border)] bg-[var(--surface-primary)] text-[var(--accent-text)]">
+                            <RoomGlyph icon={room.icon} className="h-3.5 w-3.5" />
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1">
+                              <span className="truncate text-xs font-semibold text-[var(--text-primary)]">
+                                {room.name}
+                              </span>
+                              {(room.visibility === 'private' || room.requiresPassword) && (
+                                <LockKeyhole className="h-3 w-3 shrink-0 text-[var(--accent-text)]" />
+                              )}
+                            </div>
+                            <p className="mt-0.5 flex items-center gap-1 text-[10px] text-[var(--text-secondary)]">
+                              <span
+                                className={`h-1.5 w-1.5 rounded-full ${
+                                  room.onlineCount > 0 ? 'bg-[var(--success)]' : 'bg-[var(--text-muted)]/60'
+                                }`}
+                              />
+                              <span>{room.onlineCount} active</span>
+                            </p>
+                          </div>
                         </div>
-                        <p className={`mt-0.5 truncate text-[10px] font-medium leading-tight ${isDnd ? 'text-[var(--danger)]' : 'text-[var(--success)]'}`}>
-                          {isDnd ? 'Do not disturb' : 'Available'}
-                        </p>
+                        <button
+                          type="button"
+                          disabled={sent || sending}
+                          onClick={() => void handleInviteRoom(room)}
+                          className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-[7px] px-2.5 text-[10px] font-semibold transition-all ${
+                            sent
+                              ? 'border border-[var(--success)]/35 bg-[var(--success)]/12 text-[var(--success)]'
+                              : 'ios-send-btn shadow-sm disabled:opacity-60'
+                          }`}
+                        >
+                          {sending ? (
+                            <LoaderCircle className="h-3 w-3 animate-spin" />
+                          ) : sent ? (
+                            <>
+                              <Check className="h-3 w-3" />
+                              Sent
+                            </>
+                          ) : (
+                            <>
+                              <Send className="h-3 w-3" />
+                              Post
+                            </>
+                          )}
+                        </button>
                       </div>
-                    </div>
-                    <button
-                      type="button"
-                      disabled={sent}
-                      onClick={() => handleInviteUser(person)}
-                      className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2.5 text-[10px] font-semibold transition-all ${
-                        sent
-                          ? 'border border-[var(--success)]/35 bg-[var(--success)]/12 text-[var(--success)]'
-                          : 'ios-send-btn shadow-sm'
-                      }`}
-                    >
-                      {sent ? (
-                        <>
-                          <Check className="h-3 w-3" />
-                          Sent
-                        </>
-                      ) : (
-                        'Invite'
-                      )}
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="rounded-[10px] border border-dashed border-[var(--glass-border)] bg-[var(--surface-secondary)] px-3 py-5 text-center">
+                  <p className="text-[11px] font-medium text-[var(--text-primary)]">No matching rooms</p>
+                  <p className="mt-0.5 text-[10px] text-[var(--text-muted)]">Join a room in chat to post invites there.</p>
+                </div>
+              )}
+            </>
           ) : (
-            <div className="rounded-lg border border-dashed border-[var(--glass-border)] bg-[var(--surface-secondary)] px-3 py-5 text-center">
-              <Users className="mx-auto mb-1.5 h-5 w-5 text-[var(--text-muted)]" />
-              <p className="text-[11px] font-medium text-[var(--text-primary)]">No friends online</p>
-              <p className="mt-0.5 text-[10px] text-[var(--text-muted)]">Share the room link directly to invite them.</p>
-            </div>
+            <>
+              <div className="flex items-center justify-between px-0.5">
+                <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--success)]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[var(--success)] animate-pulse" />
+                  Online now
+                </span>
+                <span className="text-[10px] tabular-nums text-[var(--text-muted)]">{onlineContacts.length}</span>
+              </div>
+
+              {onlineContacts.length > 0 ? (
+                <div className="space-y-1.5">
+                  {onlineContacts.map(person => {
+                    const sent = invitedIds.has(person.id);
+                    const isDnd = person.status === 'dnd';
+                    return (
+                      <div
+                        key={person.id}
+                        className="flex items-center justify-between gap-2.5 rounded-[10px] border border-[var(--glass-border)] bg-[var(--surface-secondary)] px-2.5 py-2 transition-colors hover:border-[var(--accent-border)]"
+                      >
+                        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                          <span className="relative inline-flex shrink-0 items-center justify-center">
+                            <UserAvatar
+                              username={person.username}
+                              src={person.profileImage}
+                              gender={person.gender}
+                              size="sm"
+                              shape="squircle"
+                            />
+                            <span
+                              className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[var(--surface-secondary)] ${
+                                isDnd ? 'bg-[var(--danger)]' : 'bg-[var(--success)]'
+                              }`}
+                            />
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex min-w-0 items-center gap-1 overflow-hidden">
+                              <MemberBadges badges={person.badges} role={person.role} size="xs" />
+                              <p className="truncate text-xs font-semibold leading-tight text-[var(--text-primary)]">{person.username}</p>
+                            </div>
+                            <p className={`mt-0.5 truncate text-[10px] font-medium leading-tight ${isDnd ? 'text-[var(--danger)]' : 'text-[var(--success)]'}`}>
+                              {isDnd ? 'Do not disturb' : 'Available'}
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={sent}
+                          onClick={() => handleInviteUser(person)}
+                          className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-[7px] px-2.5 text-[10px] font-semibold transition-all ${
+                            sent
+                              ? 'border border-[var(--success)]/35 bg-[var(--success)]/12 text-[var(--success)]'
+                              : 'ios-send-btn shadow-sm'
+                          }`}
+                        >
+                          {sent ? (
+                            <>
+                              <Check className="h-3 w-3" />
+                              Sent
+                            </>
+                          ) : (
+                            'Invite'
+                          )}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="rounded-[10px] border border-dashed border-[var(--glass-border)] bg-[var(--surface-secondary)] px-3 py-4 text-center">
+                  <Users className="mx-auto mb-1.5 h-5 w-5 text-[var(--text-muted)]" />
+                  <p className="text-[11px] font-medium text-[var(--text-primary)]">No friends online</p>
+                  <p className="mt-0.5 text-[10px] text-[var(--text-muted)]">Switch to Rooms or invite anyone below.</p>
+                </div>
+              )}
+
+              {offlineContacts.length > 0 && (
+                <div className="space-y-1.5 pt-1">
+                  <div className="flex items-center justify-between px-0.5">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                      Offline
+                    </span>
+                    <span className="text-[10px] tabular-nums text-[var(--text-muted)]">{offlineContacts.length}</span>
+                  </div>
+                  {offlineContacts.slice(0, 12).map(person => {
+                    const sent = invitedIds.has(person.id);
+                    return (
+                      <div
+                        key={person.id}
+                        className="flex items-center justify-between gap-2 rounded-[10px] border border-[var(--glass-border)] bg-[var(--surface-secondary)]/70 px-2.5 py-1.5 opacity-80 hover:opacity-100"
+                      >
+                        <div className="flex min-w-0 flex-1 items-center gap-2">
+                          <UserAvatar
+                            username={person.username}
+                            src={person.profileImage}
+                            gender={person.gender}
+                            size="xs"
+                            shape="squircle"
+                          />
+                          <p className="truncate text-xs font-medium text-[var(--text-primary)]">{person.username}</p>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={sent}
+                          onClick={() => handleInviteUser(person)}
+                          className={`inline-flex h-6 shrink-0 items-center gap-1 rounded-[6px] px-2 text-[10px] font-semibold transition-all ${
+                            sent
+                              ? 'border border-[var(--success)]/35 bg-[var(--success)]/12 text-[var(--success)]'
+                              : 'border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-text)] hover:bg-[var(--accent-soft-2)]'
+                          }`}
+                        >
+                          {sent ? 'Sent' : 'Invite'}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </>
           )}
         </div>
       </aside>
