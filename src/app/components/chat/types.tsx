@@ -71,6 +71,7 @@ export interface ChatMessage {
   media?: LiveMedia;
   game?: ChatGameState;
   youtube?: SharedYouTube;
+  pending?: boolean;
 }
 
 export type RoomIconKey = 'hash' | 'code' | 'game' | 'music' | 'coffee' | 'book' | 'sparkles' | 'heart';

@@ -57,6 +57,21 @@ const GAME_LOBBY_META: Record<
   },
 };
 
+const UNO_MODE_DETAILS: Record<UnoPreset, { label: string; summary: string }> = {
+  classic: {
+    label: 'Classic UNO',
+    summary: 'Standard 7-card deal. Match color or number/action, +1 draw on miss, no penalty stacking.',
+  },
+  no_mercy: {
+    label: 'Show ’Em No Mercy',
+    summary: 'Stack +2/+4/+6/+10 penalties onto rivals, 25-card knockout, 7 swaps hands & 0 rotates all hands.',
+  },
+  chaos: {
+    label: 'Chaos Speed',
+    summary: 'Fast 5-card rush: draw until playable, 20-card knockout, heavy stacking & all power cards active.',
+  },
+};
+
 export default function LiveGameLobby({
   gameMode,
   players,
@@ -98,106 +113,69 @@ export default function LiveGameLobby({
   };
 
   return (
-    <div className="flex flex-1 flex-col items-center justify-center p-3 sm:p-5">
-      <div className="ios-glass-panel w-full max-w-md rounded-[12px] p-4 sm:p-5">
+    <div className="flex flex-1 flex-col items-center justify-center p-2.5 sm:p-5">
+      <div className="ios-glass-panel w-full max-w-lg rounded-[10px] p-3.5 sm:p-5">
         {/* Header */}
         <div className="flex items-start gap-3">
-          <div className={`grid h-10 w-10 shrink-0 place-items-center rounded-[9px] border ${meta.accentClass}`}>
+          <div className={`grid h-10 w-10 shrink-0 place-items-center rounded-[8px] border ${meta.accentClass}`}>
             <Icon className="h-5 w-5" />
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-base font-bold tracking-tight text-[var(--foreground)]">{meta.title}</h2>
-              <span className="ios-glass-chip rounded-md px-2 py-0.5 text-[10px] font-semibold">
+              <span className="ios-glass-chip rounded-[6px] px-2 py-0.5 text-[10px] font-semibold">
                 {visiblePlayers.length}/{effectiveMaxPlayers} Joined
               </span>
             </div>
             <p className="mt-0.5 text-xs text-[var(--gz-muted)]">{meta.subtitle}</p>
           </div>
-          {spectatorCount > 0 && (
-            <p className="mt-1.5 text-[10px] font-medium text-[var(--warning)]">
-              +{spectatorCount} extra joined user{spectatorCount > 1 ? 's' : ''} will watch as spectator
-              {spectatorCount > 1 ? 's' : ''} (table capped at {effectiveMaxPlayers} players).
-            </p>
-          )}
         </div>
+        {spectatorCount > 0 && (
+          <p className="mt-2 rounded-[6px] border border-[var(--warning)]/30 bg-[var(--warning)]/10 px-2.5 py-1 text-[10.5px] font-medium text-[var(--warning)]">
+            +{spectatorCount} extra joined user{spectatorCount > 1 ? 's' : ''} will watch as spectator
+            {spectatorCount > 1 ? 's' : ''} (table capped at {effectiveMaxPlayers} players).
+          </p>
+        )}
 
         {/* Rule Strip */}
-        <div className="mt-3 flex items-center gap-2.5 rounded-[9px] border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-3 py-2">
-          {gameMode === 'uno' && (
-            <div className="flex shrink-0 items-center gap-1" aria-hidden="true">
-              <span className="h-2.5 w-2.5 rounded-full bg-rose-500" />
-              <span className="h-2.5 w-2.5 rounded-full bg-sky-500" />
-              <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
-              <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
-            </div>
-          )}
-          <p className="text-[11px] leading-relaxed text-[var(--gz-muted)]">{meta.ruleNote}</p>
-        </div>
+        {gameMode !== 'uno' && (
+          <div className="mt-3 flex items-center gap-2.5 rounded-[8px] border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-3 py-2">
+            <p className="text-[11px] leading-relaxed text-[var(--gz-muted)]">{meta.ruleNote}</p>
+          </div>
+        )}
 
         {/* Host UNO Mode & Power Settings */}
         {gameMode === 'uno' && (
-          <div className="mt-3 rounded-[9px] border border-[var(--gz-accent-border)] bg-[var(--surface-secondary)] p-3">
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--accent-text)]">
+          <div className="mt-3 space-y-2.5 rounded-[8px] border border-[var(--gz-accent-border)] bg-[var(--surface-secondary)] p-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--accent-text)]">
                 <Settings2 className="h-3.5 w-3.5" />
-                UNO Mode &amp; Powers
+                UNO Rules &amp; Powers
               </span>
-              {activeUno.preset === 'no_mercy' && (
-                <span className="inline-flex items-center gap-1 rounded-md bg-rose-500/15 px-1.5 py-0.5 text-[9px] font-bold text-[var(--danger)]">
-                  <Flame className="h-2.5 w-2.5" /> No Mercy
-                </span>
-              )}
+              <span className="rounded-[5px] border border-[var(--glass-border)] bg-[var(--surface-primary)] px-2 py-0.5 text-[10px] font-semibold text-[var(--text-secondary)]">
+                {activeUno.startingHandSize} cards start
+              </span>
             </div>
 
-            {isHost ? (
-              <>
-                {/* Player Cap Selector (Any count from 2 to 12) */}
-                <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--glass-border)] bg-[var(--surface-primary)] px-2.5 py-1.5">
-                  <span className="text-[10px] font-semibold text-[var(--text-secondary)]">
-                    Max Players <span className="text-[var(--text-muted)]">(2–12)</span>
-                  </span>
-                  <div className="flex items-center gap-1">
-                    {([2, 4, 6, 8, 10, 12] as const).map(presetCap => (
-                      <button
-                        key={presetCap}
-                        type="button"
-                        onClick={() => setUnoMaxPlayers(presetCap)}
-                        className={`hidden h-6 min-w-[24px] rounded-md px-1.5 text-[10px] font-bold transition-colors sm:inline-flex sm:items-center sm:justify-center ${
-                          effectiveMaxPlayers === presetCap
-                            ? 'bg-[var(--accent)] text-white'
-                            : 'border border-[var(--glass-border)] bg-[var(--surface-secondary)] text-[var(--text-secondary)] hover:border-[var(--accent-border)]'
-                        }`}
-                      >
-                        {presetCap}
-                      </button>
-                    ))}
-                    <div className="ml-1 flex items-center gap-1 rounded-md border border-[var(--glass-border)] bg-[var(--surface-secondary)] px-1 py-0.5">
-                      <button
-                        type="button"
-                        aria-label="Decrease max players"
-                        disabled={effectiveMaxPlayers <= 2}
-                        onClick={() => setUnoMaxPlayers(effectiveMaxPlayers - 1)}
-                        className="grid h-5 w-5 place-items-center rounded text-[var(--text-primary)] hover:bg-[var(--surface-primary)] disabled:opacity-35"
-                      >
-                        <Minus className="h-3 w-3" />
-                      </button>
-                      <span className="min-w-[26px] text-center text-[11px] font-extrabold text-[var(--accent-text)]">
-                        {effectiveMaxPlayers}P
-                      </span>
-                      <button
-                        type="button"
-                        aria-label="Increase max players"
-                        disabled={effectiveMaxPlayers >= 12}
-                        onClick={() => setUnoMaxPlayers(effectiveMaxPlayers + 1)}
-                        className="grid h-5 w-5 place-items-center rounded text-[var(--text-primary)] hover:bg-[var(--surface-primary)] disabled:opacity-35"
-                      >
-                        <Plus className="h-3 w-3" />
-                      </button>
-                    </div>
-                  </div>
-                </div>
+            {/* Active Mode Banner explaining what the selected mode does */}
+            <div className="rounded-[7px] border border-[var(--accent-border)] bg-[var(--surface-primary)] px-3 py-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--text-primary)]">
+                  {activeUno.preset === 'no_mercy' && <Flame className="h-3.5 w-3.5 text-[var(--danger)]" />}
+                  {UNO_MODE_DETAILS[activeUno.preset].label}
+                </span>
+                <span className="rounded-[5px] bg-[var(--accent-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent-text)]">
+                  2–{effectiveMaxPlayers} Players
+                </span>
+              </div>
+              <p className="mt-1 text-[11px] leading-relaxed text-[var(--text-secondary)]">
+                {UNO_MODE_DETAILS[activeUno.preset].summary}
+              </p>
+            </div>
 
+            {isHost && (
+              <>
+                {/* Preset Modes */}
                 <div className="grid grid-cols-3 gap-1.5">
                   {([
                     ['classic', 'Classic'],
@@ -208,9 +186,9 @@ export default function LiveGameLobby({
                       key={key}
                       type="button"
                       onClick={() => setPreset(key)}
-                      className={`h-8 rounded-lg border text-[11px] font-semibold transition-colors ${
+                      className={`h-8 rounded-[7px] border text-[11px] font-semibold transition-colors ${
                         activeUno.preset === key
-                          ? 'border-[var(--accent)] bg-[var(--cta-bg)] text-[var(--cta-text)] shadow-sm'
+                          ? 'border-[var(--accent)] bg-[var(--cta-bg)] text-[var(--cta-text)]'
                           : 'border-[var(--glass-border)] bg-[var(--surface-primary)] text-[var(--text-secondary)] hover:border-[var(--accent-border)] hover:text-[var(--text-primary)]'
                       }`}
                     >
@@ -219,76 +197,143 @@ export default function LiveGameLobby({
                   ))}
                 </div>
 
-                <div className="mt-2 grid grid-cols-2 gap-1.5">
-                  {([
-                    {
-                      key: 'stacking',
-                      label: 'Stack +2/+4/+6/+10',
-                      active: activeUno.stacking,
-                      onToggle: () => onChangeUnoConfig?.({ ...activeUno, stacking: !activeUno.stacking }),
-                    },
-                    {
-                      key: 'mercy',
-                      label: activeUno.mercyLimit > 0 ? `Mercy ${activeUno.mercyLimit} KO` : 'Mercy KO Off',
-                      active: activeUno.mercyLimit > 0,
-                      onToggle: () =>
-                        onChangeUnoConfig?.({
-                          ...activeUno,
-                          mercyLimit: activeUno.mercyLimit > 0 ? 0 : 25,
-                        }),
-                    },
-                    {
-                      key: 'sevenZero',
-                      label: '7-Swap & 0-Rotate',
-                      active: activeUno.sevenZero,
-                      onToggle: () => onChangeUnoConfig?.({ ...activeUno, sevenZero: !activeUno.sevenZero }),
-                    },
-                    {
-                      key: 'powerCards',
-                      label: 'Power Cards (+10/SkipAll)',
-                      active: activeUno.powerCards,
-                      onToggle: () => onChangeUnoConfig?.({ ...activeUno, powerCards: !activeUno.powerCards }),
-                    },
-                  ] as const).map(item => (
-                    <button
-                      key={item.key}
-                      type="button"
-                      aria-pressed={item.active}
-                      onClick={item.onToggle}
-                      className={`flex items-center justify-between gap-1.5 rounded-lg border px-2 py-1.5 text-left text-[10px] font-medium transition-colors ${
-                        item.active
-                          ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-text)]'
-                          : 'border-[var(--glass-border)] bg-[var(--surface-primary)] text-[var(--text-muted)]'
-                      }`}
-                    >
-                      <span className="truncate">{item.label}</span>
-                      <span
-                        className={`h-2 w-2 shrink-0 rounded-full ${
-                          item.active ? 'bg-[var(--success)]' : 'bg-[var(--text-muted)]/40'
+                {/* Max Players */}
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-[7px] border border-[var(--glass-border)] bg-[var(--surface-primary)] px-2.5 py-1.5">
+                  <span className="text-[11px] font-semibold text-[var(--text-primary)]">
+                    Table cap <span className="font-normal text-[var(--text-muted)]">(2–12)</span>
+                  </span>
+                  <div className="flex items-center gap-1">
+                    {([2, 4, 6, 8, 12] as const).map(presetCap => (
+                      <button
+                        key={presetCap}
+                        type="button"
+                        onClick={() => setUnoMaxPlayers(presetCap)}
+                        className={`hidden h-6 min-w-[24px] rounded-[5px] px-1.5 text-[10px] font-bold transition-colors sm:inline-flex sm:items-center sm:justify-center ${
+                          effectiveMaxPlayers === presetCap
+                            ? 'bg-[var(--cta-bg)] text-[var(--cta-text)]'
+                            : 'border border-[var(--glass-border)] bg-[var(--surface-secondary)] text-[var(--text-secondary)] hover:border-[var(--accent-border)]'
                         }`}
-                      />
-                    </button>
-                  ))}
+                      >
+                        {presetCap}
+                      </button>
+                    ))}
+                    <div className="ml-1 flex items-center gap-1 rounded-[5px] border border-[var(--glass-border)] bg-[var(--surface-secondary)] px-1 py-0.5">
+                      <button
+                        type="button"
+                        aria-label="Decrease max players"
+                        disabled={effectiveMaxPlayers <= 2}
+                        onClick={() => setUnoMaxPlayers(effectiveMaxPlayers - 1)}
+                        className="grid h-5 w-5 place-items-center rounded-[4px] text-[var(--text-primary)] hover:bg-[var(--surface-primary)] disabled:opacity-35"
+                      >
+                        <Minus className="h-3 w-3" />
+                      </button>
+                      <span className="min-w-[28px] text-center text-[11px] font-extrabold text-[var(--accent-text)]">
+                        {effectiveMaxPlayers}P
+                      </span>
+                      <button
+                        type="button"
+                        aria-label="Increase max players"
+                        disabled={effectiveMaxPlayers >= 12}
+                        onClick={() => setUnoMaxPlayers(effectiveMaxPlayers + 1)}
+                        className="grid h-5 w-5 place-items-center rounded-[4px] text-[var(--text-primary)] hover:bg-[var(--surface-primary)] disabled:opacity-35"
+                      >
+                        <Plus className="h-3 w-3" />
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </>
-            ) : (
-              <div className="flex flex-wrap gap-1.5 text-[10px]">
-                <span className="rounded-md border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2 py-0.5 font-semibold text-[var(--accent-text)]">
-                  {activeUno.preset === 'no_mercy'
-                    ? 'Show ’Em No Mercy'
-                    : activeUno.preset === 'chaos'
-                      ? 'Chaos Speed'
-                      : 'Classic UNO'}
-                </span>
-                <span className="ios-glass-chip rounded-md px-2 py-0.5">2–{effectiveMaxPlayers} Players</span>
-                {activeUno.stacking && <span className="ios-glass-chip rounded-md px-2 py-0.5">+Draw Stack</span>}
-                {activeUno.mercyLimit > 0 && (
-                  <span className="ios-glass-chip rounded-md px-2 py-0.5">{activeUno.mercyLimit}-Card KO</span>
-                )}
-                {activeUno.sevenZero && <span className="ios-glass-chip rounded-md px-2 py-0.5">7-Swap / 0-Pass</span>}
-                {activeUno.powerCards && <span className="ios-glass-chip rounded-md px-2 py-0.5">Power Cards</span>}
-              </div>
             )}
+
+            {/* Clear Rule Breakdown / Toggles */}
+            <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+              {[
+                {
+                  key: 'stacking',
+                  title: 'Draw Stacking',
+                  desc: 'Pass +2/+4/+6/+10 penalties onto the next player',
+                  active: activeUno.stacking,
+                  onToggle: () => onChangeUnoConfig?.({ ...activeUno, stacking: !activeUno.stacking }),
+                },
+                {
+                  key: 'mercy',
+                  title: activeUno.mercyLimit > 0 ? `Mercy KO (${activeUno.mercyLimit})` : 'Mercy KO',
+                  desc: activeUno.mercyLimit > 0 ? `Hold ${activeUno.mercyLimit}+ cards to get knocked out` : 'Unlimited hand size (no KO limit)',
+                  active: activeUno.mercyLimit > 0,
+                  onToggle: () =>
+                    onChangeUnoConfig?.({
+                      ...activeUno,
+                      mercyLimit: activeUno.mercyLimit > 0 ? 0 : 25,
+                    }),
+                },
+                {
+                  key: 'sevenZero',
+                  title: '7-Swap & 0-Rotate',
+                  desc: 'Play 7 to swap hands · 0 rotates all hands',
+                  active: activeUno.sevenZero,
+                  onToggle: () => onChangeUnoConfig?.({ ...activeUno, sevenZero: !activeUno.sevenZero }),
+                },
+                {
+                  key: 'powerCards',
+                  title: 'Power Cards',
+                  desc: 'Includes +6, +10, Skip All & Drop All',
+                  active: activeUno.powerCards,
+                  onToggle: () => onChangeUnoConfig?.({ ...activeUno, powerCards: !activeUno.powerCards }),
+                },
+                {
+                  key: 'drawUntilPlayable',
+                  title: 'Draw Until Playable',
+                  desc: 'Keep drawing on a miss until a card fits',
+                  active: activeUno.drawUntilPlayable,
+                  onToggle: () =>
+                    onChangeUnoConfig?.({ ...activeUno, drawUntilPlayable: !activeUno.drawUntilPlayable }),
+                },
+              ].map(rule => {
+                const body = (
+                  <>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-semibold text-[var(--text-primary)]">{rule.title}</span>
+                      <span
+                        className={`shrink-0 rounded-[4px] px-1.5 py-0.5 text-[9.5px] font-bold uppercase ${
+                          rule.active
+                            ? 'bg-[var(--success)]/18 text-[var(--success)]'
+                            : 'bg-[var(--surface-secondary)] text-[var(--text-muted)]'
+                        }`}
+                      >
+                        {rule.active ? 'On' : 'Off'}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-[10px] leading-snug text-[var(--text-muted)]">{rule.desc}</p>
+                  </>
+                );
+                return isHost ? (
+                  <button
+                    key={rule.key}
+                    type="button"
+                    aria-pressed={rule.active}
+                    onClick={rule.onToggle}
+                    className={`flex flex-col rounded-[7px] border px-2.5 py-2 text-left transition-colors ${
+                      rule.active
+                        ? 'border-[var(--accent-border)] bg-[var(--surface-primary)]'
+                        : 'border-[var(--glass-border)] bg-[var(--surface-primary)]/60 opacity-75 hover:opacity-100'
+                    }`}
+                  >
+                    {body}
+                  </button>
+                ) : (
+                  <div
+                    key={rule.key}
+                    className={`flex flex-col rounded-[7px] border px-2.5 py-2 ${
+                      rule.active
+                        ? 'border-[var(--accent-border)] bg-[var(--surface-primary)]'
+                        : 'border-[var(--glass-border)] bg-[var(--surface-primary)]/50 opacity-65'
+                    }`}
+                  >
+                    {body}
+                  </div>
+                );
+              })}
+            </div>
           </div>
         )}
 
@@ -316,7 +361,7 @@ export default function LiveGameLobby({
               return (
                 <div
                   key={player.userId}
-                  className={`flex items-center gap-2 rounded-[9px] border px-2.5 py-2 ${
+                  className={`flex items-center gap-2 rounded-[7px] border px-2.5 py-2 ${
                     isMe
                       ? 'border-[var(--gz-accent-border)] bg-[var(--gz-accent-soft)]'
                       : 'border-[var(--gz-border)] bg-[var(--gz-surface-2)]'
@@ -352,9 +397,9 @@ export default function LiveGameLobby({
             {Array.from({ length: openSlots }).map((_, idx) => (
               <div
                 key={`slot-${idx}`}
-                className="flex items-center gap-2 rounded-[9px] border border-dashed border-[var(--gz-border)] px-2.5 py-2 opacity-65"
+                className="flex items-center gap-2 rounded-[7px] border border-dashed border-[var(--gz-border)] px-2.5 py-2 opacity-65"
               >
-                <div className="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-dashed border-[var(--gz-border)] text-[10px] text-[var(--gz-muted)]">
+                <div className="grid h-6 w-6 shrink-0 place-items-center rounded-[6px] border border-dashed border-[var(--gz-border)] text-[10px] text-[var(--gz-muted)]">
                   ?
                 </div>
                 <span className="text-xs text-[var(--gz-muted)]">Waiting for player…</span>

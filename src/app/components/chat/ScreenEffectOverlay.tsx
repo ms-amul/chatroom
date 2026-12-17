@@ -1,5 +1,6 @@
 'use client';
 
+import '@/app/styles/effects.css';
 import type { CSSProperties } from 'react';
 import { EFFECT_BURST_PARTICLES, EFFECT_CONFETTI_RIBBONS, EFFECT_PARTICLES, type ActiveScreenEffect } from './types';
 

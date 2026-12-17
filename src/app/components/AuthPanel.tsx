@@ -1,5 +1,6 @@
 'use client';
 
+import '@/app/styles/auth.css';
 import { FormEvent, useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { ArrowRight, Eye, EyeOff, KeyRound, LockKeyhole, MessageCircle, UserRound } from 'lucide-react';

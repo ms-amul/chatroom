@@ -546,16 +546,20 @@ export default function ProfileModal({
                     </button>
 
                     {/* Install / Uninstall App */}
-                    <section className="space-y-2 rounded-2xl border border-[var(--glass-border)] bg-[var(--surface-secondary)] p-3.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="min-w-0">
-                          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--accent-text)]">
-                            App
-                          </p>
-                          <p className="mt-0.5 flex items-center gap-1.5 text-xs font-medium text-[var(--text-primary)]">
-                            <Smartphone className="h-3.5 w-3.5 shrink-0 text-[var(--accent-text)]" />
-                            <span>{isInstalled ? 'GosZip App · Installed' : 'Install GosZip App'}</span>
-                          </p>
+                    <section className="space-y-2.5 rounded-[12px] border border-[var(--glass-border)] bg-[var(--surface-secondary)] p-3">
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] border border-[var(--glass-border-strong)] bg-[var(--surface-primary)] text-[var(--accent-text)]">
+                            <Smartphone className="h-4 w-4" />
+                          </span>
+                          <div className="min-w-0">
+                            <p className="truncate text-[12.5px] font-semibold leading-tight text-[var(--text-primary)]">
+                              GosZip App
+                            </p>
+                            <p className="mt-0.5 truncate text-[11px] leading-tight text-[var(--text-muted)]">
+                              {isInstalled ? 'Installed on this device' : 'Fast standalone desktop & mobile access'}
+                            </p>
+                          </div>
                         </div>
 
                         {isInstalled ? (
@@ -565,7 +569,7 @@ export default function ProfileModal({
                               setInstallGuideOpen(false);
                               setUninstallGuideOpen(open => !open);
                             }}
-                            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-xl border border-[var(--danger)]/35 bg-[var(--danger)]/10 px-3 text-[11px] font-semibold text-[var(--danger)] transition-colors hover:bg-[var(--danger)]/20"
+                            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[9px] border border-[var(--danger)]/35 bg-[var(--danger)]/10 px-2.5 text-[11px] font-semibold text-[var(--danger)] transition-colors hover:bg-[var(--danger)]/18"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                             <span>Uninstall</span>
@@ -583,27 +587,27 @@ export default function ProfileModal({
                                 setInstallGuideOpen(false);
                               }
                             }}
-                            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-xl border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 text-[11px] font-semibold text-[var(--accent-text)] transition-colors hover:bg-[var(--accent-soft-2)] disabled:opacity-50"
+                            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[9px] bg-[var(--cta-bg)] px-3 text-[11px] font-semibold text-[var(--cta-text)] transition-opacity hover:opacity-90 disabled:opacity-50"
                           >
                             <Download className="h-3.5 w-3.5" />
-                            <span>{installing ? 'Installing…' : 'Install App'}</span>
+                            <span>{installing ? 'Installing…' : 'Install'}</span>
                           </button>
                         )}
                       </div>
 
                       {!isInstalled && installGuideOpen && (
-                        <div className="rounded-xl border border-[var(--accent-border)] bg-[var(--surface-primary)] px-3 py-2 text-[11px] leading-4 text-[var(--text-secondary)]">
-                          <p>
+                        <div className="flex items-start justify-between gap-2 rounded-[9px] border border-[var(--glass-border)] bg-[var(--surface-primary)] px-3 py-2 text-[11px] leading-4 text-[var(--text-secondary)]">
+                          <p className="min-w-0">
                             {platform === 'ios'
-                              ? 'On iPhone/iPad Safari, tap the Share button at the bottom bar and choose "Add to Home Screen".'
+                              ? 'In Safari, tap Share and choose "Add to Home Screen".'
                               : platform === 'android'
-                                ? 'In Chrome on Android, tap the ⋮ menu at the top right and select "Install app" or "Add to Home screen".'
-                                : 'In Chrome or Edge, click the Install icon on the right side of the address bar (or open ⋮ → Cast, save, and share → Install GosZip).'}
+                                ? 'In Chrome, open ⋮ and select "Install app".'
+                                : 'In Chrome or Edge, click the Install icon in the address bar.'}
                           </p>
                           <button
                             type="button"
                             onClick={() => setInstallGuideOpen(false)}
-                            className="mt-1.5 text-[10px] font-semibold text-[var(--accent-text)] underline"
+                            className="shrink-0 text-[10px] font-semibold text-[var(--accent-text)] hover:underline"
                           >
                             Dismiss
                           </button>
@@ -611,30 +615,30 @@ export default function ProfileModal({
                       )}
 
                       {isInstalled && uninstallGuideOpen && (
-                        <div className="space-y-2 rounded-xl border border-[var(--danger)]/30 bg-[var(--surface-primary)] px-3 py-2.5 text-[11px] leading-4 text-[var(--text-secondary)]">
+                        <div className="space-y-2 rounded-[9px] border border-[var(--danger)]/25 bg-[var(--surface-primary)] px-3 py-2 text-[11px] leading-4 text-[var(--text-secondary)]">
                           <p>
                             {platform === 'android'
-                              ? 'Browsers require OS confirmation to remove installed apps: press and hold the GosZip icon on your home screen → tap Uninstall (or App info → Uninstall).'
+                              ? 'Press and hold the GosZip app icon on your home screen → Uninstall.'
                               : platform === 'ios'
-                                ? 'Browsers require OS confirmation to remove apps: press and hold the GosZip icon on your Home Screen → tap Remove Bookmark / Delete App.'
-                                : 'Click the ⋮ menu in the top bar of the GosZip app window and choose "Uninstall GosZip…".'}
+                                ? 'Press and hold GosZip on your Home Screen → Delete Bookmark.'
+                                : 'Open ⋮ in the GosZip app title bar → "Uninstall GosZip…".'}
                           </p>
-                          <div className="flex flex-wrap items-center gap-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
                             <button
                               type="button"
                               onClick={async () => {
                                 const cleared = await clearOfflineData();
                                 if (cleared) setCacheCleared(true);
                               }}
-                              className="inline-flex h-7 items-center gap-1 rounded-lg border border-[var(--glass-border-strong)] bg-[var(--surface-secondary)] px-2.5 text-[10px] font-semibold text-[var(--text-primary)] hover:border-[var(--danger)]/40 hover:text-[var(--danger)]"
+                              className="inline-flex h-7 items-center gap-1 rounded-[7px] border border-[var(--glass-border)] bg-[var(--surface-secondary)] px-2.5 text-[10px] font-semibold text-[var(--text-primary)] hover:border-[var(--danger)]/40 hover:text-[var(--danger)]"
                             >
                               {cacheCleared ? <Check className="h-3 w-3 text-[var(--success)]" /> : <Trash2 className="h-3 w-3" />}
-                              <span>{cacheCleared ? 'App cache cleared' : 'Clear app cache'}</span>
+                              <span>{cacheCleared ? 'Cache cleared' : 'Clear app cache'}</span>
                             </button>
                             <button
                               type="button"
                               onClick={() => setUninstallGuideOpen(false)}
-                              className="text-[10px] font-semibold text-[var(--accent-text)] underline"
+                              className="text-[10px] font-semibold text-[var(--accent-text)] hover:underline"
                             >
                               Close
                             </button>

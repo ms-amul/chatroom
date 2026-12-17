@@ -108,9 +108,9 @@ export default function LiveGameToast({
   return (
     <div className="pointer-events-none fixed left-1/2 top-4 z-40 w-[min(92vw,320px)] -translate-x-1/2">
       <div
-        className={`card-deal-in ios-glass-popover flex items-center gap-3 rounded-2xl border px-3 py-2 ${moodBorder}`}
+        className={`card-deal-in ios-glass-popover flex items-center gap-3 rounded-[10px] border px-3 py-2 ${moodBorder}`}
       >
-        <div className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-xl bg-transparent">
+        <div className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-[8px] bg-transparent">
           {stickerUrl ? (
             <SmartImage src={stickerUrl} alt="" width={48} height={48} unoptimized className="h-12 w-12 object-contain" />
           ) : (

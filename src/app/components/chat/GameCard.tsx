@@ -1,5 +1,6 @@
 'use client';
 
+import '@/app/styles/games.css';
 import dynamic from 'next/dynamic';
 import { memo, useEffect, useRef, useState } from 'react';
 import { Dices } from 'lucide-react';
@@ -11,7 +12,7 @@ import type { GameOutcome } from './games/GameResultOverlay';
 const GameResultOverlay = dynamic(() => import('./games/GameResultOverlay'), { loading: () => null });
 
 const GameChunkFallback = () => (
-  <div className="game-card-surface mt-1 h-24 w-[240px] animate-pulse rounded-2xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)]" />
+  <div className="game-card-surface mt-1 h-24 w-[240px] animate-pulse rounded-[11px] border border-[var(--gz-border)] bg-[var(--gz-surface-2)]" />
 );
 
 const ArcadeBoardGames = dynamic(() => import('./games/ArcadeBoardGames'), { loading: GameChunkFallback });
@@ -82,7 +83,7 @@ const GameCard = memo(function GameCard({
     const rolls = game.rolls || [];
     const alreadyRolled = rolls.some(r => r.userId === currentUserId);
     return (
-      <div className="game-card-surface mt-1 min-w-[210px] rounded-2xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] p-3">
+      <div className="game-card-surface mt-1 min-w-[210px] rounded-[11px] border border-[var(--gz-border)] bg-[var(--gz-surface-2)] p-3">
         <div className="flex items-center justify-between gap-2">
           <span className="game-card-title inline-flex items-center gap-1.5 text-[11px] font-semibold text-[var(--gz-accent-3)]">
             <Dices className="h-3.5 w-3.5 text-[var(--gz-accent-1)]" />
@@ -104,7 +105,7 @@ const GameCard = memo(function GameCard({
         </div>
         <div className="mt-2 space-y-1.5">
           {rolls.map(roll => (
-            <div key={roll.userId} className="game-card-row flex items-center justify-between rounded-xl border border-transparent bg-[var(--gz-surface)] px-2.5 py-1.5 text-xs">
+            <div key={roll.userId} className="game-card-row flex items-center justify-between rounded-[9px] border border-transparent bg-[var(--gz-surface)] px-2.5 py-1.5 text-xs">
               <span className="truncate text-[var(--foreground)]">{roll.username}</span>
               <span className="flex items-center gap-1.5 font-bold text-[var(--gz-accent-3)]">
                 <span className="game-dice-tumble inline-block text-lg leading-none">{DIE_FACES[roll.value - 1] || '🎲'}</span>
@@ -120,7 +121,7 @@ const GameCard = memo(function GameCard({
   if (game.kind === 'coin') {
     const isHeads = (game.coinResult || 'Heads') === 'Heads';
     return (
-      <div className="game-card-surface mt-1 inline-flex min-w-[200px] items-center gap-3 rounded-2xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-3.5 py-2.5">
+      <div className="game-card-surface mt-1 inline-flex min-w-[200px] items-center gap-3 rounded-[11px] border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-3.5 py-2.5">
         <span
           className={`game-coin-toss grid h-10 w-10 shrink-0 place-items-center rounded-full border-2 text-sm font-bold shadow-sm ${
             isHeads

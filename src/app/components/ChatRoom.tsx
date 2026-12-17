@@ -1,5 +1,6 @@
 'use client';
 
+import '@/app/styles/chat.css';
 import { useRouter } from 'next/navigation';
 import {
   FormEvent,
@@ -14,7 +15,6 @@ import {
 import dynamic from 'next/dynamic';
 import { Bell, Menu, MessageCircle, X } from 'lucide-react';
 import type { ChatroomUser } from '@/app/components/AuthPanel';
-import InitialLoader from '@/app/components/InitialLoader';
 import { useThemePreference } from '@/app/components/ThemeProvider';
 import { hasAdminAccess, sortUsersByRank } from '@/lib/badges';
 import type { ChatGameKind } from '@/lib/games';
@@ -29,10 +29,13 @@ import {
 import type { UserGender, UserStatus } from '@/lib/profile';
 import type { ReplyQuote } from '@/lib/reply';
 import type { ScribbleGuess, ScribblePublicState, ScribbleStroke } from '@/lib/scribble';
-import ChatComposer, { type VoiceRecordingState } from './chat/ChatComposer';
-import ChatSidebar from './chat/ChatSidebar';
-import NotificationBell from './chat/NotificationBell';
-import RoomWorkspace from './chat/RoomWorkspace';
+import type { VoiceRecordingState } from './chat/ChatComposer';
+import { ChatShellSkeleton } from './chat/ChatSkeletons';
+
+const ChatComposer = dynamic(() => import('./chat/ChatComposer'), { loading: () => null });
+const ChatSidebar = dynamic(() => import('./chat/ChatSidebar'), { loading: () => null });
+const NotificationBell = dynamic(() => import('./chat/NotificationBell'), { loading: () => null });
+const RoomWorkspace = dynamic(() => import('./chat/RoomWorkspace'), { loading: () => null });
 import {
   CHAT_EFFECTS,
   parseYouTubeShare,
@@ -50,7 +53,7 @@ import {
 import { useBackgroundKeepalive } from './chat/useBackgroundKeepalive';
 
 const AuthPanel = dynamic(() => import('@/app/components/AuthPanel'), {
-  loading: () => <InitialLoader label="Preparing sign in" />,
+  loading: () => <div className="min-h-[100dvh] bg-[var(--background)]" />,
 });
 
 const DirectChatOverlay = dynamic(() => import('./chat/DirectChatOverlay'), { loading: () => null });
@@ -228,6 +231,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
   const loadedConversationIds = useRef(new Set<string>());
   const loadedRoomIds = useRef(new Set<string>());
   const seenMessageIdsRef = useRef(new Set<string>());
+  const gamesModRef = useRef<typeof import('@/lib/games') | null>(null);
   const messageListRef = useRef<HTMLDivElement>(null);
   const lastScrollKeyRef = useRef('');
   const stickToBottomRef = useRef(true);
@@ -1493,13 +1497,18 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       }
     }, 35000);
     const fallbackSyncTimer = window.setInterval(() => {
-      if (socketStatusRef.current === 'connected') return;
       fallbackTick += 1;
+      if (socketStatusRef.current === 'connected') {
+        if (fallbackTick % 6 === 0) {
+          void syncActiveThread(false);
+        }
+        return;
+      }
       void syncActiveThread(fallbackTick % 3 === 0);
       if (fallbackTick % 8 === 0) {
         void syncRoomsList();
       }
-    }, 1400);
+    }, 900);
 
     let keepaliveWorker: Worker | null = null;
     let workerBlobUrl = '';
@@ -2548,7 +2557,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
 
   const sendMessageText = async (rawText: string) => {
     const text = rawText.trim();
-    if (!text || (!selectedContact && !selectedRoom)) return;
+    if (!text || !user || (!selectedContact && !selectedRoom)) return;
     if (profanityFilterActive) {
       const checkFn = profanityCheckerRef.current || (await import('@/lib/profanityFilter')).checkProfanity;
       profanityCheckerRef.current = checkFn;
@@ -2563,10 +2572,41 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
     const targetContact = selectedContact;
     const targetRoom = targetContact ? null : selectedRoom;
     const activeReply = replyTarget;
+    const tempId = `temp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const isAnonRoom = !targetContact && anonymousMode;
+    const optimisticMessage: ChatMessage = {
+      id: tempId,
+      senderId: isAnonRoom ? 'anonymous' : user.id,
+      recipientId: targetContact ? targetContact.id : '',
+      senderUsername: isAnonRoom ? 'Anonymous' : user.username,
+      ...(isAnonRoom ? { anonymous: true } : {}),
+      ...(targetRoom ? { roomId: targetRoom.id } : {}),
+      text,
+      ...(activeReply ? { replyTo: activeReply } : {}),
+      sentAt: new Date().toISOString(),
+      pending: true,
+    };
+
     stickToBottomRef.current = true;
     setMessageError('');
     setDraft('');
     setReplyTarget(null);
+    if (targetContact) {
+      setMessages(current => ({
+        ...current,
+        [targetContact.id]: [...(current[targetContact.id] || []), optimisticMessage],
+      }));
+      setContacts(current =>
+        current.map(contact =>
+          contact.id === targetContact.id ? { ...contact, lastMessage: text, lastMessageAt: optimisticMessage.sentAt } : contact
+        )
+      );
+    } else if (targetRoom) {
+      setRoomMessages(current => ({
+        ...current,
+        [targetRoom.id]: [...(current[targetRoom.id] || []), optimisticMessage],
+      }));
+    }
     if (composerRef.current) {
       composerRef.current.focus({ preventScroll: true });
     }
@@ -2578,7 +2618,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
         body: JSON.stringify({
           text,
           ...(activeReply ? { replyTo: activeReply } : {}),
-          ...(!targetContact && anonymousMode ? { anonymous: true } : {}),
+          ...(isAnonRoom ? { anonymous: true } : {}),
         }),
       });
       const data = await response.json();
@@ -2587,8 +2627,8 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       seenMessageIdsRef.current.add(savedMessage.id);
       if (targetContact) {
         setMessages(current => {
-          const existing = current[targetContact.id] || [];
-          return existing.some(message => message.id === savedMessage.id) ? current : { ...current, [targetContact.id]: [...existing, savedMessage] };
+          const existing = (current[targetContact.id] || []).filter(message => message.id !== tempId && message.id !== savedMessage.id);
+          return { ...current, [targetContact.id]: [...existing, savedMessage] };
         });
         setContacts(current =>
           current.map(contact =>
@@ -2596,13 +2636,25 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
           )
         );
       } else if (targetRoom) {
-        setRoomMessages(current => ({
-          ...current,
-          [targetRoom.id]: [...(current[targetRoom.id] || []), { ...savedMessage, roomId: targetRoom.id }],
-        }));
+        setRoomMessages(current => {
+          const existing = (current[targetRoom.id] || []).filter(message => message.id !== tempId && message.id !== savedMessage.id);
+          return { ...current, [targetRoom.id]: [...existing, { ...savedMessage, roomId: targetRoom.id }] };
+        });
       }
     } catch (error) {
+      if (targetContact) {
+        setMessages(current => ({
+          ...current,
+          [targetContact.id]: (current[targetContact.id] || []).filter(message => message.id !== tempId),
+        }));
+      } else if (targetRoom) {
+        setRoomMessages(current => ({
+          ...current,
+          [targetRoom.id]: (current[targetRoom.id] || []).filter(message => message.id !== tempId),
+        }));
+      }
       setDraft(current => current || rawText);
+      if (activeReply) setReplyTarget(current => current || activeReply);
       setMessageError(error instanceof Error ? error.message : 'Message could not be sent.');
     }
   };
@@ -2670,16 +2722,19 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       const roomId = selectedRoom?.id;
       let previousMessage: ChatMessage | undefined;
 
-      const { applyGameMove, sanitizeGameForClient } = await import('@/lib/games');
+      const { applyGameMove, sanitizeGameForClient } =
+        gamesModRef.current ?? (gamesModRef.current = await import('@/lib/games'));
 
-      // Optimistic local state update for deterministic games (tictactoe, rps, poll)
+      // Optimistic local state update for deterministic games
       if (scope === 'dm' && peerId) {
         setMessages(current => {
           const list = current[peerId] || [];
           const target = list.find(item => item.id === messageId);
           if (
             !target?.game ||
-            !['tictactoe', 'rps', 'poll', 'bingo', 'memory', 'checkers', 'connect4'].includes(target.game.kind)
+            !['tictactoe', 'rps', 'poll', 'bingo', 'memory', 'checkers', 'connect4', 'twotruths'].includes(
+              target.game.kind
+            )
           ) {
             return current;
           }
@@ -2695,7 +2750,9 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
           const target = list.find(item => item.id === messageId);
           if (
             !target?.game ||
-            !['tictactoe', 'rps', 'poll', 'bingo', 'memory', 'checkers', 'connect4'].includes(target.game.kind)
+            !['tictactoe', 'rps', 'poll', 'bingo', 'memory', 'checkers', 'connect4', 'twotruths'].includes(
+              target.game.kind
+            )
           ) {
             return current;
           }
@@ -3165,9 +3222,26 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
     }
   }, [cleanupVoiceRecorder, recordingState, selectedContact, selectedRoom, sendVoiceRecording, stopTyping, uploadAndSendMediaFile]);
 
-  if (sessionLoading) return <InitialLoader label="Opening your space" />;
+  if (sessionLoading) return <ChatShellSkeleton />;
   if (!user || !token) return <AuthPanel onAuthenticated={onAuthenticated} />;
-  if (contactsLoading || roomsLoading) return <InitialLoader />;
+
+  const optimisticLounge: ChatRoomInfo = {
+    id: 'lounge-loading',
+    name: 'Lounge',
+    description: 'Main community room',
+    visibility: 'public',
+    icon: 'sparkles',
+    memberCount: 0,
+    onlineCount: 0,
+    joined: true,
+    requiresPassword: false,
+    isDefault: true,
+    roomType: 'chat',
+    canManage: false,
+    bannerText: '',
+    bannerImageUrl: '',
+  };
+  const activeWorkspaceRoom = selectedRoom || (roomsLoading && !selectedContact ? optimisticLounge : null);
 
   const handleReplyPick = (reply: ReplyQuote) => {
     setSelectedMessageId(null);
@@ -3204,9 +3278,13 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
 
   const composerElement = (
     <ChatComposer
-      disabled={dndDmBlocked}
+      disabled={dndDmBlocked || (!selectedContact && !selectedRoom)}
       disabledPlaceholder={
-        selectedContact ? `${selectedContact.username} is on DND · Ask them in the Lounge first` : 'Messaging is disabled'
+        selectedContact
+          ? `${selectedContact.username} is on DND · Ask them in the Lounge first`
+          : !selectedRoom
+            ? 'Loading Lounge…'
+            : 'Messaging is disabled'
       }
       draft={draft}
       onDraftChange={next => {
@@ -3275,6 +3353,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
         peopleTab={peopleTab}
         onTabChange={setPeopleTab}
         rooms={rooms}
+        roomsLoading={roomsLoading}
         contacts={contacts}
         messages={messages}
         visibleContacts={visibleContacts}
@@ -3326,12 +3405,12 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
             </div>
           </div>
         )}
-        {!selectedRoom && !selectedContact && renderNotificationBell(false)}
+        {!activeWorkspaceRoom && !selectedContact && renderNotificationBell(false)}
 
-        {selectedRoom ? (
-          selectedRoom.roomType === 'scribble' ? (
+        {activeWorkspaceRoom ? (
+          activeWorkspaceRoom.roomType === 'scribble' ? (
             <ScribbleWorkspace
-              selectedRoom={selectedRoom}
+              selectedRoom={activeWorkspaceRoom}
               hasOverlayChat={Boolean(selectedContact)}
               user={user}
               token={token || ''}
@@ -3342,13 +3421,13 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
             />
           ) : (
             <RoomWorkspace
-              selectedRoom={selectedRoom}
+              selectedRoom={activeWorkspaceRoom}
               hasOverlayChat={Boolean(selectedContact)}
               user={user}
               contacts={contacts}
-              messages={roomMessages[selectedRoom.id] || []}
+              messages={selectedRoom ? roomMessages[selectedRoom.id] || [] : []}
               upcomingBirthdays={upcomingBirthdays}
-              historyLoading={historyLoading}
+              historyLoading={!selectedRoom || historyLoading}
               activeTypers={activeTypers}
               messageError={messageError}
               selectedMessageId={selectedMessageId}
@@ -3359,7 +3438,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
               bottomRef={bottomRef}
               onScroll={handleMessageListScroll}
               onOpenBirthdays={() => setBirthdayOpen(true)}
-              onOpenRoomSettings={openRoomSettings}
+              onOpenRoomSettings={selectedRoom ? openRoomSettings : () => {}}
               onOpenConversation={contact => void openConversation(contact)}
               onSelectMessage={setSelectedMessageId}
               onReplyToMessage={handleReplyPick}

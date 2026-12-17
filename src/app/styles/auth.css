@@ -1,0 +1,61 @@
+/* Auth Panel & Subpage Back Navigation */
+.goszip-hero-mesh { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+.goszip-mesh-orb {
+  position: absolute;
+  border-radius: 9999px;
+  pointer-events: none;
+  filter: blur(68px);
+  opacity: 0.20;
+  will-change: transform;
+}
+.goszip-mesh-orb-a {
+  top: -12%;
+  left: -8%;
+  width: clamp(220px, 34vw, 420px);
+  height: clamp(220px, 34vw, 420px);
+  background: radial-gradient(circle, var(--accent), transparent 70%);
+}
+.goszip-mesh-orb-b {
+  top: 20%;
+  right: -10%;
+  width: clamp(200px, 30vw, 380px);
+  height: clamp(200px, 30vw, 380px);
+  background: radial-gradient(circle, var(--cta-bg), transparent 72%);
+}
+.goszip-hero-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.16;
+  background-image: linear-gradient(to right, var(--glass-border) 1px, transparent 1px), linear-gradient(to bottom, var(--glass-border) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(ellipse at 50% 30%, black 15%, transparent 75%);
+  -webkit-mask-image: radial-gradient(ellipse at 50% 30%, black 15%, transparent 75%);
+}
+.goszip-hero-confetti { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 0; }
+.goszip-confetti-bit {
+  position: absolute;
+  border-radius: 3px;
+  opacity: var(--hc-op, 0.22);
+  background: var(--accent);
+}
+.goszip-confetti-bit[data-tone="2"] { background: var(--accent-text); }
+.goszip-confetti-bit[data-tone="3"] { background: transparent; border: 1.5px solid var(--accent-border); border-radius: 9999px; }
+
+.goszip-auth-back {
+  position: absolute;
+  z-index: 3;
+  top: 20px;
+  left: max(16px, calc((100vw - 1120px) / 2));
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border: 1px solid var(--glass-border-strong);
+  border-radius: 10px;
+  color: var(--text-primary);
+  background: var(--surface-primary);
+  font-size: 12px;
+  transition: background .18s ease, color .18s ease, border-color .18s ease;
+}
+.goszip-auth-back:hover { color: var(--accent-text); border-color: var(--accent-border); background: var(--surface-secondary); }

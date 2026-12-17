@@ -1,17 +1,18 @@
 'use client';
 
+import '@/app/styles/auth.css';
 import { startTransition, useCallback, useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
-import InitialLoader from '@/app/components/InitialLoader';
+import { ChatShellSkeleton } from '@/app/components/chat/ChatSkeletons';
 
 const AuthPanel = dynamic(() => import('@/app/components/AuthPanel'), {
-  loading: () => <InitialLoader label="Preparing sign in" />,
+  loading: () => <div className="min-h-[100dvh] bg-[var(--background)]" />,
 });
 
 const ChatRoom = dynamic(() => import('@/app/components/ChatRoom'), {
-  loading: () => <InitialLoader label="Opening your space" />,
+  loading: () => <ChatShellSkeleton />,
 });
 
 export default function ChatEntry() {
@@ -30,7 +31,7 @@ export default function ChatEntry() {
   }, []);
 
   if (mode === 'boot') {
-    return <InitialLoader label="Opening your space" />;
+    return <ChatShellSkeleton />;
   }
 
   if (mode === 'chat') {

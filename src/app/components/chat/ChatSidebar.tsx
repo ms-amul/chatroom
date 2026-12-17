@@ -4,7 +4,6 @@ import Link from 'next/link';
 import {
   ArrowUpRight,
   ChevronLeft,
-  LoaderCircle,
   LockKeyhole,
   LogOut,
   Monitor,
@@ -21,6 +20,7 @@ import type { ChatroomUser } from '@/app/components/AuthPanel';
 import MemberBadges from '@/app/components/MemberBadges';
 import UserAvatar from '@/app/components/UserAvatar';
 import { BADGE_LABELS, hasAdminAccess, type MemberBadge } from '@/lib/badges';
+import { RoomListSkeleton, SidebarListSkeleton } from './ChatSkeletons';
 import { lastSeenLabel, RoomGlyph, type ChatMessage, type ChatRoomInfo, type Contact } from './types';
 
 interface ChatSidebarProps {
@@ -31,6 +31,7 @@ interface ChatSidebarProps {
   peopleTab: 'conversations' | 'rooms' | 'all';
   onTabChange: (tab: 'conversations' | 'rooms' | 'all') => void;
   rooms: ChatRoomInfo[];
+  roomsLoading?: boolean;
   contacts: Contact[];
   messages: Record<string, ChatMessage[]>;
   visibleContacts: Contact[];
@@ -63,6 +64,7 @@ export default function ChatSidebar({
   peopleTab,
   onTabChange,
   rooms,
+  roomsLoading = false,
   contacts,
   messages,
   visibleContacts,
@@ -209,7 +211,7 @@ export default function ChatSidebar({
         />
       )}
       <aside
-        className={`chat-sidebar fixed inset-y-0 left-0 z-40 flex w-[min(82vw,292px)] shrink-0 flex-col border-r transition-transform duration-300 md:relative md:translate-x-0 md:shadow-none ${
+        className={`chat-sidebar fixed inset-y-0 left-0 z-40 flex w-[min(82vw,292px)] shrink-0 flex-col rounded-r-[16px] border-r transition-transform duration-300 md:relative md:translate-x-0 md:shadow-none ${
           sidebarOpen ? 'translate-x-0 shadow-[18px_0_48px_rgba(0,0,0,0.22)]' : '-translate-x-full shadow-none'
         }`}
       >
@@ -219,14 +221,14 @@ export default function ChatSidebar({
             onClick={onCloseSidebar}
             aria-label="Close sidebar"
             title="Close sidebar"
-            className="absolute -right-4 bottom-[66px] z-50 grid h-8 w-8 place-items-center rounded-[6px] border border-[var(--glass-border-strong)] bg-[var(--surface-primary)] text-[var(--text-primary)] shadow-[0_6px_18px_rgba(0,0,0,0.24)] transition-colors hover:border-[var(--accent-border)] hover:bg-[var(--surface-secondary)] md:hidden"
+            className="absolute -right-4 bottom-[66px] z-50 grid h-8 w-8 place-items-center rounded-[10px] border border-[var(--glass-border-strong)] bg-[var(--surface-primary)] text-[var(--text-primary)] shadow-[0_6px_18px_rgba(0,0,0,0.24)] transition-colors hover:border-[var(--accent-border)] hover:bg-[var(--surface-secondary)] md:hidden"
           >
             <ChevronLeft className="h-4 w-4" aria-hidden="true" />
           </button>
         )}
 
-        {/* Top User Profile Header + Centered Actions + Red Inward Logout Semicircle */}
-        <header className="relative flex shrink-0 items-center justify-between gap-2 border-b border-[var(--glass-border)] py-3 pl-3 pr-12">
+        {/* Top User Profile Header + Centered Actions + Proper Red Inward Logout Semicircle */}
+        <header className="relative flex shrink-0 items-center justify-between gap-2 py-3 pl-3 pr-12">
           <button
             type="button"
             onClick={() => onOpenProfile(user.id)}
@@ -294,16 +296,18 @@ export default function ChatSidebar({
             onClick={onOpenLogoutConfirm}
             aria-label="Log out"
             title="Log out"
-            className="absolute right-0 top-1/2 inline-flex h-9 w-10 -translate-y-1/2 items-center justify-center rounded-l-full rounded-r-none bg-[var(--danger)] pl-1 text-white shadow-sm transition-[filter,opacity] hover:brightness-110 active:opacity-90"
+            className="absolute right-0 top-1/2 inline-flex h-9 w-10 -translate-y-1/2 items-center justify-center rounded-l-full rounded-r-none bg-red-600 pl-1 text-white shadow-sm transition-colors hover:bg-red-500 active:bg-red-700"
           >
             <LogOut className="h-4 w-4" />
           </button>
         </header>
 
+        {/* Separated, Lifted Frosted Lower Sidebar Card */}
+        <div className="sidebar-lifted-card mx-1.5 mb-[max(0.45rem,env(safe-area-inset-bottom))] flex min-h-0 flex-1 flex-col overflow-hidden rounded-[14px]">
         {/* Segmented Slider Tabs */}
         <nav
           aria-label="Chat sections"
-          className="relative mx-3 mb-2 mt-2.5 grid grid-cols-3 rounded-[11px] border border-[var(--glass-border)] bg-[var(--surface-secondary)] p-1"
+          className="relative mx-2 mb-1.5 mt-2 grid grid-cols-3 rounded-[11px] border border-[var(--glass-border)] bg-[var(--surface-secondary)]/85 p-1"
         >
           <span
             aria-hidden="true"
@@ -334,7 +338,7 @@ export default function ChatSidebar({
 
         {/* Search Input (shown on Chats & All users tabs below tabs) */}
         {peopleTab !== 'rooms' && (
-          <div className="shrink-0 px-3 pb-2">
+          <div className="shrink-0 px-2 pb-1.5">
             <label className="relative block">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
               <input
@@ -349,8 +353,11 @@ export default function ChatSidebar({
 
         {peopleTab === 'rooms' ? (
           <div className="flex min-h-0 flex-1 flex-col">
-            <div className="min-h-0 flex-1 space-y-1 overflow-y-auto px-2.5 pb-2">
-              {rooms.map(room => {
+            <div className="min-h-0 flex-1 space-y-1 overflow-y-auto px-1.5 pb-1.5">
+              {roomsLoading && rooms.length === 0 ? (
+                <RoomListSkeleton />
+              ) : (
+                rooms.map(room => {
                 const isActive = activeRoomId === room.id;
                 return (
                   <div
@@ -436,7 +443,8 @@ export default function ChatSidebar({
                     )}
                   </div>
                 );
-              })}
+              })
+              )}
               {hasAdminAccess(user) && (
                 <button
                   onClick={onOpenRoomCreate}
@@ -447,35 +455,30 @@ export default function ChatSidebar({
               )}
             </div>
 
-            <div className="shrink-0 px-2.5 pb-1 pt-2">
+            <div className="shrink-0 px-1.5 pb-1 pt-1.5">
               <Link
                 href="/live"
                 className="live-rooms-glow-tile flex w-full items-center justify-between gap-2 rounded-[10px] border border-[var(--gz-accent-border)] px-2.5 py-2 text-left transition-colors hover:bg-[var(--gz-accent-soft)]"
               >
-                <div className="flex min-w-0 items-center gap-2">
+                <div className="relative z-10 flex min-w-0 items-center gap-2">
                   <span className="grid h-7 w-7 shrink-0 place-items-center rounded-[8px] bg-[var(--gz-accent-soft)] text-[var(--gz-accent-3)]">
                     <Radio className="h-3.5 w-3.5" />
                   </span>
                   <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <span className="goszip-live-dot shrink-0" aria-hidden="true" />
-                      <span className="truncate text-xs font-semibold text-[var(--foreground)]">Live Rooms</span>
-                    </div>
+                    <span className="block truncate text-xs font-semibold text-[var(--foreground)]">Live Rooms</span>
                     <p className="truncate text-[10px] text-[var(--gz-muted)]">
                       Watch party, video, voice &amp; whiteboard
                     </p>
                   </div>
                 </div>
-                <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-[var(--gz-accent-3)]" />
+                <ArrowUpRight className="relative z-10 h-3.5 w-3.5 shrink-0 text-[var(--gz-accent-3)]" />
               </Link>
             </div>
           </div>
         ) : (
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-3">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1.5 pb-2">
             {contactsLoading ? (
-              <div className="flex justify-center py-10">
-                <LoaderCircle className="h-5 w-5 animate-spin text-[var(--text-muted)]" />
-              </div>
+              <SidebarListSkeleton />
             ) : visibleContacts.length === 0 ? (
               <div className="px-5 py-12 text-center">
                 <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-lg border border-[var(--glass-border)] bg-[var(--surface-secondary)] text-[var(--text-muted)]">
@@ -535,7 +538,7 @@ export default function ChatSidebar({
           </div>
         )}
 
-        <footer className="shrink-0 bg-[var(--surface-primary)] px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-1.5">
+        <footer className="shrink-0 px-2 pb-2 pt-1.5">
           <div
             role="radiogroup"
             aria-label="Theme"
@@ -566,6 +569,7 @@ export default function ChatSidebar({
             })}
           </div>
         </footer>
+        </div>
       </aside>
     </>
   );

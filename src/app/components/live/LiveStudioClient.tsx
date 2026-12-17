@@ -1,5 +1,7 @@
 'use client';
 
+import '@/app/styles/auth.css';
+import '@/app/styles/live.css';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
@@ -388,12 +390,13 @@ export default function LiveStudioClient({
       body: JSON.stringify({ action: 'join', roomId: roomCode, socketId: clientId, audio: false, video: false, screen: false }),
     });
 
-    const pollTimer = window.setInterval(async () => {
+    let pollTimer = 0;
+    const pollOnce = async () => {
       if (!active) return;
       try {
         const res = await fetch(
           `/api/live/signal?roomId=${encodeURIComponent(roomCode)}&socketId=${encodeURIComponent(clientId)}&since=${encodeURIComponent(wbSinceRef.current)}`,
-          { headers: { Authorization: `Bearer ${token}` } }
+          { cache: 'no-store', headers: { Authorization: `Bearer ${token}` } }
         );
         if (!res.ok || !active) return;
         const data = (await res.json()) as {
@@ -417,11 +420,19 @@ export default function LiveStudioClient({
       } catch {
         // Ignore transient poll errors.
       }
-    }, 1000);
+    };
+
+    const scheduleLoop = async () => {
+      await pollOnce();
+      if (!active) return;
+      const delay = socketRef.current?.readyState === WebSocket.OPEN ? 2000 : 500;
+      pollTimer = window.setTimeout(() => void scheduleLoop(), delay);
+    };
+    void scheduleLoop();
 
     return () => {
       active = false;
-      window.clearInterval(pollTimer);
+      window.clearTimeout(pollTimer);
       void fetch('/api/live/signal', {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
@@ -815,7 +826,7 @@ export default function LiveStudioClient({
         />
       )}
       <aside
-        className={`fixed inset-y-0 right-0 z-50 flex w-[min(82vw,288px)] shrink-0 flex-col border-l border-[var(--glass-border)] bg-[var(--surface-primary)] transition-transform duration-200 lg:relative lg:translate-x-0 lg:shadow-none ${
+        className={`fixed inset-y-0 right-0 z-50 flex w-[min(82vw,288px)] shrink-0 flex-col rounded-l-[16px] border-l border-[var(--glass-border)] bg-[var(--background)] transition-transform duration-200 lg:relative lg:translate-x-0 lg:shadow-none ${
           inviteOpen ? 'translate-x-0 shadow-[-18px_0_48px_rgba(0,0,0,0.22)]' : 'translate-x-full shadow-none'
         }`}
       >

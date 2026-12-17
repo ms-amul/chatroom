@@ -159,7 +159,7 @@ export default function CardPartyGames({ game, currentUserId, busy, sendMove }: 
             <div className="rounded-lg border border-[var(--gz-border)] bg-[var(--gz-surface)] p-3">
               <div className="mb-2 flex items-center justify-between text-[11px] text-[var(--gz-muted)]">
                 <span className="font-semibold">{oppName}</span>
-                <span className="rounded-full bg-[var(--gz-surface-2)] px-2 py-0.5 text-[10px] font-bold">
+                <span className="rounded-[6px] bg-[var(--gz-surface-2)] px-2 py-0.5 text-[10px] font-bold">
                   {game.revealed ? `${oppVal}${oppVal > 21 ? ' · BUST' : ''}` : `${oppHand.length} cards`}
                 </span>
               </div>
@@ -178,7 +178,7 @@ export default function CardPartyGames({ game, currentUserId, busy, sendMove }: 
 
             {isFullscreen && (
               <div className="flex items-center justify-center">
-                <span className="rounded-full border border-[var(--gz-accent-border)] bg-[var(--gz-accent-soft)] px-4 py-1 text-[11px] font-semibold text-[var(--gz-accent-3)]">
+                <span className="rounded-[7px] border border-[var(--gz-accent-border)] bg-[var(--gz-accent-soft)] px-4 py-1 text-[11px] font-semibold text-[var(--gz-accent-3)]">
                   Closest to 21 without busting wins
                 </span>
               </div>
@@ -190,7 +190,7 @@ export default function CardPartyGames({ game, currentUserId, busy, sendMove }: 
                 <div className="mb-2 flex items-center justify-between text-[11px]">
                   <span className="font-semibold text-[var(--foreground)]">Your Hand</span>
                   <span
-                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                    className={`rounded-[6px] px-2.5 py-0.5 text-[10px] font-bold ${
                       myVal > 21
                         ? 'bg-[var(--danger)]/18 text-[var(--danger)]'
                         : myVal === 21

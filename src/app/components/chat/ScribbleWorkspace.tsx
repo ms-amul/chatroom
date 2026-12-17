@@ -1,5 +1,6 @@
 'use client';
 
+import '@/app/styles/scribble.css';
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { Brush, Eraser, Info, LoaderCircle, Play, Send, SkipForward, Square, Trash2, Trophy, Users, X } from 'lucide-react';
 import type { ChatroomUser } from '@/app/components/AuthPanel';
@@ -124,13 +125,24 @@ export default function ScribbleWorkspace({
   // Sync lobby players while waiting, or strokes/guesses while playing for non-drawers
   useEffect(() => {
     if (scribble?.status === 'playing' && isDrawer) return;
-    const intervalMs = scribble?.status === 'playing' ? 5000 : 4500;
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === 'visible') {
-        void fetchScribbleState();
-      }
-    }, intervalMs);
-    return () => window.clearInterval(timer);
+    let active = true;
+    let timerId = 0;
+    const scheduleNext = () => {
+      if (!active) return;
+      const intervalMs = scribble?.status === 'playing' ? 950 : 2500;
+      timerId = window.setTimeout(async () => {
+        if (!active) return;
+        if (document.visibilityState === 'visible') {
+          await fetchScribbleState();
+        }
+        scheduleNext();
+      }, intervalMs);
+    };
+    scheduleNext();
+    return () => {
+      active = false;
+      window.clearTimeout(timerId);
+    };
   }, [fetchScribbleState, isDrawer, scribble?.status]);
 
   // Auto-open scorecard when game ends
@@ -522,8 +534,8 @@ export default function ScribbleWorkspace({
               )}
             </>
           ) : (
-            <div className="my-auto mx-auto w-full max-w-md rounded-3xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] p-6 text-center">
-              <span className="gz-accent-soft mx-auto mb-3 grid h-12 w-12 place-items-center rounded-2xl border">
+            <div className="my-auto mx-auto w-full max-w-md rounded-[14px] border border-[var(--gz-border)] bg-[var(--gz-surface-2)] p-6 text-center">
+              <span className="gz-accent-soft mx-auto mb-3 grid h-12 w-12 place-items-center rounded-[10px] border">
                 {scribble?.status === 'ended' ? <Trophy className="h-6 w-6" /> : <Brush className="h-6 w-6" />}
               </span>
               <h3 className="text-base font-semibold text-[var(--text-primary)]">
@@ -534,7 +546,7 @@ export default function ScribbleWorkspace({
                   ? 'Final standings are ready on the Scorecard.'
                   : 'No free chat here — draw & guess together once an admin starts the game.'}
               </p>
-              <div className="mt-4 inline-flex items-center gap-1.5 rounded-full border border-[var(--gz-border)] bg-[var(--gz-surface)] px-3 py-1 text-[11px] text-[var(--gz-muted)]">
+              <div className="mt-4 inline-flex items-center gap-1.5 rounded-[8px] border border-[var(--gz-border)] bg-[var(--gz-surface)] px-3 py-1 text-[11px] text-[var(--gz-muted)]">
                 <Users className="h-3.5 w-3.5 text-[var(--gz-accent-3)]" />
                 {selectedRoom.onlineCount} online in room
               </div>
@@ -566,7 +578,7 @@ export default function ScribbleWorkspace({
                     {lobbyPlayers.map(player => (
                       <span
                         key={player.id}
-                        className="scribble-guess-chip inline-flex items-center gap-1.5 rounded-full border border-[var(--glass-border)] bg-[var(--surface-secondary)] px-2.5 py-1 text-[11px] text-[var(--text-primary)]"
+                        className="scribble-guess-chip inline-flex items-center gap-1.5 rounded-[8px] border border-[var(--glass-border)] bg-[var(--surface-secondary)] px-2.5 py-1 text-[11px] text-[var(--text-primary)]"
                       >
                         <span
                           className={`h-1.5 w-1.5 rounded-full ${player.online ? 'bg-emerald-500' : 'bg-[var(--text-muted)]'}`}
@@ -601,7 +613,7 @@ export default function ScribbleWorkspace({
             role="dialog"
             aria-modal="true"
             aria-label="Live Scorecard"
-            className="ios-glass-panel w-full max-w-sm rounded-3xl p-5 shadow-2xl"
+            className="ios-glass-panel w-full max-w-sm rounded-[14px] p-5 shadow-2xl"
           >
             <header className="mb-4 flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -624,10 +636,10 @@ export default function ScribbleWorkspace({
                 {rankedScores.map((entry, idx) => (
                   <div
                     key={entry.id}
-                    className="ios-glass-tile flex items-center justify-between rounded-2xl px-3.5 py-2.5 text-xs"
+                    className="ios-glass-tile flex items-center justify-between rounded-[10px] px-3.5 py-2.5 text-xs"
                   >
                     <span className="flex items-center gap-2.5">
-                      <span className="gz-accent-soft grid h-6 w-6 place-items-center rounded-full text-[10px] font-bold">
+                      <span className="gz-accent-soft grid h-6 w-6 place-items-center rounded-[7px] text-[10px] font-bold">
                         {idx + 1}
                       </span>
                       <span className="font-medium text-[var(--text-primary)]">{entry.username}</span>

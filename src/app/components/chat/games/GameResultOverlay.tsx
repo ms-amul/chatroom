@@ -37,7 +37,7 @@ export default function GameResultOverlay({ outcome, winnerName, onClose }: Game
     >
       <div
         onClick={event => event.stopPropagation()}
-        className={`ios-glass-panel relative w-full max-w-xs overflow-hidden rounded-3xl border p-5 text-center shadow-2xl transition-transform ${
+        className={`ios-glass-panel relative w-full max-w-xs overflow-hidden rounded-[14px] border p-5 text-center shadow-2xl transition-transform ${
           isWin
             ? 'game-win-glow border-[var(--success)]/50'
             : isDraw
@@ -55,7 +55,7 @@ export default function GameResultOverlay({ outcome, winnerName, onClose }: Game
         </button>
 
         <div
-          className={`mx-auto mb-3 grid h-14 w-14 place-items-center rounded-2xl border ${
+          className={`mx-auto mb-3 grid h-14 w-14 place-items-center rounded-[10px] border ${
             isWin
               ? 'game-dice-tumble border-emerald-400/50 bg-emerald-500/20 text-emerald-400'
               : isDraw

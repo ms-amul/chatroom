@@ -30,6 +30,8 @@ export function createInitialLiveSnakes(players: Array<{ userId: string; usernam
     positions[p.userId] = 1;
   }
   return {
+    matchId: `snakes-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    rev: 1,
     started: order.length >= 2,
     playerOrder: order,
     playerNames: names,
@@ -129,6 +131,7 @@ export default function LiveSnakesLadders({
 
     onUpdateState({
       ...state,
+      rev: (state.rev ?? 1) + 1,
       positions: { ...state.positions, [currentUserId]: nextPos },
       lastDice: roll,
       lastRollerName: state.playerNames[currentUserId],
@@ -315,11 +318,11 @@ export default function LiveSnakesLadders({
       </div>
 
       {/* Live Shared Dice + Controls */}
-      <div className="flex w-full max-w-[420px] items-center justify-between gap-2.5 rounded-2xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-3 py-2">
+      <div className="flex w-full max-w-[420px] items-center justify-between gap-2.5 rounded-[10px] border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-3 py-2">
         <div className="flex min-w-0 flex-1 items-center gap-2.5">
           <div
             key={state.rollTick ?? 0}
-            className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-[var(--gz-accent-border)] bg-[var(--gz-surface)] text-2xl leading-none shadow-inner ${
+            className={`grid h-10 w-10 shrink-0 place-items-center rounded-[9px] border border-[var(--gz-accent-border)] bg-[var(--gz-surface)] text-2xl leading-none shadow-inner ${
               state.lastDice ? 'game-dice-tumble' : ''
             }`}
           >
@@ -339,7 +342,7 @@ export default function LiveSnakesLadders({
           <button
             type="button"
             onClick={onRestart}
-            className="ios-send-btn inline-flex shrink-0 items-center gap-1 rounded-xl px-3 py-2 text-xs font-semibold"
+            className="ios-send-btn inline-flex shrink-0 items-center gap-1 rounded-[9px] px-3 py-2 text-xs font-semibold"
           >
             <Trophy className="h-3.5 w-3.5" /> <RotateCcw className="h-3.5 w-3.5" /> Replay
           </button>
@@ -348,7 +351,7 @@ export default function LiveSnakesLadders({
             type="button"
             disabled={!isMyTurn}
             onClick={rollDice}
-            className="ios-send-btn inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold disabled:opacity-45"
+            className="ios-send-btn inline-flex shrink-0 items-center gap-1.5 rounded-[9px] px-4 py-2 text-xs font-bold disabled:opacity-45"
           >
             <Dices className="h-4 w-4" />
             {isMyTurn ? 'Roll' : 'Wait'}

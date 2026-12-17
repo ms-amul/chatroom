@@ -725,35 +725,52 @@ export default function LiveFullUno({
 
   const activeMeta = playerMetaMap.get(activePlayerId);
 
+  const modeLabel =
+    config.preset === 'no_mercy' ? 'No Mercy' : config.preset === 'chaos' ? 'Chaos Speed' : 'Classic UNO';
+  const activeRuleSummary = [
+    config.stacking ? 'Stack +Draw' : 'No stacking',
+    config.mercyLimit > 0 ? `${config.mercyLimit}-card KO` : null,
+    config.sevenZero ? '7 swaps · 0 rotates' : null,
+    config.powerCards ? 'Power cards (+6/+10/SkipAll)' : null,
+    config.drawUntilPlayable ? 'Draw until playable' : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
   return (
     <div className="flex min-h-0 flex-1 flex-col justify-between gap-2 p-2.5 sm:p-4">
-      {/* Crystal-Clear Active Turn Banner */}
+      {/* Crystal-Clear Active Turn & Mode Rules Banner */}
       {!state.winnerId && (
         <div
-          className={`mx-auto flex w-full max-w-2xl items-center justify-between gap-2 rounded-xl border px-3 py-1.5 transition-all ${
+          className={`mx-auto flex w-full max-w-2xl flex-col gap-1.5 rounded-[9px] border px-3 py-2 transition-all ${
             isMyTurn
-              ? 'border-[var(--accent)] bg-[var(--accent-soft-2)] shadow-[0_0_16px_var(--accent-glow)]'
+              ? 'border-[var(--accent)] bg-[var(--accent-soft-2)] shadow-[0_0_14px_var(--accent-glow)]'
               : 'border-[var(--glass-border)] bg-[var(--surface-secondary)]'
           }`}
         >
-          <div className="flex min-w-0 items-center gap-2">
-            <UserAvatar
-              username={playerNames[activePlayerId] || 'Player'}
-              src={activeMeta?.profileImage}
-              gender={activeMeta?.gender}
-              size="xs"
-            />
-            <span className="truncate text-xs font-bold text-[var(--text-primary)]">
-              {isMyTurn
-                ? pendingDraw > 0
-                  ? `YOUR TURN · Play +${pendingMinDraw}+ or Take +${pendingDraw}`
-                  : 'YOUR TURN · Play a card or Draw'
-                : `${playerNames[activePlayerId] || 'Player'}'s turn`}
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <UserAvatar
+                username={playerNames[activePlayerId] || 'Player'}
+                src={activeMeta?.profileImage}
+                gender={activeMeta?.gender}
+                size="xs"
+              />
+              <span className="truncate text-xs font-bold text-[var(--text-primary)]">
+                {isMyTurn
+                  ? pendingDraw > 0
+                    ? `YOUR TURN · Play +${pendingMinDraw}+ or Take +${pendingDraw}`
+                    : 'YOUR TURN · Play a card or Draw'
+                  : `${playerNames[activePlayerId] || 'Player'}'s turn`}
+              </span>
+            </div>
+            <span className="shrink-0 rounded-[5px] border border-[var(--glass-border)] bg-[var(--surface-primary)] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--accent-text)]">
+              {order.length}P · {modeLabel}
             </span>
           </div>
-          <span className="shrink-0 rounded-md border border-[var(--glass-border)] bg-[var(--surface-primary)] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--accent-text)]">
-            {order.length}P · {config.preset === 'no_mercy' ? 'No Mercy' : config.preset === 'chaos' ? 'Chaos' : 'Classic'}
-          </span>
+          <p className="border-t border-[var(--glass-border)]/70 pt-1 text-[10.5px] leading-snug text-[var(--text-secondary)]">
+            <span className="font-semibold text-[var(--text-primary)]">{modeLabel}:</span> {activeRuleSummary}
+          </p>
         </div>
       )}
 
@@ -783,7 +800,7 @@ export default function LiveFullUno({
       </div>
 
       {/* Arena Center */}
-      <div className="ios-glass-panel flex flex-col items-center justify-center gap-3 rounded-lg p-4 sm:p-5">
+      <div className="ios-glass-panel flex flex-col items-center justify-center gap-3 rounded-[9px] p-4 sm:p-5">
         {state.winnerId ? (
           <div className="flex flex-col items-center gap-2.5 text-center">
             <Trophy className="h-11 w-11 text-emerald-400" />
@@ -798,9 +815,9 @@ export default function LiveFullUno({
           </div>
         ) : (
           <>
-            <div className="flex flex-wrap items-center justify-center gap-2 rounded-lg border border-[var(--gz-border)] bg-[var(--gz-surface)] px-3 py-1 text-xs">
+            <div className="flex flex-wrap items-center justify-center gap-2 rounded-[7px] border border-[var(--gz-border)] bg-[var(--gz-surface)] px-3 py-1 text-xs">
               <span className="text-[11px] text-[var(--gz-muted)]">Color:</span>
-              <span className={`h-2.5 w-2.5 rounded-full ${COLOR_DOT[activeColor] || COLOR_DOT.red}`} />
+              <span className={`h-2.5 w-2.5 rounded-[3px] ${COLOR_DOT[activeColor] || COLOR_DOT.red}`} />
               <span className="font-semibold capitalize text-[var(--foreground)]">{activeColor}</span>
               <span className="text-[var(--gz-muted)]">· {state.direction === 1 ? 'Clockwise ↻' : 'Counter ↺'}</span>
               {pendingDraw > 0 && (
@@ -838,7 +855,7 @@ export default function LiveFullUno({
       {/* Wild Color Modal */}
       {wildChoiceIdx !== null && (
         <div className="profile-overlay fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="ios-glass-panel w-full max-w-xs rounded-xl p-4 text-center">
+          <div className="ios-glass-panel w-full max-w-xs rounded-[10px] p-4 text-center">
             <p className="mb-3 text-xs font-bold text-[var(--foreground)]">Choose Wild Color</p>
             <div className="grid grid-cols-2 gap-2.5">
               {COLORS.map(c => (
@@ -859,7 +876,7 @@ export default function LiveFullUno({
       {/* 7 Swap Hands Target Modal */}
       {swapPending !== null && (
         <div className="profile-overlay fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="ios-glass-panel w-full max-w-xs rounded-xl p-4 text-center">
+          <div className="ios-glass-panel w-full max-w-xs rounded-[10px] p-4 text-center">
             <p className="mb-1 inline-flex items-center gap-1.5 text-xs font-bold text-[var(--foreground)]">
               <ArrowLeftRight className="h-4 w-4 text-[var(--accent-text)]" />
               7 · Swap Hands With…

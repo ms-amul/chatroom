@@ -1,5 +1,6 @@
 'use client';
 
+import '@/app/styles/games.css';
 import { useState } from 'react';
 import {
   Brain,
@@ -91,9 +92,9 @@ export default function GamePickerModal({ mode, onStartGame, onClose }: GamePick
         }
         onStartGame(kind);
       }}
-      className="game-picker-tile group touch-manipulation flex items-center gap-3 rounded-2xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-3.5 py-3 text-left transition-colors hover:border-[var(--gz-accent-border)] hover:bg-[var(--gz-accent-soft)]"
+      className="game-picker-tile group touch-manipulation flex items-center gap-3 rounded-[10px] border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-3.5 py-3 text-left transition-colors hover:border-[var(--gz-accent-border)] hover:bg-[var(--gz-accent-soft)]"
     >
-      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface)] text-[var(--gz-accent-3)] transition-colors group-hover:border-[var(--gz-accent-border)] group-hover:bg-[var(--gz-accent-soft-2)]">
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[9px] border border-[var(--gz-border)] bg-[var(--gz-surface)] text-[var(--gz-accent-3)] transition-colors group-hover:border-[var(--gz-accent-border)] group-hover:bg-[var(--gz-accent-soft-2)]">
         <Icon className="h-4 w-4" />
       </span>
       <span className="min-w-0 flex-1">
@@ -115,11 +116,11 @@ export default function GamePickerModal({ mode, onStartGame, onClose }: GamePick
         role="dialog"
         aria-modal="true"
         aria-labelledby="game-picker-title"
-        className="profile-panel ios-glass-panel max-h-[86dvh] w-full overflow-y-auto rounded-t-3xl sm:max-w-lg sm:rounded-3xl"
+        className="profile-panel ios-glass-panel max-h-[86dvh] w-full overflow-y-auto rounded-t-[16px] sm:max-w-lg sm:rounded-[14px]"
       >
         <header className="ios-glass-panel-header sticky top-0 z-10 flex items-center justify-between gap-3 bg-[var(--surface-primary)] px-5 py-4 sm:px-6">
           <div className="flex items-center gap-3">
-            <span className="gz-accent-soft grid h-10 w-10 place-items-center rounded-2xl border">
+            <span className="gz-accent-soft grid h-10 w-10 place-items-center rounded-[10px] border">
               <Gamepad2 className="h-4.5 w-4.5" />
             </span>
             <div>

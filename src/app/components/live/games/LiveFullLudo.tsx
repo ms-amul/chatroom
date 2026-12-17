@@ -31,6 +31,8 @@ export function createInitialLiveLudo(players: Array<{ userId: string; username:
     tokens[p.userId] = [-1, -1, -1, -1];
   }
   return {
+    matchId: `ludo-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    rev: 1,
     started: order.length >= 2,
     playerOrder: order,
     playerNames: names,
@@ -193,6 +195,7 @@ export default function LiveFullLudo({
 
     onUpdateState({
       ...state,
+      rev: (state.rev ?? 1) + 1,
       tokens: nextTokens,
       dice: null,
       lastDice: roll,
@@ -215,6 +218,7 @@ export default function LiveFullLudo({
     if (movableIndices.length === 0) {
       onUpdateState({
         ...state,
+        rev: (state.rev ?? 1) + 1,
         dice: null,
         lastDice: roll,
         lastRollerName: state.playerNames[currentUserId],
@@ -230,6 +234,7 @@ export default function LiveFullLudo({
     }
     onUpdateState({
       ...state,
+      rev: (state.rev ?? 1) + 1,
       dice: roll,
       lastDice: roll,
       lastRollerName: state.playerNames[currentUserId],
@@ -402,11 +407,11 @@ export default function LiveFullLudo({
       </div>
 
       {/* Live Shared Die + Controls */}
-      <div className="flex w-full max-w-[420px] items-center justify-between gap-2.5 rounded-2xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-3 py-2">
+      <div className="flex w-full max-w-[420px] items-center justify-between gap-2.5 rounded-[10px] border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-3 py-2">
         <div className="flex min-w-0 flex-1 items-center gap-2.5">
           <div
             key={state.rollTick ?? 0}
-            className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-[var(--gz-accent-border)] bg-[var(--gz-surface)] text-2xl leading-none shadow-inner ${
+            className={`grid h-10 w-10 shrink-0 place-items-center rounded-[9px] border border-[var(--gz-accent-border)] bg-[var(--gz-surface)] text-2xl leading-none shadow-inner ${
               state.lastDice ? 'game-dice-tumble' : ''
             }`}
           >
@@ -426,7 +431,7 @@ export default function LiveFullLudo({
           <button
             type="button"
             onClick={onRestart}
-            className="ios-send-btn inline-flex shrink-0 items-center gap-1 rounded-xl px-3 py-2 text-xs font-semibold"
+            className="ios-send-btn inline-flex shrink-0 items-center gap-1 rounded-[9px] px-3 py-2 text-xs font-semibold"
           >
             <Trophy className="h-3.5 w-3.5" /> <RotateCcw className="h-3.5 w-3.5" /> Replay
           </button>
@@ -435,7 +440,7 @@ export default function LiveFullLudo({
             type="button"
             disabled={!isMyTurn || state.dice !== null}
             onClick={rollDice}
-            className="ios-send-btn inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold disabled:opacity-45"
+            className="ios-send-btn inline-flex shrink-0 items-center gap-1.5 rounded-[9px] px-4 py-2 text-xs font-bold disabled:opacity-45"
           >
             <Dices className="h-4 w-4" />
             {state.dice !== null ? `Pick (${state.dice})` : isMyTurn ? 'Roll' : 'Wait'}

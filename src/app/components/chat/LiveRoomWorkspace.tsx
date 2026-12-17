@@ -958,8 +958,13 @@ export default function LiveRoomWorkspace({
         }).catch(() => {}),
       ]);
       if (!active) return;
-      void pollOnce();
-      pollTimer = window.setInterval(() => void pollOnce(), 700);
+      const schedulePoll = async () => {
+        await pollOnce();
+        if (!active) return;
+        const delay = socket && socket.readyState === WebSocket.OPEN ? 1400 : 550;
+        pollTimer = window.setTimeout(() => void schedulePoll(), delay);
+      };
+      void schedulePoll();
     })();
 
     const onPageHide = () => {
@@ -974,7 +979,7 @@ export default function LiveRoomWorkspace({
 
     return () => {
       active = false;
-      if (pollTimer !== undefined) window.clearInterval(pollTimer);
+      if (pollTimer !== undefined) window.clearTimeout(pollTimer);
       window.removeEventListener('pagehide', onPageHide);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1267,7 +1272,7 @@ export default function LiveRoomWorkspace({
     <section className="relative flex flex-1 flex-col overflow-hidden bg-[var(--background)]">
       {watchStatusNote && (
         <div className="pointer-events-none absolute right-3 top-2.5 z-20">
-          <span className="ios-glass-pill rounded-full px-2.5 py-1 text-[10px] font-medium text-[var(--gz-muted)]">
+          <span className="ios-glass-pill rounded-[8px] px-2.5 py-1 text-[10px] font-medium text-[var(--gz-muted)]">
             {watchStatusNote}
           </span>
         </div>
@@ -1286,7 +1291,7 @@ export default function LiveRoomWorkspace({
           {bubbles.map(bubble => (
             <div
               key={bubble.id}
-              className="live-ephemeral-bubble rounded-2xl border border-[var(--gz-accent-border)] bg-[var(--gz-surface)] px-3 py-1.5 text-xs text-[var(--foreground)] shadow-lg"
+              className="live-ephemeral-bubble rounded-[10px] border border-[var(--gz-accent-border)] bg-[var(--gz-surface)] px-3 py-1.5 text-xs text-[var(--foreground)] shadow-lg"
             >
               <span className="mr-1.5 text-[10px] font-semibold text-[var(--gz-accent-3)]">{bubble.senderUsername}:</span>
               <span>{bubble.text}</span>
@@ -1304,7 +1309,7 @@ export default function LiveRoomWorkspace({
         {isWatchParty ? (
           <div className="grid items-start gap-3 lg:grid-cols-[1fr_240px]">
             {/* 16:9 Stage: Screen Share / Whiteboard / Synced YouTube */}
-            <div className="flex flex-col overflow-hidden rounded-2xl border border-[var(--gz-border)] bg-[var(--gz-surface)]">
+            <div className="flex flex-col overflow-hidden rounded-[12px] border border-[var(--gz-border)] bg-[var(--gz-surface)]">
               <form onSubmit={handleLoadYoutube} className="border-b border-[var(--gz-border)] px-2.5 py-2">
                 <input
                   value={youtubeUrlInput}
@@ -1551,7 +1556,7 @@ export default function LiveRoomWorkspace({
                 return (
                   <div
                     key={tile.key}
-                    className="flex flex-col items-center gap-3 rounded-3xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] p-5 text-center"
+                    className="flex flex-col items-center gap-3 rounded-[12px] border border-[var(--gz-border)] bg-[var(--gz-surface-2)] p-5 text-center"
                   >
                     <div className={`rounded-full p-1 ${tile.audio ? 'ring-2 ring-[var(--gz-accent-1)]' : 'opacity-65'}`}>
                       <UserAvatar
@@ -1585,7 +1590,7 @@ export default function LiveRoomWorkspace({
           /* Video Room (Screen Share Stage + 2-Person Spotlight or Adaptive Grid) */
           <div className="flex flex-1 flex-col gap-3">
             {(screenStream || activeScreenPeer) && (
-              <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-[var(--gz-accent-border)] bg-black">
+              <div className="relative aspect-video w-full overflow-hidden rounded-[12px] border border-[var(--gz-accent-border)] bg-black">
                 <VideoStreamView
                   stream={screenStream || (activeScreenPeer ? remoteStreams[activeScreenPeer.userId] : null)}
                   muted={Boolean(screenStream)}
@@ -1605,7 +1610,7 @@ export default function LiveRoomWorkspace({
                 return (
                   <div
                     key={tile.key}
-                    className={`relative overflow-hidden rounded-3xl border ${
+                    className={`relative overflow-hidden rounded-[12px] border ${
                       isTwoPersonSpotlight
                         ? 'border-[var(--gz-accent-border)] bg-[var(--gz-surface-2)] shadow-[0_0_24px_var(--gz-accent-glow)]'
                         : 'border-[var(--gz-border)] bg-[var(--gz-surface)]'

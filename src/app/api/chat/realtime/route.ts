@@ -13,6 +13,7 @@ import AdminBroadcast from '@/models/AdminBroadcast';
 import User from '@/models/User';
 import { sanitizeReplyTo } from '@/lib/reply';
 import { sanitizeGameForClient, type ChatGameState } from '@/lib/games';
+import { serializeScribbleState } from '@/lib/scribble';
 import { hydrateMessageMedia, type StoredMediaMeta } from '@/lib/mediaStorage';
 import {
   ChatPresenceModel,
@@ -37,7 +38,7 @@ import {
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
 
-const pollIntervalMs = 2_000;
+const pollIntervalMs = 650;
 const liveMediaMaxBytes = 1_048_576;
 
 const allowedMediaTypes = new Set([
@@ -88,6 +89,7 @@ export async function GET(request: NextRequest) {
     let lastRosterSignature = '';
     let lastLeaseWriteAt = 0;
     const lastGameSignatures = new Map<string, string>();
+    const lastScribbleSignatures = new Map<string, string>();
     const knownGameTargets = new Map<string, { peerIds?: [string, string]; roomId?: string }>();
 
     const touchPresenceLease = async (userId: string, force = false) => {
@@ -220,12 +222,26 @@ export async function GET(request: NextRequest) {
                 }
               }
               const memberRooms = await ChatRoom.find({ members: user.id, deletedAt: null })
-                .select('_id members isStaff passwordHash passwordUpdatedAt passwordPasses')
+                .select('_id members isStaff roomType passwordHash passwordUpdatedAt passwordPasses scribble')
                 .lean();
               const activeUserId = user.id;
-              const joinedRooms = memberRooms.filter(room => hasValidRoomPass(room, activeUserId)).map(room => room._id);
+              const validRooms = memberRooms.filter(room => hasValidRoomPass(room, activeUserId));
+              const joinedRooms = validRooms.map(room => room._id);
               if (peer) {
                 peer.joinedRooms = new Set(joinedRooms.map(id => id.toString()));
+              }
+              for (const room of validRooms) {
+                const roomMeta = room as { roomType?: string; scribble?: Record<string, unknown> | null };
+                if (roomMeta.roomType !== 'scribble' || !roomMeta.scribble) continue;
+                const rid = room._id.toString();
+                const scribblePublic = serializeScribbleState(roomMeta.scribble, activeUserId);
+                const sig = JSON.stringify(scribblePublic);
+                const prevSig = lastScribbleSignatures.get(rid);
+                lastScribbleSignatures.set(rid, sig);
+                if (prevSig !== undefined && prevSig !== sig) {
+                  send(socket, { type: 'scribble:event', roomId: rid, event: 'state', scribble: scribblePublic });
+                  send(socket, { type: 'room:scribble:status', roomId: rid, status: scribblePublic.status });
+                }
               }
               const newRoomMessages = joinedRooms.length ? await ChatRoomMessage.find({
                 _id: { $gt: lastRoomMessageId }, roomId: { $in: joinedRooms }, expiresAt: { $gt: now }, sentAt: { $gte: new Date(now.getTime() - 1 * 24 * 60 * 60 * 1000) }

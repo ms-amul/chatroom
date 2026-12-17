@@ -1,5 +1,6 @@
 'use client';
 
+import '@/app/styles/loader.css';
 import { useEffect, useRef } from 'react';
 import { MessageCircle } from 'lucide-react';
 

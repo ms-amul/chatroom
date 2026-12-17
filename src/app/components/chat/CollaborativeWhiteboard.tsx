@@ -171,7 +171,7 @@ export default function CollaborativeWhiteboard({
   const hasStandaloneMenu = Boolean(onShareRoom || onOpenInvite || onDeleteRoom);
 
   return (
-    <div className="relative flex h-full w-full flex-col overflow-hidden rounded-2xl border border-[var(--gz-border-strong)] bg-[var(--gz-surface)]">
+    <div className="relative flex h-full w-full flex-col overflow-hidden rounded-[12px] border border-[var(--gz-border-strong)] bg-[var(--gz-surface)]">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--gz-border)] px-3 py-2">
         <div className="flex items-center gap-2">
           {hasStandaloneMenu && (
@@ -181,7 +181,7 @@ export default function CollaborativeWhiteboard({
                 onClick={() => setGearOpen(open => !open)}
                 aria-label="Room menu"
                 aria-expanded={gearOpen}
-                className="ios-glass-pill grid h-8 w-8 place-items-center rounded-full text-[var(--foreground)] hover:text-[var(--gz-accent-3)]"
+                className="ios-glass-pill grid h-8 w-8 place-items-center rounded-[9px] text-[var(--foreground)] hover:text-[var(--gz-accent-3)]"
               >
                 <Settings className={`h-3.5 w-3.5 transition-transform duration-200 ${gearOpen ? 'rotate-45 text-[var(--gz-accent-3)]' : ''}`} />
               </button>
@@ -195,7 +195,7 @@ export default function CollaborativeWhiteboard({
                   />
                   <div
                     role="menu"
-                    className="ios-glass-popover absolute left-0 top-10 z-30 w-60 space-y-2.5 rounded-2xl p-3 shadow-2xl"
+                    className="ios-glass-popover absolute left-0 top-10 z-30 w-60 space-y-2.5 rounded-[11px] p-3 shadow-2xl"
                   >
                     {participants.length > 0 && (
                       <div>

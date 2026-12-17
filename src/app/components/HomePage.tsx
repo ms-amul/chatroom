@@ -1,466 +1,431 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import '@/app/styles/home.css';
 import Link from 'next/link';
-import ThemeToggleButton from './ThemeToggleButton';
+import { useEffect, useRef } from 'react';
 import {
   ArrowRight,
-  AudioLines,
+  ArrowUpRight,
   EyeOff,
   Gamepad2,
-  MessageCircle,
-  PenTool,
-  Radio,
+  MessageSquare,
+  Mic,
+  Plus,
+  Send,
+  Shield,
   Tv,
-  Video,
-  Zap,
 } from 'lucide-react';
+import ThemeToggleButton from '@/app/components/ThemeToggleButton';
 
-interface Particle {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  size: number;
-  phase: number;
+interface HomePageProps {
+  onEnter: () => void;
+  onPreload?: () => void;
 }
 
-const CONFETTI_PIECES = [
-  { top: '10%', left: '6%', w: 9, h: 4, tone: '1', dx: '26px', dy: '-22px', rot: '140deg', dur: '11s', delay: '0s', op: 0.36 },
-  { top: '18%', left: '22%', w: 7, h: 7, tone: '3', dx: '-18px', dy: '24px', rot: '-90deg', dur: '14s', delay: '-2s', op: 0.30 },
-  { top: '12%', left: '46%', w: 8, h: 8, tone: '4', dx: '22px', dy: '18px', rot: '135deg', dur: '13s', delay: '-4s', op: 0.28 },
-  { top: '15%', right: '14%', w: 8, h: 8, tone: '3', dx: '-24px', dy: '-18px', rot: '160deg', dur: '12s', delay: '-1s', op: 0.32 },
-  { top: '30%', right: '6%', w: 11, h: 4, tone: '1', dx: '-28px', dy: '20px', rot: '-140deg', dur: '15s', delay: '-3s', op: 0.30 },
-  { top: '48%', left: '4%', w: 8, h: 4, tone: '2', dx: '22px', dy: '-26px', rot: '125deg', dur: '13s', delay: '-6s', op: 0.32 },
-  { top: '65%', left: '16%', w: 7, h: 7, tone: '3', dx: '18px', dy: '22px', rot: '-110deg', dur: '16s', delay: '-5s', op: 0.28 },
-  { top: '72%', left: '42%', w: 10, h: 4, tone: '1', dx: '-22px', dy: '-18px', rot: '95deg', dur: '12s', delay: '-7s', op: 0.30 },
-  { top: '60%', right: '12%', w: 8, h: 8, tone: '4', dx: '24px', dy: '-22px', rot: '-130deg', dur: '14s', delay: '-2.5s', op: 0.30 },
-  { top: '80%', right: '26%', w: 9, h: 4, tone: '2', dx: '-16px', dy: '-24px', rot: '150deg', dur: '15s', delay: '-8s', op: 0.28 },
-  { top: '38%', left: '34%', w: 6, h: 6, tone: '3', dx: '14px', dy: '-18px', rot: '110deg', dur: '12.5s', delay: '-3.5s', op: 0.24 },
-  { top: '86%', left: '8%', w: 10, h: 4, tone: '1', dx: '20px', dy: '-16px', rot: '-95deg', dur: '13.5s', delay: '-4.5s', op: 0.26 },
-] as const;
-
-export default function HomePage({ onEnter, onPreload }: { onEnter: () => void; onPreload?: () => void }) {
+export default function HomePage({ onEnter, onPreload }: HomePageProps) {
+  const pageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const pageRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    const canvas = canvasRef.current;
-    const page = pageRef.current;
-    const context = canvas?.getContext('2d');
-    if (!canvas || !page || !context) return;
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let width = 0;
-    let height = 0;
-    let tick = 0;
-    let frame = 0;
-    const pointer = { x: 0, y: 0 };
-    let particles: Particle[] = [];
+    const root = pageRef.current;
+    if (!root) return;
 
-    const resize = () => {
-      const rect = canvas.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-      width = rect.width;
-      height = rect.height;
-      canvas.width = Math.round(width * dpr);
-      canvas.height = Math.round(height * dpr);
-      context.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const count = Math.min(54, Math.max(22, Math.round((width * height) / 20000)));
-      particles = Array.from({ length: count }, () => ({
-        x: Math.random() * width,
-        y: Math.random() * height,
-        vx: (Math.random() - 0.5) * 0.22,
-        vy: (Math.random() - 0.5) * 0.2,
-        size: Math.random() * 1.4 + 0.55,
-        phase: Math.random() * Math.PI * 2,
-      }));
-    };
-
-    const draw = () => {
-      tick += 1;
-      context.clearRect(0, 0, width, height);
-      const lightTheme = document.documentElement.dataset.theme === 'light';
-      const driftX = reducedMotion ? 0 : pointer.x * 12;
-      const driftY = reducedMotion ? 0 : pointer.y * 8;
-      const glow = context.createRadialGradient(
-        width * 0.64 + driftX,
-        height * 0.36 + driftY,
-        10,
-        width * 0.64,
-        height * 0.36,
-        Math.max(width, height) * 0.56
-      );
-      glow.addColorStop(0, lightTheme ? 'rgba(232,117,69,.11)' : 'rgba(104,144,216,.13)');
-      glow.addColorStop(0.45, lightTheme ? 'rgba(232,117,69,.04)' : 'rgba(79,118,190,.07)');
-      glow.addColorStop(1, lightTheme ? 'rgba(244,242,238,0)' : 'rgba(11,13,18,0)');
-      context.fillStyle = glow;
-      context.fillRect(0, 0, width, height);
-
-      for (let i = 0; i < particles.length; i += 1) {
-        const point = particles[i];
-        if (!reducedMotion) {
-          point.x += point.vx;
-          point.y += point.vy;
-          if (point.x < 0 || point.x > width) point.vx *= -1;
-          if (point.y < 0 || point.y > height) point.vy *= -1;
-        }
-        const pulse = reducedMotion ? 0.75 : 0.6 + Math.sin(tick * 0.014 + point.phase) * 0.22;
-        for (let j = i + 1; j < particles.length; j += 1) {
-          const other = particles[j];
-          const distance = Math.hypot(point.x - other.x, point.y - other.y);
-          if (distance < 96) {
-            context.strokeStyle = `${lightTheme ? 'rgba(232,117,69' : 'rgba(104,144,216'},${
-              (1 - distance / 96) * 0.14 * pulse
-            })`;
-            context.lineWidth = 0.6;
-            context.beginPath();
-            context.moveTo(point.x, point.y);
-            context.lineTo(other.x, other.y);
-            context.stroke();
-          }
-        }
-        context.beginPath();
-        context.arc(point.x, point.y, point.size * pulse, 0, Math.PI * 2);
-        context.fillStyle = lightTheme
-          ? `rgba(232,117,69,${0.18 + pulse * 0.2})`
-          : `rgba(162,190,237,${0.18 + pulse * 0.26})`;
-        context.fill();
-      }
-      if (!reducedMotion) frame = window.requestAnimationFrame(draw);
-    };
-
-    const onPointerMove = (event: PointerEvent) => {
-      if (reducedMotion) return;
-      const bounds = page.getBoundingClientRect();
-      pointer.x = (event.clientX - bounds.left - bounds.width / 2) / bounds.width;
-      pointer.y = (event.clientY - bounds.top - bounds.height / 2) / bounds.height;
-      page.style.setProperty('--pointer-x', String(pointer.x));
-      page.style.setProperty('--pointer-y', String(pointer.y));
-    };
-
-    const onPointerLeave = () => {
-      pointer.x = 0;
-      pointer.y = 0;
-      page.style.setProperty('--pointer-x', '0');
-      page.style.setProperty('--pointer-y', '0');
-    };
-
-    const revealObserver = new IntersectionObserver(
+    const reveals = Array.from(root.querySelectorAll<HTMLElement>('.goszip-reveal'));
+    const observer = new IntersectionObserver(
       entries => {
         entries.forEach(entry => {
           if (entry.isIntersecting) {
             entry.target.classList.add('is-visible');
-            revealObserver.unobserve(entry.target);
+            observer.unobserve(entry.target);
           }
         });
       },
-      { threshold: 0.08 }
+      { threshold: 0.14 }
     );
-    page.querySelectorAll('.goszip-reveal').forEach(element => revealObserver.observe(element));
+    reveals.forEach(el => observer.observe(el));
+
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext('2d');
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!canvas || !ctx || reduced) return () => observer.disconnect();
+
+    let w = 0;
+    let h = 0;
+    let raf = 0;
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const pts = Array.from({ length: 24 }, (_, i) => ({
+      x: ((i * 73) % 100) / 100,
+      y: ((i * 41) % 100) / 100,
+      vx: (((i % 5) - 2) || 1) * 0.00014,
+      vy: (((i % 3) - 1) || 0.7) * 0.00011,
+      r: (i % 3) + 1.1,
+    }));
+
+    const resize = () => {
+      w = canvas.clientWidth;
+      h = canvas.clientHeight;
+      canvas.width = Math.max(1, Math.floor(w * dpr));
+      canvas.height = Math.max(1, Math.floor(h * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+
+    const draw = () => {
+      ctx.clearRect(0, 0, w, h);
+      const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+      const particleColor = isLight ? '232, 117, 69' : '104, 144, 216';
+      pts.forEach((p, idx) => {
+        p.x = (p.x + p.vx + 1) % 1;
+        p.y = (p.y + p.vy + 1) % 1;
+        ctx.beginPath();
+        ctx.arc(p.x * w, p.y * h, p.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(${particleColor}, ${idx % 3 === 0 ? 0.28 : 0.14})`;
+        ctx.fill();
+      });
+      raf = window.requestAnimationFrame(draw);
+    };
+
     resize();
     draw();
-    const observer = new ResizeObserver(resize);
-    observer.observe(canvas);
-    page.addEventListener('pointermove', onPointerMove, { passive: true });
-    page.addEventListener('pointerleave', onPointerLeave, { passive: true });
-
+    window.addEventListener('resize', resize, { passive: true });
     return () => {
-      window.cancelAnimationFrame(frame);
       observer.disconnect();
-      revealObserver.disconnect();
-      page.removeEventListener('pointermove', onPointerMove);
-      page.removeEventListener('pointerleave', onPointerLeave);
+      window.removeEventListener('resize', resize);
+      window.cancelAnimationFrame(raf);
     };
   }, []);
 
   return (
-    <main ref={pageRef} className="goszip-home min-h-screen overflow-x-hidden">
-      <canvas ref={canvasRef} className="goszip-home-particles" aria-hidden="true" />
-
-      <nav className="goszip-home-nav relative z-10 mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
-        <a href="#top" className="goszip-brand group relative flex items-center gap-2" aria-label="GosZip home">
-          <span className="goszip-brand-wordmark text-[26px] leading-none tracking-tight sm:text-[32px]">
-            Gos<span className="goszip-brand-zip">Zip</span>
-          </span>
-          <span className="goszip-live-dot mb-2.5 hidden sm:inline-block" aria-hidden="true" />
-          <span
-            aria-hidden="true"
-            className="goszip-brand-underline absolute -bottom-1 left-0 h-[2px] w-full origin-left rounded-full"
-          />
-        </a>
-
-        <div className="flex items-center gap-2.5 text-xs font-medium sm:gap-4">
-          <Link className="goszip-home-navlink hidden sm:inline" href="/live?mode=watch">
-            Watch Party
-          </Link>
-          <Link className="goszip-home-navlink hidden sm:inline" href="/live?mode=uno">
-            Live Games
-          </Link>
-          <Link className="goszip-home-navlink hidden md:inline" href="/live?mode=whiteboard">
-            Whiteboard
-          </Link>
-          <ThemeToggleButton compact />
-          <button
-            type="button"
-            onClick={onEnter}
-            onMouseEnter={onPreload}
-            onFocus={onPreload}
-            className="goszip-home-nav-cta"
+    <div
+      ref={pageRef}
+      className="goszip-home relative min-h-screen overflow-x-clip text-[var(--text-primary)]"
+    >
+      <header className="goszip-home-nav relative z-20 border-b border-[var(--glass-border)]">
+        <div className="mx-auto flex h-14 max-w-[1160px] items-center justify-between gap-4 px-5 sm:px-8">
+          <Link
+            href="/"
+            className="goszip-brand group relative inline-flex items-baseline py-1 select-none"
           >
-            Open Chat <ArrowRight className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      </nav>
-
-      {/* Full-Width Animated Mesh + Confetti Hero */}
-      <section id="top" className="goszip-hero-stage flex w-full items-center">
-        <div className="goszip-hero-mesh" aria-hidden="true">
-          <div className="goszip-mesh-orb goszip-mesh-orb-a" />
-          <div className="goszip-mesh-orb goszip-mesh-orb-b" />
-          <div className="goszip-mesh-orb goszip-mesh-orb-c" />
-          <div className="goszip-hero-grid" />
-        </div>
-
-        <div className="goszip-hero-confetti" aria-hidden="true">
-          {CONFETTI_PIECES.map((piece, idx) => (
+            <span className="goszip-brand-wordmark text-[25px] leading-none sm:text-[28px]">
+              Gos<span className="goszip-brand-zip">Zip</span>
+            </span>
             <span
-              key={idx}
-              className="goszip-confetti-bit"
-              data-tone={piece.tone}
-              style={{
-                top: piece.top,
-                left: 'left' in piece ? piece.left : undefined,
-                right: 'right' in piece ? piece.right : undefined,
-                width: `${piece.w}px`,
-                height: `${piece.h}px`,
-                ['--hc-dx' as string]: piece.dx,
-                ['--hc-dy' as string]: piece.dy,
-                ['--hc-rot' as string]: piece.rot,
-                ['--hc-dur' as string]: piece.dur,
-                ['--hc-delay' as string]: piece.delay,
-                ['--hc-op' as string]: piece.op,
-              }}
+              aria-hidden="true"
+              className="goszip-brand-underline absolute right-0 -bottom-0.5 left-0 h-[1.5px] origin-left"
             />
-          ))}
-        </div>
-
-        <div className="relative z-[1] mx-auto grid w-full max-w-6xl items-center gap-8 px-4 py-8 sm:px-6 lg:grid-cols-[1.06fr_.94fr] lg:py-12">
-          <div className="goszip-hero-copy relative z-10 max-w-[540px]">
-            <div className="goszip-eyebrow mb-3">
-              <span className="goszip-live-dot" aria-hidden="true" />
-              Real-time lounge &amp; live studio
-            </div>
-
-            <h1 className="goszip-display-heading text-[clamp(2.2rem,5.2vw,3.9rem)] font-medium leading-[1.02] tracking-[-.035em] text-[var(--text-primary)]">
-              Talk freely.
-              <br />
-              <span className="goszip-title-accent">Hang out live.</span>
-            </h1>
-
-            <p className="goszip-home-copy mt-4 max-w-[440px] text-sm leading-6 text-[var(--text-secondary)]">
-              Rooms, private DMs, anonymous confessions, synced watch parties, whiteboards, and multiplayer games — all
-              in one fast space.
-            </p>
-
-            <div className="mt-6 flex flex-wrap items-center gap-2.5">
-              <button
-                type="button"
-                onClick={onEnter}
-                onMouseEnter={onPreload}
-                onFocus={onPreload}
-                className="goszip-primary-cta"
-              >
-                Enter Chatroom <ArrowRight className="h-4 w-4" />
-              </button>
-              <Link href="/live" className="goszip-secondary-cta">
-                Live Studio <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            </div>
-
-            {/* Compact Point-to-Point Highlights */}
-            <div className="mt-7 grid grid-cols-3 gap-2">
-              {[
-                { step: '01', label: 'Rooms & DMs' },
-                { step: '02', label: 'Watch & Calls' },
-                { step: '03', label: 'Live Games' },
-              ].map(item => (
-                <div key={item.step} className="goszip-home-subbox rounded-xl px-3 py-2">
-                  <span className="gz-accent-text block text-[9px] font-bold tracking-wider">{item.step}</span>
-                  <span className="mt-0.5 block truncate text-[11px] font-semibold">{item.label}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Compact Animated Workspace Preview */}
-          <div className="goszip-hero-art relative mx-auto flex w-full max-w-[420px] items-center justify-center">
-            <div className="goszip-chat-preview goszip-parallax-card w-full">
-              <div className="flex items-center justify-between border-b border-[var(--glass-border)] px-4 py-2.5">
-                <div className="flex items-center gap-2.5">
-                  <span className="goszip-room-icon">
-                    <MessageCircle className="h-4 w-4" />
-                  </span>
-                  <div>
-                    <span className="block text-xs font-semibold">Lounge</span>
-                    <span className="goszip-home-subtle block text-[10px]">Public room</span>
-                  </div>
-                </div>
-                <span className="goszip-home-pill rounded-full px-2.5 py-0.5 text-[10px] font-semibold">18 online</span>
-              </div>
-
-              <div className="space-y-3 p-4">
-                <div className="flex items-start gap-2.5">
-                  <i className="goszip-mini-avatar mt-0.5 h-7 w-7">R</i>
-                  <div className="min-w-0 flex-1">
-                    <span className="goszip-demo-name">Riya · 11:42 PM</span>
-                    <div className="goszip-demo-bubble !max-w-full">
-                      <p>Watch party is live — UNO right after!</p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-2.5">
-                  <i className="goszip-mini-avatar goszip-mini-blue mt-0.5 h-7 w-7">
-                    <Zap className="h-3.5 w-3.5" />
-                  </i>
-                  <div className="min-w-0 flex-1">
-                    <span className="goszip-demo-name flex items-center gap-1">
-                      <Zap className="h-2.5 w-2.5" /> Anonymous
-                    </span>
-                    <div className="goszip-demo-bubble goszip-demo-mine !max-w-full">
-                      <p>Clean vibe, zero clutter.</p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="composer-anonymous-lightning flex items-center gap-2 rounded-xl border px-3 py-2">
-                  <Zap className="gz-accent-text h-3.5 w-3.5 shrink-0" />
-                  <span className="text-[11px] font-medium">Confession mode</span>
-                  <span className="goszip-demo-send ml-auto">
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Compact Capabilities Grid */}
-      <section className="relative z-[1] mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
-        <div className="goszip-section-rule !mb-5" />
-        <div className="goszip-reveal mb-4 flex flex-wrap items-end justify-between gap-2">
-          <div>
-            <div className="goszip-section-kicker">
-              <Radio className="h-3.5 w-3.5" /> Live Studio &amp; Chat
-            </div>
-            <h2 className="goszip-display-heading mt-1.5 text-[clamp(1.35rem,2.6vw,1.9rem)] font-medium leading-tight tracking-[-.03em]">
-              Everything you need, ready in one tap.
-            </h2>
-          </div>
-          <Link href="/live" className="goszip-home-pill rounded-full px-3 py-1 text-[11px] font-semibold">
-            Explore Live Studio →
           </Link>
-        </div>
 
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {[
-            {
-              icon: Tv,
-              title: 'Watch Parties',
-              desc: 'Synced YouTube playback, screen share, and floating reactions.',
-              href: '/live?mode=watch',
-            },
-            {
-              icon: Video,
-              title: 'Video, Voice & Board',
-              desc: 'Live rooms with multi-ratio cams and a shared drawing canvas.',
-              href: '/live?mode=video',
-            },
-            {
-              icon: Gamepad2,
-              title: 'Multiplayer Games',
-              desc: 'Full UNO, Ludo, Snakes & Ladders, Space Duel, plus Scribble.',
-              href: '/live?mode=uno',
-            },
-            {
-              icon: Zap,
-              title: 'Anonymous Mode',
-              desc: 'Flip on lightning mode to send anonymous confessions in any room.',
-            },
-            {
-              icon: EyeOff,
-              title: 'View-Once Media',
-              desc: 'Share protected 10-second photos that vanish right after closing.',
-            },
-            {
-              icon: AudioLines,
-              title: 'Voice, GIFs & Paste',
-              desc: 'Inline voice notes, GIPHY search, and instant clipboard paste.',
-            },
-          ].map((item, index) => {
-            const Icon = item.icon;
-            return (
-              <div
-                key={item.title}
-                className="goszip-reveal goszip-feature-card flex items-start gap-3 p-4"
-                style={{ transitionDelay: `${index * 45}ms` }}
-              >
-                <span className="goszip-feature-icon shrink-0">
-                  <Icon className="h-4 w-4" />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="!mt-0 text-sm font-semibold">{item.title}</h3>
-                    {item.href && (
-                      <Link href={item.href} className="gz-accent-text shrink-0 text-[10px] font-semibold hover:underline">
-                        Open
-                      </Link>
-                    )}
+          <nav className="flex items-center gap-4 sm:gap-6">
+            <a
+              href="#spaces"
+              className="goszip-home-navlink hidden text-[13px] font-medium sm:inline"
+            >
+              Spaces
+            </a>
+            <Link
+              href="/live"
+              className="goszip-home-navlink hidden text-[13px] font-medium sm:inline"
+            >
+              Live Arena
+            </Link>
+            <ThemeToggleButton compact />
+            <button
+              type="button"
+              onClick={onEnter}
+              onMouseEnter={onPreload}
+              onFocus={onPreload}
+              onTouchStart={onPreload}
+              className="goszip-home-nav-cta"
+            >
+              <span>Open Chat</span>
+              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </nav>
+        </div>
+      </header>
+
+      <main className="relative z-10">
+        {/* Hero */}
+        <section className="goszip-hero-stage border-b border-[var(--glass-border)]">
+          <canvas ref={canvasRef} aria-hidden="true" className="goszip-home-particles" />
+          <div aria-hidden="true" className="goszip-hero-grid" />
+
+          <div className="relative z-10 mx-auto grid max-w-[1160px] items-center gap-10 px-5 py-12 sm:px-8 sm:py-16 lg:grid-cols-12 lg:gap-12 lg:py-20">
+            <div className="goszip-hero-copy lg:col-span-6">
+              <p className="goszip-eyebrow mb-4">
+                <span className="goszip-live-dot" aria-hidden="true" />
+                Ephemeral rooms · Live hangout
+              </p>
+
+              <h1 className="goszip-display-heading text-[clamp(2.45rem,5.2vw,4.15rem)] leading-[1.01] font-semibold tracking-[-0.032em] text-[var(--text-primary)]">
+                Talk freely.
+                <br />
+                Hang out <span className="goszip-title-accent">live.</span>
+              </h1>
+
+              <p className="mt-4 max-w-[44ch] text-[15px] leading-[1.6] text-[var(--text-secondary)]">
+                Fast group lounges, private invite rooms, anonymous confessions, view-once drops,
+                and real-time watch &amp; game sessions — built to stay light.
+              </p>
+
+              <div className="mt-7 flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={onEnter}
+                  onMouseEnter={onPreload}
+                  onFocus={onPreload}
+                  onTouchStart={onPreload}
+                  className="goszip-primary-cta"
+                >
+                  <span>Enter Chatroom</span>
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </button>
+                <Link href="/live" className="goszip-secondary-cta">
+                  <Tv className="h-4 w-4 text-[var(--accent-text)]" aria-hidden="true" />
+                  <span>Open Live Arena</span>
+                </Link>
+              </div>
+
+              <dl className="mt-9 grid grid-cols-3 gap-4 border-t border-[var(--glass-border)] pt-5">
+                <div>
+                  <dt className="text-[11px] font-medium text-[var(--text-muted)]">Rooms &amp; DMs</dt>
+                  <dd className="mt-1 text-[13px] font-semibold text-[var(--text-primary)]">
+                    Auto-expiring
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-[11px] font-medium text-[var(--text-muted)]">Live Arena</dt>
+                  <dd className="mt-1 text-[13px] font-semibold text-[var(--text-primary)]">
+                    Zero DB trace
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-[11px] font-medium text-[var(--text-muted)]">Built-in Play</dt>
+                  <dd className="mt-1 text-[13px] font-semibold text-[var(--text-primary)]">
+                    UNO · Ludo · Scribble
+                  </dd>
+                </div>
+              </dl>
+            </div>
+
+            {/* Product Specimen */}
+            <div className="goszip-hero-art lg:col-span-6">
+              <div className="goszip-chat-preview" aria-label="GosZip workspace preview">
+                {/* Window Top Bar */}
+                <div className="flex items-center justify-between gap-3 border-b border-[var(--glass-border)] bg-[var(--surface-secondary)] px-4 py-2.5">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--accent)]" />
+                    <span className="truncate text-[12.5px] font-semibold text-[var(--text-primary)]">
+                      #lounge
+                    </span>
+                    <span className="text-[11px] text-[var(--text-muted)]">14 active</span>
                   </div>
-                  <p className="mt-1 text-xs leading-5 text-[var(--text-secondary)]">{item.desc}</p>
+                  <span className="rounded-[6px] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2 py-0.5 text-[10px] font-semibold text-[var(--accent-text)]">
+                    Live Sync
+                  </span>
+                </div>
+
+                {/* Thread Body */}
+                <div className="space-y-3.5 p-4 sm:p-5">
+                  <div className="flex items-start gap-2.5">
+                    <span className="goszip-mini-avatar" aria-hidden="true">M</span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-baseline gap-2">
+                        <span className="text-[11.5px] font-semibold text-[var(--text-primary)]">
+                          Maya
+                        </span>
+                        <span className="text-[10px] text-[var(--text-muted)]">2m</span>
+                      </div>
+                      <div className="mt-1 rounded-[10px] border border-[var(--glass-border)] bg-[var(--surface-secondary)] px-3 py-2 text-[12px] leading-relaxed text-[var(--text-secondary)]">
+                        Queued our late-night playlist in Live Arena + spun up an 8-player UNO table.
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-start gap-2.5">
+                    <span className="goszip-mini-avatar goszip-mini-blue" aria-hidden="true">?</span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-baseline gap-2">
+                        <span className="text-[11.5px] font-semibold text-[var(--text-primary)]">
+                          Anonymous
+                        </span>
+                        <span className="rounded-[5px] border border-[var(--glass-border)] bg-[var(--surface-secondary)] px-1.5 py-0.5 text-[9.5px] font-medium text-[var(--text-muted)]">
+                          Confession
+                        </span>
+                      </div>
+                      <div className="mt-1 rounded-[10px] border border-[var(--glass-border)] bg-[var(--surface-secondary)] px-3 py-2 text-[12px] leading-relaxed text-[var(--text-secondary)]">
+                        Honestly these late night whiteboard sessions beat every group call app.
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Outgoing View-Once + Live Invite */}
+                  <div className="flex justify-end">
+                    <div className="max-w-[82%] space-y-1.5">
+                      <div className="flex items-center justify-end gap-2 rounded-[10px] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 py-2 text-[12px] font-medium text-[var(--text-primary)]">
+                        <EyeOff className="h-3.5 w-3.5 shrink-0 text-[var(--accent-text)]" />
+                        <span>View-once snapshot (10s)</span>
+                      </div>
+                      <p className="text-right text-[10px] text-[var(--text-muted)]">
+                        Seen · expires automatically
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Attached Composer Bar */}
+                <div className="flex items-center gap-2 border-t border-[var(--glass-border)] bg-[var(--surface-secondary)] px-3.5 py-2.5">
+                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-[7px] border border-[var(--glass-border)] bg-[var(--surface-primary)] text-[var(--text-secondary)]">
+                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                  </span>
+                  <span className="flex-1 truncate text-[12px] text-[var(--text-muted)]">
+                    Message #lounge or drop a game…
+                  </span>
+                  <span className="goszip-demo-send" aria-hidden="true">
+                    <Send className="h-3.5 w-3.5" />
+                  </span>
                 </div>
               </div>
-            );
-          })}
-        </div>
-      </section>
+            </div>
+          </div>
+        </section>
 
-      {/* Compact CTA */}
-      <section className="relative z-[1] mx-auto max-w-6xl px-4 pb-8 pt-2 sm:px-6">
-        <div className="goszip-home-note relative overflow-hidden rounded-2xl p-5 sm:p-6">
-          <div className="relative z-10 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+        {/* Architectural Bento Capabilities */}
+        <section id="spaces" className="mx-auto max-w-[1160px] px-5 py-16 sm:px-8 sm:py-20">
+          <div className="goszip-reveal mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div>
-              <h2 className="goszip-display-heading text-lg font-medium sm:text-xl">Ready to jump in?</h2>
-              <p className="goszip-home-copy mt-0.5 text-xs text-[var(--text-secondary)] sm:text-sm">
-                Sign in or create an account in seconds.
+              <p className="goszip-section-kicker mb-2">Inside GosZip</p>
+              <h2 className="goszip-display-heading text-[clamp(1.75rem,3.4vw,2.55rem)] leading-[1.08] font-semibold tracking-[-0.025em] text-[var(--text-primary)]">
+                Built for rooms, not feeds.
+              </h2>
+            </div>
+            <p className="max-w-[40ch] text-[13.5px] leading-relaxed text-[var(--text-secondary)]">
+              Every space is tuned for live conversation, shared playback, and instant turn-based play.
+            </p>
+          </div>
+
+          <div className="goszip-reveal grid grid-cols-1 gap-px overflow-hidden rounded-[14px] border border-[var(--glass-border)] bg-[var(--glass-border)] md:grid-cols-12">
+            <article className="goszip-bento-cell p-6 md:col-span-7">
+              <div className="flex items-start justify-between gap-3">
+                <span className="goszip-feature-icon">
+                  <Tv className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <Link
+                  href="/live"
+                  className="inline-flex items-center gap-1 rounded-[7px] border border-[var(--glass-border)] bg-[var(--surface-secondary)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-border)] hover:text-[var(--accent-text)]"
+                >
+                  <span>Launch /live</span>
+                  <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
+                </Link>
+              </div>
+              <h3 className="mt-4 text-[16px] font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
+                Live Arena &amp; Collaborative Whiteboards
+              </h3>
+              <p className="mt-2 max-w-[52ch] text-[13px] leading-[1.6] text-[var(--text-secondary)]">
+                Spin up standalone shareable sessions for synchronized Watch Parties, Voice &amp; Video rooms,
+                and real-time canvas Whiteboards with zero persisted message logs.
+              </p>
+            </article>
+
+            <article className="goszip-bento-cell p-6 md:col-span-5">
+              <span className="goszip-feature-icon">
+                <Gamepad2 className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <h3 className="mt-4 text-[16px] font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
+                Multiplayer &amp; In-Chat Games
+              </h3>
+              <p className="mt-2 text-[13px] leading-[1.6] text-[var(--text-secondary)]">
+                Host 2–12 player UNO, Ludo, Snakes &amp; Ladders, Space Duel, and Scribble drawing rooms,
+                or launch instant Blackjack, Bingo, and Checkers straight inside DMs.
+              </p>
+            </article>
+
+            <article className="goszip-bento-cell p-6 md:col-span-4">
+              <span className="goszip-feature-icon">
+                <Shield className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <h3 className="mt-4 text-[15px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
+                Anonymous Confessions
+              </h3>
+              <p className="mt-2 text-[13px] leading-[1.6] text-[var(--text-secondary)]">
+                Toggle anonymous mode inside room threads to speak openly while keeping moderation tools active.
+              </p>
+            </article>
+
+            <article className="goszip-bento-cell p-6 md:col-span-4">
+              <span className="goszip-feature-icon">
+                <Mic className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <h3 className="mt-4 text-[15px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
+                View-Once &amp; Voice Notes
+              </h3>
+              <p className="mt-2 text-[13px] leading-[1.6] text-[var(--text-secondary)]">
+                Paste clipboard images into a 10-second protected viewer or record compact inline voice clips on the fly.
+              </p>
+            </article>
+
+            <article className="goszip-bento-cell p-6 md:col-span-4">
+              <span className="goszip-feature-icon">
+                <MessageSquare className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <h3 className="mt-4 text-[15px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
+                Private Rooms &amp; Direct Chats
+              </h3>
+              <p className="mt-2 text-[13px] leading-[1.6] text-[var(--text-secondary)]">
+                Password-gated rooms with 24-hour passes, `@mentions`, DND controls, and floating DM dock windows.
+              </p>
+            </article>
+          </div>
+        </section>
+
+        {/* Closing Action Band */}
+        <section className="mx-auto max-w-[1160px] px-5 pb-14 sm:px-8">
+          <div className="goszip-reveal flex flex-col items-start justify-between gap-5 rounded-[14px] border border-[var(--glass-border-strong)] bg-[var(--surface-secondary)] px-6 py-7 sm:flex-row sm:items-center sm:px-8">
+            <div>
+              <h2 className="goszip-display-heading text-[clamp(1.4rem,2.6vw,1.9rem)] leading-tight font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
+                Ready when your group is.
+              </h2>
+              <p className="mt-1 text-[13px] text-[var(--text-secondary)]">
+                Step into Lounge or open a shareable live table in one click.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2.5">
-              <Link href="/live?mode=whiteboard" className="goszip-secondary-cta !min-h-[40px]">
-                <PenTool className="h-3.5 w-3.5" /> Whiteboard
-              </Link>
               <button
                 type="button"
                 onClick={onEnter}
                 onMouseEnter={onPreload}
                 onFocus={onPreload}
-                className="goszip-primary-cta !min-h-[40px]"
+                onTouchStart={onPreload}
+                className="goszip-primary-cta"
               >
-                Enter Chatroom <ArrowRight className="h-4 w-4" />
+                <span>Open Chatroom</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </button>
+              <Link href="/live" className="goszip-secondary-cta">
+                <span>Live Arena</span>
+              </Link>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      </main>
 
-      <footer className="goszip-home-footer relative z-[1] mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 border-t border-[var(--glass-border)] px-4 py-5 text-xs text-[var(--text-secondary)] sm:px-6">
-        <span className="flex items-center gap-2 font-medium">
-          <span className="goszip-footer-mark">G</span>
-          GosZip
-        </span>
-        <span>Chat rooms · Watch parties · Live games</span>
+      <footer className="relative z-10 border-t border-[var(--glass-border)] px-5 py-6 sm:px-8">
+        <div className="mx-auto flex max-w-[1160px] flex-wrap items-center justify-between gap-3 text-[12px] text-[var(--text-muted)]">
+          <div className="flex items-center gap-2">
+            <span className="goszip-brand-wordmark text-[15px]">
+              Gos<span className="goszip-brand-zip">Zip</span>
+            </span>
+            <span>· Ephemeral chat, games &amp; live hangout</span>
+          </div>
+          <div className="flex items-center gap-5">
+            <Link href="/chat" className="transition-colors hover:text-[var(--text-primary)]">
+              Chatroom
+            </Link>
+            <Link href="/live" className="transition-colors hover:text-[var(--text-primary)]">
+              Live Arena
+            </Link>
+          </div>
+        </div>
       </footer>
-    </main>
+    </div>
   );
 }

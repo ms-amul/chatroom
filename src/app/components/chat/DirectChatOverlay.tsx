@@ -1,11 +1,12 @@
 'use client';
 
 import type { ReactNode, RefObject } from 'react';
-import { Ban, LoaderCircle, MessageCircle, Minimize2 } from 'lucide-react';
+import { Ban, MessageCircle, Minimize2 } from 'lucide-react';
 import type { ChatroomUser } from '@/app/components/AuthPanel';
 import MemberBadges from '@/app/components/MemberBadges';
 import UserAvatar from '@/app/components/UserAvatar';
 import type { ReplyQuote } from '@/lib/reply';
+import { MessageThreadSkeleton } from './ChatSkeletons';
 import MessageThread, { TypingIndicator } from './MessageThread';
 import { lastSeenLabel, type ChatMessage, type Contact, type LiveMedia, type SharedYouTube } from './types';
 
@@ -154,9 +155,7 @@ export default function DirectChatOverlay({
         <div className="mx-auto flex min-h-full max-w-3xl flex-col">
           <div className="flex flex-1 flex-col justify-end">
             {historyLoading ? (
-              <div className="my-auto flex justify-center">
-                <LoaderCircle className="h-5 w-5 animate-spin text-[var(--gz-accent-3)]" />
-              </div>
+              <MessageThreadSkeleton />
             ) : messages.length === 0 ? (
               <div className="my-auto text-center">
                 <span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] text-[var(--gz-accent-3)]">

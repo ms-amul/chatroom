@@ -1,0 +1,21 @@
+/* Chat Screen Effects (loaded on demand with ScreenEffectOverlay) */
+.effect-rain-drop { position: absolute; top: -3.4rem; animation: effect-rain var(--fx-dur, 2.5s) cubic-bezier(0.25, 0.46, 0.45, 0.94) var(--fx-delay, 0s) both; will-change: transform, opacity; }
+@keyframes effect-rain { 0% { opacity: 0; transform: translate3d(0, -18px, 0) scale(0.5); } 12% { opacity: var(--fx-opacity, 1); } 82% { opacity: calc(var(--fx-opacity, 1) * 0.9); } 100% { opacity: 0; transform: translate3d(var(--fx-drift, 16px), 108vh, 0) rotate(var(--fx-rot, 16deg)) scale(0.86); } }
+.effect-burst-drop { position: absolute; animation: effect-burst 1.38s cubic-bezier(0.16, 0.9, 0.28, 1) var(--fx-delay, 0s) both; will-change: transform, opacity; }
+@keyframes effect-burst { 0% { opacity: 0; transform: translate3d(-50%, -50%, 0) scale(0.2); } 20% { opacity: 1; } 100% { opacity: 0; transform: translate3d(calc(-50% + var(--bx, 60px) * 1.18), calc(-50% + var(--by, -60px) + 40px), 0) scale(0.6) rotate(var(--fx-rot, 20deg)); } }
+.effect-confetti-ribbon { position: absolute; bottom: -1.5rem; border-radius: 2px; animation: effect-confetti var(--fx-dur, 2.5s) cubic-bezier(0.18, 0.82, 0.34, 1) var(--fx-delay, 0s) both; will-change: transform, opacity; }
+@keyframes effect-confetti { 0% { opacity: 0; transform: translate3d(0, 0, 0) scale(0.6); } 16% { opacity: 1; transform: translate3d(var(--cx, 40px), var(--cy, -180px), 0) rotate(calc(var(--fx-rot, 360deg) * 0.4)) scale(1); } 100% { opacity: 0; transform: translate3d(calc(var(--cx, 40px) * 1.05), 14vh, 0) rotate(var(--fx-rot, 360deg)) scale(0.8); } }
+.effect-shock-ring { width: 96px; height: 96px; border-width: 2px; animation: effect-shock-ring 1.05s cubic-bezier(0.14, 0.85, 0.28, 1) both; }
+@keyframes effect-shock-ring { 0% { opacity: 0.9; transform: scale(0.35); } 100% { opacity: 0; transform: scale(4.2); } }
+.effect-shake-frame { animation: effect-shake-frame 360ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both; }
+@keyframes effect-shake-frame { 0%, 100% { transform: translate3d(0,0,0); } 25% { transform: translate3d(-3px,2px,0); } 50% { transform: translate3d(3px,-2px,0); } 75% { transform: translate3d(-2px,-1px,0); } }
+.effect-hero-halo { display: grid; place-items: center; width: 118px; height: 118px; border-radius: 9999px; background: radial-gradient(circle, var(--accent-soft), transparent 68%); animation: effect-hero-halo 1.5s cubic-bezier(0.2, 0.85, 0.25, 1) both; }
+.effect-hero-emoji { font-size: 64px; }
+@keyframes effect-hero-halo { 0% { opacity: 0; transform: scale(0.28); } 22% { opacity: 1; transform: scale(1.14); } 100% { opacity: 0; transform: scale(1.2) translate3d(0, -32px, 0); } }
+.effect-love-aura { background: radial-gradient(circle at 50% 42%, rgba(244, 114, 182, 0.28), rgba(225, 29, 72, 0.12) 48%, transparent 78%); animation: effect-aura-fade 3.1s ease-out both; }
+.effect-angry-aura { background: radial-gradient(circle at 50% 48%, rgba(239, 68, 68, 0.34), rgba(185, 28, 28, 0.16) 46%, transparent 78%); animation: effect-aura-fade 2.8s ease-out both; }
+.effect-sad-aura { background: radial-gradient(circle at 50% 35%, rgba(56, 189, 248, 0.22), rgba(30, 58, 138, 0.24) 52%, transparent 82%); animation: effect-aura-fade 3.1s ease-out both; }
+.effect-confetti-aura { background: radial-gradient(circle at 50% 45%, var(--accent-soft-2), transparent 72%); animation: effect-aura-fade 3.1s ease-out both; }
+.effect-warm-aura { background: radial-gradient(circle at 50% 45%, rgba(249, 115, 22, 0.26), transparent 74%); animation: effect-aura-fade 3s ease-out both; }
+.effect-cool-aura { background: radial-gradient(circle at 50% 45%, rgba(56, 189, 248, 0.26), transparent 74%); animation: effect-aura-fade 3s ease-out both; }
+@keyframes effect-aura-fade { 0% { opacity: 0; } 20% { opacity: 1; } 100% { opacity: 0; } }

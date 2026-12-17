@@ -256,6 +256,8 @@ export function createInitialLiveUno(
 }
 
 export interface LiveLudoState {
+  matchId?: string;
+  rev?: number;
   started: boolean;
   playerOrder: string[];
   playerNames: Record<string, string>;
@@ -280,6 +282,8 @@ export function createInitialLiveLudo(players: Array<{ userId: string; username:
     tokens[p.userId] = [-1, -1, -1, -1];
   }
   return {
+    matchId: `ludo-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    rev: 1,
     started: order.length >= 2,
     playerOrder: order,
     playerNames: names,
@@ -296,6 +300,8 @@ export function createInitialLiveLudo(players: Array<{ userId: string; username:
 }
 
 export interface LiveSnakesState {
+  matchId?: string;
+  rev?: number;
   started: boolean;
   playerOrder: string[];
   playerNames: Record<string, string>;
@@ -319,6 +325,8 @@ export function createInitialLiveSnakes(players: Array<{ userId: string; usernam
     positions[p.userId] = 1;
   }
   return {
+    matchId: `snakes-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    rev: 1,
     started: order.length >= 2,
     playerOrder: order,
     playerNames: names,

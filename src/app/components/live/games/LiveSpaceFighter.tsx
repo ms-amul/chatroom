@@ -242,6 +242,7 @@ export default function LiveSpaceFighter({
     let rafId = 0;
     let lastBroadcast = 0;
     let lastHudUpdate = 0;
+    let lastSentSig = '';
 
     const tick = () => {
       const me = shipsRef.current.get(currentUserId);
@@ -293,20 +294,27 @@ export default function LiveSpaceFighter({
       }
 
       const now = Date.now();
-      if (me && now - lastBroadcast > 95) {
-        lastBroadcast = now;
-        onEmitAction({
-          kind: 'ship',
-          userId: currentUserId,
-          username: currentUsername,
-          x: Math.round(me.x),
-          y: Math.round(me.y),
-          vx: Number(me.vx.toFixed(2)),
-          vy: Number(me.vy.toFixed(2)),
-          angle: Number(me.angle.toFixed(2)),
-          hp: me.hp,
-          score: me.score,
-        });
+      if (me && now - lastBroadcast > 105) {
+        const rx = Math.round(me.x);
+        const ry = Math.round(me.y);
+        const ra = Number(me.angle.toFixed(2));
+        const sig = `${rx}:${ry}:${ra}:${me.hp}:${me.score}`;
+        if (sig !== lastSentSig) {
+          lastBroadcast = now;
+          lastSentSig = sig;
+          onEmitAction({
+            kind: 'ship',
+            userId: currentUserId,
+            username: currentUsername,
+            x: rx,
+            y: ry,
+            vx: Number(me.vx.toFixed(2)),
+            vy: Number(me.vy.toFixed(2)),
+            angle: ra,
+            hp: me.hp,
+            score: me.score,
+          });
+        }
       }
 
       for (const ast of asteroidsRef.current) {
@@ -482,7 +490,7 @@ export default function LiveSpaceFighter({
         {hud.map(p => (
           <div
             key={p.userId}
-            className="flex items-center gap-1.5 rounded-full border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-2.5 py-1 text-[11px]"
+            className="flex items-center gap-1.5 rounded-[8px] border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-2.5 py-1 text-[11px]"
           >
             <span className="h-2 w-2 rounded-full" style={{ backgroundColor: p.color }} />
             <span className="font-semibold text-[var(--foreground)]">{p.username}</span>
@@ -491,7 +499,7 @@ export default function LiveSpaceFighter({
         ))}
       </div>
 
-      <div className="relative w-full max-w-[640px] overflow-hidden rounded-3xl border border-[var(--gz-accent-border)] bg-[#060812] shadow-2xl">
+      <div className="relative w-full max-w-[640px] overflow-hidden rounded-[12px] border border-[var(--gz-accent-border)] bg-[#060812] shadow-2xl">
         <canvas ref={canvasRef} width={ARENA_W} height={ARENA_H} className="block aspect-[640/420] w-full touch-none" />
       </div>
 
@@ -535,7 +543,7 @@ export default function LiveSpaceFighter({
             onPointerCancel={() => {
               boostRef.current = false;
             }}
-            className="flex h-16 w-16 touch-none flex-col items-center justify-center gap-0.5 rounded-2xl border border-sky-500/45 bg-sky-500/15 text-sky-500 active:scale-95"
+            className="flex h-16 w-16 touch-none flex-col items-center justify-center gap-0.5 rounded-[10px] border border-sky-500/45 bg-sky-500/15 text-sky-500 active:scale-95"
             aria-label="Boost thrusters"
           >
             <Flame className="h-5 w-5" />
@@ -555,7 +563,7 @@ export default function LiveSpaceFighter({
             onPointerCancel={() => {
               firingRef.current = false;
             }}
-            className="ios-send-btn flex h-20 w-20 touch-none flex-col items-center justify-center gap-0.5 rounded-full shadow-xl active:scale-95"
+            className="ios-send-btn flex h-20 w-20 touch-none flex-col items-center justify-center gap-0.5 rounded-[14px] shadow-xl active:scale-95"
             aria-label="Hold to fire plasma laser"
           >
             <Crosshair className="h-6 w-6" />

@@ -1,5 +1,6 @@
 'use client';
 
+import '@/app/styles/games.css';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
@@ -73,8 +74,13 @@ export default function LiveGameWorkspace({
   const httpClientIdRef = useRef<string>('');
   const httpSinceRef = useRef<string>('');
   const httpSeenIdsRef = useRef<Set<string>>(new Set());
+  const socketReadyRef = useRef(false);
   const bubbleCounterRef = useRef(0);
   const prevPeerCountRef = useRef(0);
+
+  useEffect(() => {
+    socketReadyRef.current = Boolean(socket && socket.readyState === WebSocket.OPEN);
+  }, [socket]);
 
   useEffect(() => {
     bindAudioUnlockOnce();
@@ -131,6 +137,32 @@ export default function LiveGameWorkspace({
       );
     }
     setUnoState(cur => {
+      if (!cur || !cur.started || cur.matchId !== next.matchId) return next;
+      const nextRev = next.rev ?? 1;
+      const curRev = cur.rev ?? 1;
+      return nextRev > curRev ? next : cur;
+    });
+  }, []);
+
+  const applyLudoState = useCallback((next: LiveLudoState | null) => {
+    if (!next || !next.started) {
+      setLudoState(null);
+      return;
+    }
+    setLudoState(cur => {
+      if (!cur || !cur.started || cur.matchId !== next.matchId) return next;
+      const nextRev = next.rev ?? 1;
+      const curRev = cur.rev ?? 1;
+      return nextRev > curRev ? next : cur;
+    });
+  }, []);
+
+  const applySnakesState = useCallback((next: LiveSnakesState | null) => {
+    if (!next || !next.started) {
+      setSnakesState(null);
+      return;
+    }
+    setSnakesState(cur => {
       if (!cur || !cur.started || cur.matchId !== next.matchId) return next;
       const nextRev = next.rev ?? 1;
       const curRev = cur.rev ?? 1;
@@ -285,11 +317,9 @@ export default function LiveGameWorkspace({
                   applyUnoState((p.state as LiveUnoState | null) ?? null);
                 }
               } else if (p.gameMode === 'ludo') {
-                const next = (p.state as LiveLudoState | null) ?? null;
-                setLudoState(next && next.started ? next : null);
+                applyLudoState((p.state as LiveLudoState | null) ?? null);
               } else if (p.gameMode === 'snakes') {
-                const next = (p.state as LiveSnakesState | null) ?? null;
-                setSnakesState(next && next.started ? next : null);
+                applySnakesState((p.state as LiveSnakesState | null) ?? null);
               } else if (p.gameMode === 'space' && p.state && typeof p.state === 'object') {
                 const started = Boolean((p.state as { started?: boolean }).started);
                 setSpaceStarted(started);
@@ -317,15 +347,28 @@ export default function LiveGameWorkspace({
       }
     };
 
-    void pollOnce();
-    const pollDelay =
-      gameMode === 'space' ? 220 : socket?.readyState === WebSocket.OPEN ? 900 : 550;
-    const timer = window.setInterval(() => void pollOnce(), pollDelay);
+    let pollTimer = 0;
+    const scheduleLoop = async () => {
+      await pollOnce();
+      if (!active) return;
+      const pollDelay =
+        gameMode === 'space' ? 200 : socketReadyRef.current ? 850 : 480;
+      pollTimer = window.setTimeout(() => void scheduleLoop(), pollDelay);
+    };
+    void scheduleLoop();
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && active) {
+        window.clearTimeout(pollTimer);
+        void scheduleLoop();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisible);
     return () => {
       active = false;
-      window.clearInterval(timer);
+      window.clearTimeout(pollTimer);
+      document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [applyUnoState, gameMode, pushBubble, roomCode, setPeersIfChanged, socket, token, user.id]);
+  }, [applyLudoState, applySnakesState, applyUnoState, gameMode, pushBubble, roomCode, setPeersIfChanged, token, user.id]);
 
   // WebSocket listener when available
   useEffect(() => {
@@ -354,11 +397,9 @@ export default function LiveGameWorkspace({
             applyUnoState((p.state as LiveUnoState | null) ?? null);
           }
         } else if (p.gameMode === 'ludo') {
-          const next = (p.state as LiveLudoState | null) ?? null;
-          setLudoState(next && next.started ? next : null);
+          applyLudoState((p.state as LiveLudoState | null) ?? null);
         } else if (p.gameMode === 'snakes') {
-          const next = (p.state as LiveSnakesState | null) ?? null;
-          setSnakesState(next && next.started ? next : null);
+          applySnakesState((p.state as LiveSnakesState | null) ?? null);
         } else if (p.gameMode === 'space' && p.state && typeof p.state === 'object') {
           const started = Boolean((p.state as { started?: boolean }).started);
           setSpaceStarted(started);
@@ -387,7 +428,7 @@ export default function LiveGameWorkspace({
     return () => {
       socket.removeEventListener('message', onMessage);
     };
-  }, [applyUnoState, pushBubble, roomCode, setPeersIfChanged, socket, user.id]);
+  }, [applyLudoState, applySnakesState, applyUnoState, pushBubble, roomCode, setPeersIfChanged, socket, user.id]);
 
   const sendBubble = (text: string, emoji?: string) => {
     const clean = text.trim();
@@ -489,7 +530,7 @@ export default function LiveGameWorkspace({
         {bubbles.map(b => (
           <div
             key={b.id}
-            className="live-ephemeral-bubble ios-glass-pill rounded-2xl border-[var(--accent-border)] px-3 py-1.5 text-xs text-[var(--text-primary)]"
+            className="live-ephemeral-bubble ios-glass-pill rounded-[10px] border-[var(--accent-border)] px-3 py-1.5 text-xs text-[var(--text-primary)]"
           >
             <span className="mr-1.5 text-[10px] font-semibold text-[var(--gz-accent-3)]">{b.senderUsername}:</span>
             <span>{b.text}</span>
@@ -604,7 +645,7 @@ export default function LiveGameWorkspace({
       )}
 
       {/* Bottom Ephemeral Bubble Bar + Gear */}
-      <footer className="chat-footer-dock flex items-center gap-2 border-t border-[var(--glass-border)] px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2.5 sm:pb-2.5">
+      <footer className="chat-footer-dock flex items-center gap-2 px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2.5 sm:pb-2.5">
         <button
           type="button"
           onClick={() => setGearOpen(o => !o)}
