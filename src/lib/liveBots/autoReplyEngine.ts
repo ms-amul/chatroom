@@ -15,6 +15,8 @@ export interface ReplyOptions {
   allowAdult?: boolean;
   /** Keeps repeat tracking separate per chat. */
   chatId?: string;
+  /** Number of consecutive greeting-only messages in this conversation. */
+  consecutiveGreetings?: number;
 }
 
 // \b fails on Devanagari, so use Unicode-aware boundaries.
@@ -23,6 +25,19 @@ const words = (source: string) =>
 
 const r = (en: string[], hinglish: string[], hi: string[]): Replies => ({ en, hinglish, hi });
 const ADULT_REPLY_INTENT = words("sext(?:ing)?|send (?:me )?(?:nudes?|pics?)|share (?:your )?(?:nudes?|naked pics?)|nude pics?|horny|kiss(?: me| you)?|make out|touch me|come closer|want you|miss your touch|turn me on|dirty talk|nangi photo|nanga photo|paas aao|kiss karo|chumna|चूमो|चूमना|पास आओ|न्यूड फोटो|नंगी फोटो भेजो|नंगा फोटो भेजो");
+const GREETING_ONLY = /^(?:(?:hi+|he+y+|hello+|hiya|yo+|sup|what(?:'|’)s up|namaste|namaskar|salaam|salam|नमस्ते|नमस्कार|सलाम|हाय|हेलो)[!.,?…\s]*)+$/iu;
+const REPEATED_GREETING_REPLIES: Record<2 | 3, Replies> = {
+  2: r(
+    ['Hi again 😅, what’s up?', 'Okay, I heard you 😄 what’s going on?', 'You said hi, I’m here 😅 what’s up?'],
+    ['Arre, sun liya 😅 ab batao kya scene?', 'Itni baar hi? 😄 bolo na, kya hua?', 'Haan ji, yahin hoon 😅 kuch kehna tha?'],
+    ['अरे, सुन लिया 😅 अब बताइए क्या हुआ?', 'इतनी बार hi? 😄 कुछ बताइए भी।', 'हाँ जी, यहीं हूँ 😅 कुछ कहना था?'],
+  ),
+  3: r(
+    ['Okay, okay 😅 tell me something new?', 'You’ve got my attention 😄 what did you wanna say?', 'Third hi 😅 now I’m curious, what’s up?'],
+    ['Achha baba, hi 😅 ab kuch aur bhi bolo?', 'Okay okay, thoda irritate kar rahe ho 😅 kya hua?', 'Teesri baar hi 😅 ab toh batao na.'],
+    ['अच्छा बाबा, hi 😅 अब कुछ और भी बताइए?', 'ठीक है, अब तो थोड़ा चिढ़ा रहे हैं 😅 क्या हुआ?', 'तीसरी बार hi 😅 अब तो बताइए।'],
+  ),
+};
 
 // Order matters: safety first, specific before generic.
 const RULES: readonly ReplyRule[] = [
@@ -187,10 +202,23 @@ const detectLang = (text: string): Lang =>
 const MAX_CHATS = 1000;
 const lastReply = new Map<string, string>();
 
+function chooseReply(pool: readonly string[], key: string) {
+  const previous = lastReply.get(key);
+  const choices = pool.length > 1 ? pool.filter(reply => reply !== previous) : pool;
+  const reply = choices[Math.floor(Math.random() * choices.length)];
+  if (lastReply.size >= MAX_CHATS && !lastReply.has(key)) lastReply.clear();
+  lastReply.set(key, reply);
+  return reply;
+}
+
 export type LiveBotAutoReplyEngine = (message: string, options?: ReplyOptions) => string | null;
 
 export function hasAdultReplyIntent(message: string) {
   return ADULT_REPLY_INTENT.test(message);
+}
+
+export function isGreetingOnly(message: string) {
+  return GREETING_ONLY.test(message.trim());
 }
 
 export const generateLiveBotAutoReply: LiveBotAutoReplyEngine = (message, options = {}) => {
@@ -205,12 +233,14 @@ export const generateLiveBotAutoReply: LiveBotAutoReplyEngine = (message, option
   if (!rule) return null;
 
   const pool = rule.replies[detectLang(text)];
+  if (rule.id === 'greet' && options.consecutiveGreetings && options.consecutiveGreetings >= 4) {
+    return null;
+  }
+  if (rule.id === 'greet' && (options.consecutiveGreetings === 2 || options.consecutiveGreetings === 3)) {
+    const repeatedPool = REPEATED_GREETING_REPLIES[options.consecutiveGreetings][detectLang(text)];
+    const repeatedKey = `${options.chatId ?? 'default'}:greet:${options.consecutiveGreetings}`;
+    return chooseReply(repeatedPool, repeatedKey);
+  }
   const key = `${options.chatId ?? 'default'}:${rule.id}`;
-  const previous = lastReply.get(key);
-  const choices = pool.length > 1 ? pool.filter(reply => reply !== previous) : pool;
-  const reply = choices[Math.floor(Math.random() * choices.length)];
-
-  if (lastReply.size >= MAX_CHATS && !lastReply.has(key)) lastReply.clear();
-  lastReply.set(key, reply);
-  return reply;
+  return chooseReply(pool, key);
 };

@@ -2,7 +2,12 @@ import ChatMessage from '@/models/ChatMessage';
 import LiveBot from '@/models/LiveBot';
 import User from '@/models/User';
 import { computeAge } from '@/lib/profile';
-import { generateLiveBotAutoReply, hasAdultReplyIntent, type LiveBotAutoReplyEngine } from '@/lib/liveBots/autoReplyEngine';
+import {
+  generateLiveBotAutoReply,
+  hasAdultReplyIntent,
+  isGreetingOnly,
+  type LiveBotAutoReplyEngine,
+} from '@/lib/liveBots/autoReplyEngine';
 
 export type LiveBotAvailability = 'always' | 'duration' | 'daily';
 
@@ -47,6 +52,34 @@ export function getLiveBotAutoReply(message: string) {
   return generateLiveBotAutoReply(message);
 }
 
+async function getConsecutiveGreetingCount(botUserId: string, recipientId: string) {
+  const expiresAt = { $gt: new Date() };
+  const [recipientMessages, botMessages] = await Promise.all([
+    ChatMessage.find({ senderId: recipientId, recipientId: botUserId, expiresAt, text: { $ne: '' } })
+      .select('_id senderId text sentAt')
+      .sort({ sentAt: -1, _id: -1 })
+      .limit(12)
+      .lean(),
+    ChatMessage.find({ senderId: botUserId, recipientId, expiresAt, text: { $ne: '' } })
+      .select('_id senderId text sentAt')
+      .sort({ sentAt: -1, _id: -1 })
+      .limit(12)
+      .lean(),
+  ]);
+  const recentMessages = [...recipientMessages, ...botMessages]
+    .sort((a, b) => b.sentAt.getTime() - a.sentAt.getTime() || b._id.toString().localeCompare(a._id.toString()));
+
+  let count = 0;
+  for (const recent of recentMessages) {
+    if (recent.senderId.toString() === recipientId) {
+      if (!isGreetingOnly(recent.text)) break;
+      count = Math.min(4, count + 1);
+      if (count === 4) break;
+    }
+  }
+  return count;
+}
+
 export async function createLiveBotAutoReply({
   botUserId,
   botUsername,
@@ -77,17 +110,20 @@ export async function createLiveBotAutoReply({
     // ) return null;
     text = engine(message, { allowAdult: true, chatId: `${botUserId}:${recipientId}` });
   } else {
-    text = engine(message);
-    if (!text) return null;
-  }
-  if (!text) return null;
-
-  if (!adultIntent) {
     const botConfig = await LiveBot.findOne({ userId: botUserId })
       .select('autoReplyEnabled availability onlineUntil dailyStart dailyEnd timezone')
       .lean();
     if (!botConfig?.autoReplyEnabled || !isLiveBotOnline(botConfig)) return null;
+    const consecutiveGreetings = isGreetingOnly(message)
+      ? await getConsecutiveGreetingCount(botUserId, recipientId)
+      : undefined;
+    text = engine(message, {
+      chatId: `${botUserId}:${recipientId}`,
+      ...(consecutiveGreetings === undefined ? {} : { consecutiveGreetings }),
+    });
+    if (!text) return null;
   }
+  if (!text) return null;
 
   await new Promise(resolve => setTimeout(resolve, 900 + Math.floor(Math.random() * 1400)));
 
