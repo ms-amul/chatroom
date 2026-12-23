@@ -778,7 +778,7 @@ Include:
 - Filters.
 - Account profiles.
 - A clear Guest label for temporary profiles, with their recorded IP/location and network details available to authorized administrators through profile details.
-- Make adult bot replies an explicit, private opt-in. Enable it only for accounts whose saved birth date indicates age 18+, explain that only female Live Bots are eligible, and ensure the bot replies only after the member initiates an adult topic.
+- Keep adult-reply eligibility out of profile settings. Enforce age 18+, female-bot eligibility, enabled bot replies, and the saved availability schedule on the server; only respond after the member initiates an adult topic.
 - Account status.
 - Roles.
 - Restrictions.

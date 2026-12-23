@@ -15,7 +15,6 @@ const profileSchema = z.object({
   gender: genderSchema.optional(),
   status: statusSchema.optional(),
   dateOfBirth: z.union([dateOfBirthSchema, z.literal(''), z.null()]).optional(),
-  allowAdultBotReplies: z.boolean().optional(),
 });
 
 export async function GET(request: NextRequest) {
@@ -23,7 +22,7 @@ export async function GET(request: NextRequest) {
     const current = await getRequestUser(request);
     if (!current) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     await connectDB();
-    const user = await User.findById(current._id).select('username role profileImage gender status badges dateOfBirth allowAdultBotReplies');
+    const user = await User.findById(current._id).select('username role profileImage gender status badges dateOfBirth');
     if (!user) return NextResponse.json({ error: 'Account not found.' }, { status: 404 });
     return NextResponse.json({
       success: true,
@@ -32,7 +31,6 @@ export async function GET(request: NextRequest) {
         profileImage: user.profileImage || '', gender: user.gender || '', status: user.status || 'free', badges: user.badges || [],
         age: computeAge(user.dateOfBirth),
         dateOfBirth: dateOnly(user.dateOfBirth),
-        allowAdultBotReplies: Boolean(user.allowAdultBotReplies),
       }
     });
   } catch {
@@ -57,31 +55,15 @@ export async function PATCH(request: NextRequest) {
       updates.username = username;
       updates.usernameLower = username.toLowerCase();
     }
-    if (parsed.data.allowAdultBotReplies === true) {
-      await connectDB();
-      const currentProfile = await User.findById(current._id).select('dateOfBirth');
-      const effectiveDateOfBirth = parsed.data.dateOfBirth === undefined
-        ? currentProfile?.dateOfBirth
-        : parsed.data.dateOfBirth || null;
-      if ((computeAge(effectiveDateOfBirth) ?? 0) < 18) {
-        return NextResponse.json({ error: 'Set a birth date showing you are 18 or older before enabling adult bot replies.' }, { status: 403 });
-      }
-      updates.allowAdultBotReplies = true;
-    } else if (parsed.data.allowAdultBotReplies === false) {
-      updates.allowAdultBotReplies = false;
-    }
     if (parsed.data.profileImage !== undefined) updates.profileImage = parsed.data.profileImage;
     if (parsed.data.gender !== undefined) updates.gender = parsed.data.gender;
     if (parsed.data.status !== undefined) updates.status = parsed.data.status;
     if (parsed.data.dateOfBirth !== undefined) {
       updates.dateOfBirth = parsed.data.dateOfBirth ? new Date(parsed.data.dateOfBirth + 'T00:00:00.000Z') : null;
-      if ((computeAge(parsed.data.dateOfBirth) ?? 0) < 18 && parsed.data.allowAdultBotReplies !== true) {
-        updates.allowAdultBotReplies = false;
-      }
     }
     await connectDB();
     const user = await User.findByIdAndUpdate(current._id, { $set: updates }, { new: true })
-      .select('username role profileImage gender status badges dateOfBirth allowAdultBotReplies');
+      .select('username role profileImage gender status badges dateOfBirth');
     if (!user) return NextResponse.json({ error: 'Account not found.' }, { status: 404 });
     if (parsed.data.status !== undefined || parsed.data.username !== undefined || parsed.data.profileImage !== undefined || parsed.data.gender !== undefined) {
       invalidateRosterCache();
@@ -96,7 +78,6 @@ export async function PATCH(request: NextRequest) {
         profileImage: user.profileImage || '', gender: user.gender || '', status: user.status || 'free', badges: user.badges || [],
         age: computeAge(user.dateOfBirth),
         dateOfBirth: dateOnly(user.dateOfBirth),
-        allowAdultBotReplies: Boolean(user.allowAdultBotReplies),
       }
     });
   } catch {

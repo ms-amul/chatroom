@@ -203,7 +203,6 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
   const [genderDraft, setGenderDraft] = useState<UserGender | ''>('');
   const [statusDraft, setStatusDraft] = useState<UserStatus>('free');
   const [birthDateDraft, setBirthDateDraft] = useState('');
-  const [allowAdultBotRepliesDraft, setAllowAdultBotRepliesDraft] = useState(false);
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileSaved, setProfileSaved] = useState(false);
   const [impersonatingBot, setImpersonatingBot] = useState(false);
@@ -2138,7 +2137,6 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       setGenderDraft((details.gender as UserGender) || '');
       setStatusDraft(details.status || 'free');
       setBirthDateDraft(details.dateOfBirth || '');
-      setAllowAdultBotRepliesDraft(Boolean(details.allowAdultBotReplies));
     } catch (error) {
       setProfileError(error instanceof Error ? error.message : 'Unable to load profile.');
     } finally {
@@ -2245,7 +2243,6 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
           gender: genderDraft,
           status: statusDraft,
           dateOfBirth: birthDateDraft || null,
-          allowAdultBotReplies: allowAdultBotRepliesDraft,
         }),
       });
       const data = await response.json();
@@ -3878,8 +3875,6 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
           onStatusDraftChange={setStatusDraft}
           birthDateDraft={birthDateDraft}
           onBirthDateDraftChange={setBirthDateDraft}
-          allowAdultBotRepliesDraft={allowAdultBotRepliesDraft}
-          onAllowAdultBotRepliesDraftChange={setAllowAdultBotRepliesDraft}
           notifPermission={notifPermission}
           notifPromptNote={notifPromptNote}
           onPushNotificationsClick={() => void handlePushNotificationsClick()}

@@ -11,7 +11,6 @@ const ChatroomUserSchema = new mongoose.Schema({
   gender: { type: String, enum: ['male', 'female', 'trans', 'other', ''], default: '' },
   status: { type: String, enum: ['free', 'offline', 'dnd'], default: 'free' },
   dateOfBirth: { type: Date, default: null },
-  allowAdultBotReplies: { type: Boolean, default: false },
   badges: { type: [String], enum: ['commander', 'queen', 'verified', 'vip', 'top_contributor', 'mentor', 'early_member'], default: [] },
   lastIp: { type: String, default: '', select: false },
   lastIpLocation: {

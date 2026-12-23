@@ -93,8 +93,6 @@ interface ProfileModalProps {
   onStatusDraftChange: (value: UserStatus) => void;
   birthDateDraft: string;
   onBirthDateDraftChange: (value: string) => void;
-  allowAdultBotRepliesDraft: boolean;
-  onAllowAdultBotRepliesDraftChange: (value: boolean) => void;
   notifPermission: 'default' | 'granted' | 'denied' | 'unsupported';
   notifPromptNote: string;
   onPushNotificationsClick: () => void;
@@ -128,8 +126,6 @@ export default function ProfileModal({
   onStatusDraftChange,
   birthDateDraft,
   onBirthDateDraftChange,
-  allowAdultBotRepliesDraft,
-  onAllowAdultBotRepliesDraftChange,
   notifPermission,
   notifPromptNote,
   onPushNotificationsClick,
@@ -445,20 +441,6 @@ export default function ProfileModal({
                         />
                         <span className="mt-1.5 block text-[10px] leading-4 text-[var(--text-muted)]">
                           Only month and day show on the Lounge birthday wall. Your birth year stays private.
-                        </span>
-                      </label>
-                      <label className="mt-3 flex items-start gap-2.5 rounded-xl border border-[var(--glass-border)] bg-[var(--surface-primary)] p-3">
-                        <input
-                          type="checkbox"
-                          checked={allowAdultBotRepliesDraft}
-                          disabled={(profileDetails.age ?? 0) < 18}
-                          onChange={event => onAllowAdultBotRepliesDraftChange(event.target.checked)}
-                          className="mt-0.5 accent-[var(--accent)] disabled:opacity-50"
-                        />
-                        <span className="text-[10px] leading-4 text-[var(--text-secondary)]">
-                          <span className="block font-semibold text-[var(--text-primary)]">Allow adult replies from female Live Bots</span>
-                          Replies are limited to adult-topic messages you start. Enable only if you are 18 or older.
-                          {(profileDetails.age ?? 0) < 18 && <span className="block text-[var(--text-muted)]">A saved birth date showing age 18+ is required.</span>}
                         </span>
                       </label>
                     </section>
