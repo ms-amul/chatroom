@@ -53,6 +53,15 @@ interface AdminUser {
   dateOfBirth?: string | null;
 }
 
+interface InactiveGuest {
+  id: string;
+  username: string;
+  createdAt: string;
+  lastActive: string | null;
+  profileImage?: string;
+  gender?: string;
+}
+
 interface AdminStats {
   users: number;
   activeUsers: number;
@@ -96,7 +105,7 @@ interface AdminStorage {
   }>;
 }
 
-type AdminTab = 'overview' | 'games' | 'livebots' | 'moderation' | 'accounts';
+type AdminTab = 'overview' | 'games' | 'livebots' | 'guests' | 'moderation' | 'accounts';
 
 function formatStorageSize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
@@ -228,6 +237,10 @@ export default function AdminPage() {
   const [hasOpenedLiveBots, setHasOpenedLiveBots] = useState(false);
   const [liveBotsRevision, setLiveBotsRevision] = useState(0);
   const [users, setUsers] = useState<AdminUser[]>([]);
+  const [inactiveGuests, setInactiveGuests] = useState<InactiveGuest[]>([]);
+  const [inactiveGuestCount, setInactiveGuestCount] = useState(0);
+  const [clearingGuests, setClearingGuests] = useState(false);
+  const [guestNotice, setGuestNotice] = useState('');
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [activity, setActivity] = useState<ActivityDay[]>([]);
   const [locations, setLocations] = useState<CountryCount[]>([]);
@@ -283,6 +296,9 @@ export default function AdminPage() {
   }, [gameSearch, gameSourceFilter, gameStatusFilter, games]);
 
   const loadAdminData = useCallback(async (authToken: string) => {
+    const guestsResponsePromise = fetch('/api/admin/guests', {
+      headers: { Authorization: `Bearer ${authToken}` },
+    });
     const [usersResponse, overviewResponse, storageResponse, gamesResponse] = await Promise.all([
       fetch('/api/admin/users', { headers: { Authorization: `Bearer ${authToken}` } }),
       fetch('/api/admin/overview', { headers: { Authorization: `Bearer ${authToken}` } }),
@@ -295,10 +311,14 @@ export default function AdminPage() {
       storageResponse.json(),
       gamesResponse.json(),
     ]);
-    if (!usersResponse.ok || !overviewResponse.ok) {
-      throw new Error(usersData.error || overviewData.error || 'Unable to load admin panel.');
+    const guestsResponse = await guestsResponsePromise;
+    const guestsData = await guestsResponse.json();
+    if (!usersResponse.ok || !overviewResponse.ok || !guestsResponse.ok) {
+      throw new Error(usersData.error || overviewData.error || guestsData.error || 'Unable to load admin panel.');
     }
     setUsers(usersData.users);
+    setInactiveGuests(guestsData.guests || []);
+    setInactiveGuestCount(guestsData.totalInactive || 0);
     setStats(overviewData.stats);
     setActivity(overviewData.activity || []);
     setLocations(overviewData.locations || []);
@@ -432,6 +452,33 @@ export default function AdminPage() {
       setError(requestError instanceof Error ? requestError.message : 'Network error.');
     } finally {
       setBusyId(null);
+    }
+  };
+
+  const clearInactiveGuests = async () => {
+    if (!token || !inactiveGuestCount || clearingGuests) return;
+    if (!window.confirm(`Permanently delete ${inactiveGuestCount} inactive guest account${inactiveGuestCount === 1 ? '' : 's'} and all associated chat data?`)) return;
+
+    setClearingGuests(true);
+    setGuestNotice('');
+    try {
+      const response = await fetch('/api/admin/guests', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.error || 'Unable to clear inactive guests.');
+      const notice = `Deleted ${data.deletedUsers} inactive guest account${data.deletedUsers === 1 ? '' : 's'} and associated chat data.${data.remainingInactive ? ` ${data.remainingInactive} remain; run cleanup again to continue.` : ''}`;
+      setGuestNotice(notice);
+      try {
+        await loadAdminData(token);
+      } catch (refreshError) {
+        setGuestNotice(`${notice} The guest list could not be refreshed: ${refreshError instanceof Error ? refreshError.message : 'unknown error'}`);
+      }
+    } catch (requestError) {
+      setGuestNotice(requestError instanceof Error ? requestError.message : 'Unable to clear inactive guests.');
+    } finally {
+      setClearingGuests(false);
     }
   };
 
@@ -722,6 +769,7 @@ export default function AdminPage() {
             { id: 'overview' as const, label: 'Overview', icon: Activity },
             { id: 'games' as const, label: `Games (${summary?.total ?? games.length})`, icon: Gamepad2 },
             { id: 'livebots' as const, label: 'Live Bots', icon: Bot },
+            { id: 'guests' as const, label: `Guests (${inactiveGuestCount})`, icon: UserRound },
             { id: 'moderation' as const, label: 'Cleanup & Storage', icon: ShieldCheck },
             { id: 'accounts' as const, label: `Accounts (${users.length})`, icon: UserRound },
           ].map(tab => {
@@ -751,6 +799,63 @@ export default function AdminPage() {
           <div className={activeTab === 'livebots' ? 'space-y-4' : 'hidden'} aria-hidden={activeTab !== 'livebots'}>
             <LiveBotsPanel key={liveBotsRevision} token={token || ''} />
           </div>
+        )}
+
+        {activeTab === 'guests' && (
+          <section className="overflow-hidden rounded-[12px] border border-[var(--glass-border)] bg-[var(--surface-primary)]">
+            <div className="flex flex-col gap-3 border-b border-[var(--glass-border)] p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+              <div>
+                <h2 className="text-sm font-semibold">Inactive guest accounts</h2>
+                <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+                  Guests inactive for at least 6 hours. Clearing them also removes their messages, media, and conversation data.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={clearingGuests || inactiveGuestCount === 0}
+                onClick={() => void clearInactiveGuests()}
+                className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-[8px] border border-[var(--danger)]/35 bg-[var(--danger)]/10 px-3 text-xs font-semibold text-[var(--danger)] transition-colors hover:bg-[var(--danger)]/20 disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                {clearingGuests ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+                {clearingGuests ? 'Clearing…' : `Clear inactive (${inactiveGuestCount})`}
+              </button>
+            </div>
+            {guestNotice && (
+              <p role="status" className="border-b border-[var(--glass-border)] px-4 py-2.5 text-xs text-[var(--text-secondary)] sm:px-5">
+                {guestNotice}
+              </p>
+            )}
+            <div className="grid gap-2.5 p-3 sm:grid-cols-2 sm:p-4">
+              {inactiveGuests.length === 0 ? (
+                <p className="col-span-full px-5 py-10 text-center text-sm text-[var(--text-secondary)]">
+                  No inactive guest accounts to clear.
+                </p>
+              ) : (
+                inactiveGuests.map(guest => (
+                  <article key={guest.id} className="flex min-w-0 items-center justify-between gap-3 rounded-[10px] border border-[var(--glass-border)] bg-[var(--surface-secondary)] p-3.5">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <UserAvatar username={guest.username} src={guest.profileImage} gender={guest.gender} size="sm" />
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <p className="truncate text-sm font-semibold text-[var(--text-primary)]">{guest.username}</p>
+                          <span className="rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-1.5 py-0.5 text-[9px] font-semibold text-[var(--accent-text)]">Guest</span>
+                        </div>
+                        <p className="mt-0.5 truncate text-[10px] text-[var(--text-muted)]">
+                          Inactive {timeAgo(guest.lastActive || guest.createdAt)} · Joined {new Date(guest.createdAt).toLocaleDateString()}
+                        </p>
+                      </div>
+                    </div>
+                    <Clock className="h-4 w-4 shrink-0 text-[var(--warning)]" aria-hidden="true" />
+                  </article>
+                ))
+              )}
+              {inactiveGuestCount > inactiveGuests.length && (
+                <p className="col-span-full px-2 text-center text-[10px] text-[var(--text-muted)]">
+                  Showing {inactiveGuests.length} of {inactiveGuestCount} inactive guests. Large backlogs may need another cleanup run.
+                </p>
+              )}
+            </div>
+          </section>
         )}
 
         {/* TAB 1: OVERVIEW */}
