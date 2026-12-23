@@ -79,7 +79,7 @@ export default function DirectChatOverlay({
   dndBlocked = false,
   composer,
 }: DirectChatOverlayProps) {
-  const effectiveOnline = isOnline && selectedContact.status !== 'offline';
+  const effectiveOnline = (isOnline || selectedContact.online === true) && selectedContact.status !== 'offline';
   const isDnd = effectiveOnline && selectedContact.status === 'dnd';
   return (
     <div

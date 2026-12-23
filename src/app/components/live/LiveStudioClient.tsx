@@ -517,12 +517,12 @@ export default function LiveStudioClient({
   }, [contacts, inviteSearch, user?.id]);
 
   const onlineContacts = useMemo(
-    () => filteredContacts.filter(c => onlineIds.has(c.id) && c.status !== 'offline'),
+    () => filteredContacts.filter(c => (onlineIds.has(c.id) || c.online === true) && c.status !== 'offline'),
     [filteredContacts, onlineIds]
   );
 
   const offlineContacts = useMemo(
-    () => filteredContacts.filter(c => !onlineIds.has(c.id) || c.status === 'offline'),
+    () => filteredContacts.filter(c => (!onlineIds.has(c.id) && c.online !== true) || c.status === 'offline'),
     [filteredContacts, onlineIds]
   );
 
