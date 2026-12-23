@@ -38,7 +38,7 @@ const RULES: readonly ReplyRule[] = [
   {
     id: 'adult-intimacy',
     pattern: ADULT_REPLY_INTENT,
-    // adultOnly: true,
+    adultOnly: true,
     replies: r(
       [
         'Mm… I like hearing you say that.',
