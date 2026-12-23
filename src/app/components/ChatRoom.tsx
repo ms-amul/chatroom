@@ -1,7 +1,7 @@
 'use client';
 
 import '@/app/styles/chat.css';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
   FormEvent,
   KeyboardEvent,
@@ -87,6 +87,8 @@ const DeleteChatModal = dynamic(() => import('./chat/ConfirmDialogs').then(m => 
 export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () => void } = {}) {
   const { theme, setTheme } = useThemePreference();
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const requestedBotId = searchParams.get('managedBot');
   const [user, setUser] = useState<ChatroomUser | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [managedBotSession, setManagedBotSession] = useState(false);
@@ -680,7 +682,6 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
 
   useEffect(() => {
     const savedToken = localStorage.getItem('chatroom-token');
-    const requestedBotId = new URLSearchParams(window.location.search).get('managedBot');
     let sessionToken = savedToken;
     let hasManagedToken = false;
     if (requestedBotId) {
@@ -720,7 +721,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
         }
       })
       .finally(() => setSessionLoading(false));
-  }, [onSessionInvalid, router]);
+  }, [onSessionInvalid, requestedBotId, router]);
 
   const { playNotificationSound } = useBackgroundKeepalive({
     user,
@@ -2067,6 +2068,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       }
       sessionStorage.setItem('goszip-managed-bot-token', data.token);
       closeProfileModal();
+      setSessionLoading(true);
       router.push(`/chat?managedBot=${encodeURIComponent(data.userId)}`);
     } catch (error) {
       setProfileError(error instanceof Error ? error.message : 'Unable to open managed profile.');
@@ -3449,16 +3451,18 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
 
       <section className="relative min-w-0 flex-1 flex flex-col">
         {managedBotSession && (
-          <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 py-2 text-xs">
+          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--accent-border)] bg-[var(--accent-soft)] px-2.5 py-1.5 text-[11px]">
             <span className="min-w-0 truncate font-medium text-[var(--text-primary)]">
-              Managing {user?.username} · messages are sent from this profile
+              Managing {user?.username}
             </span>
             <button
               type="button"
               onClick={exitManagedBotSession}
-              className="shrink-0 rounded-[7px] border border-[var(--glass-border)] bg-[var(--surface-primary)] px-2.5 py-1 font-semibold text-[var(--text-primary)]"
+              aria-label="Return to admin"
+              title="Return to admin"
+              className="shrink-0 rounded-md border border-[var(--glass-border)] bg-[var(--surface-primary)] px-2 py-1 text-[10px] font-semibold text-[var(--text-primary)]"
             >
-              Return to admin
+              Admin
             </button>
           </div>
         )}

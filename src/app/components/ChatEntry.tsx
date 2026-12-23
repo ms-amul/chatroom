@@ -1,7 +1,7 @@
 'use client';
 
 import '@/app/styles/auth.css';
-import { startTransition, useCallback, useEffect, useState } from 'react';
+import { Suspense, startTransition, useCallback, useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
@@ -35,7 +35,11 @@ export default function ChatEntry() {
   }
 
   if (mode === 'chat') {
-    return <ChatRoom onSessionInvalid={handleSessionInvalid} />;
+    return (
+      <Suspense fallback={<ChatShellSkeleton />}>
+        <ChatRoom onSessionInvalid={handleSessionInvalid} />
+      </Suspense>
+    );
   }
 
   return (
