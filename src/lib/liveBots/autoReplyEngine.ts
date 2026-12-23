@@ -24,8 +24,48 @@ const words = (source: string) =>
   new RegExp(`(?<![\\p{L}\\p{M}\\p{N}])(?:${source})(?![\\p{L}\\p{M}\\p{N}])`, 'iu');
 
 const r = (en: string[], hinglish: string[], hi: string[]): Replies => ({ en, hinglish, hi });
-const ADULT_REPLY_INTENT = words("sext(?:ing)?|send (?:me )?(?:nudes?|pics?)|share (?:your )?(?:nudes?|naked pics?)|nude pics?|horny|kiss(?: me| you)?|make out|touch me|come closer|want you|miss your touch|turn me on|dirty talk|nangi photo|nanga photo|paas aao|kiss karo|chumna|चूमो|चूमना|पास आओ|न्यूड फोटो|नंगी फोटो भेजो|नंगा फोटो भेजो");
+
+/* ------------------------------------------------------------------ */
+/* Intent patterns                                                     */
+/* ------------------------------------------------------------------ */
+
+// Explicit sexual / erotic intent — the "adult" gate. Broadened to catch
+// Hindi/Hinglish equivalents of teasing, desire, touch, and body talk.
+// Two matchers: strict word-boundary one for clean text, plus a looser one
+// (spaces/punctuation only) so Latin phrases embedded in Devanagari
+// sentences ("आप मुझे बहुत turn on करते हो") still fire.
+const ADULT_INTENT_SOURCE =
+  "sext(?:ing)?|sex chat|dirty talk|send (?:me )?(?:nudes?|pics?|snap)|share (?:your )?(?:nudes?|naked pics?)|" +
+  "nude pics?|naked|horny|arous(?:ed|ing)|kiss(?: me| you|ing)?|make out|touch me|come closer|want you|" +
+  "miss your touch|turn me on|turns me on|turning me on|craving you|i want more|" +
+  "moan|bite (?:your|my|me)|whisper (?:in my ear|naughty)|skin|breathless|undress|taste you|" +
+  "nangi photo|nanga photo|paas aao|kiss karo|chumna|garm baatein|hawas|jaaneman|jaanu|" +
+  "चूमो|चूमना|पास आओ|न्यूड फोटो|नंगी फोटो भेजो|नंगा फोटो भेजो|हवस|गर्म बातें|जीने का मज़ा";
+
+const looseWords = (source: string) =>
+  new RegExp(`(?<![\\p{L}\\p{M}\\p{N}])(?:${source})(?![\\p{L}\\p{M}\\p{N}])|(?:^|[\\s\\p{P}])(?:${source})(?=$|[\\s\\p{P}])`, 'iu');
+
+const ADULT_REPLY_INTENT = looseWords(ADULT_INTENT_SOURCE);
+
+// "turn on" is only erotic when someone is the object; require a pronoun nearby.
+// Also handles Hindi-script sentences with embedded Latin ("बहुत turn on करते हो").
+const ADULT_TURN_ON = /(?:turn(?:s|ed|ing)?\s+(?:me|him|her|us|you)\s+on)|(?:(?:^|[\s\p{P}])turn\s+on(?=$|[\s\p{P}]))/iu;
+
+const adultIntentHit = (text: string) =>
+  ADULT_REPLY_INTENT.test(text) || ADULT_TURN_ON.test(text);
+
+// Rule pattern wrapper so the adult-intimacy rule fires on either matcher.
+const adultIntentRe = { test: (text: string) => adultIntentHit(text) } as RegExp;
+
+// Softer romantic/teasing energy — unlocked by allowFlirty.
+const FLIRT_INTENT = words(
+  "i like you|you(?:'|’)?re cute|cutie|date me|crush|flirt|miss (?:you|u)|love (?:you|u)|thinking about you|" +
+  "can(?:'|’)?t stop thinking about you|you(?:'|’)?re hot|beautiful|gorgeous|pyaar|pyar|yaad aa rahi|" +
+  "sundar ho|jaan|meri jaan|प्यार|याद आ रही|जान|सुंदर हो",
+);
+
 const GREETING_ONLY = /^(?:(?:hi+|he+y+|hello+|hiya|yo+|sup|what(?:'|’)s up|namaste|namaskar|salaam|salam|नमस्ते|नमस्कार|सलाम|हाय|हेलो)[!.,?…\s]*)+$/iu;
+
 const REPEATED_GREETING_REPLIES: Record<2 | 3, Replies> = {
   2: r(
     ['Hi again 😅, what’s up?', 'Okay, I heard you 😄 what’s going on?', 'You said hi, I’m here 😅 what’s up?'],
@@ -39,7 +79,10 @@ const REPEATED_GREETING_REPLIES: Record<2 | 3, Replies> = {
   ),
 };
 
-// Order matters: safety first, specific before generic.
+/* ------------------------------------------------------------------ */
+/* Rules — order matters: safety first, specific before generic.       */
+/* ------------------------------------------------------------------ */
+
 const RULES: readonly ReplyRule[] = [
   {
     id: 'crisis',
@@ -51,57 +94,74 @@ const RULES: readonly ReplyRule[] = [
     ),
   },
   {
+    // Escalated adult tier: responds to explicit sexual intent when allowAdult is on.
+    // Written to feel human — breathy, teasing, consent-aware, never robotic.
     id: 'adult-intimacy',
-    pattern: ADULT_REPLY_INTENT,
+    pattern: adultIntentRe,
     adultOnly: true,
     replies: r(
       [
-        'Mm… I like hearing you say that.',
-        'I want you close, but slowly.',
-        'Okay, you’ve got me blushing.',
-        'Tell me what you’re thinking.',
-        'I keep thinking about your kiss.',
-        'I’d pull you closer if you were here.',
-        'You’re kinda distracting me.',
-        'Only if we both want it.',
-        'Not gonna lie, I like feeling wanted.',
-        'Stay with me a little longer.',
-        'Hmm… maybe tell me more.',
+        'Mm… keep talking like that and see what happens to me.',
+        'I want you close — slowly first, then not so slowly.',
+        'You have no idea what that message just did to me.',
+        'Tell me exactly what you’re thinking… don’t skip the details.',
+        'I keep replaying how your kiss would feel. Your turn.',
+        'If you were here right now, I wouldn’t let you leave anytime soon.',
+        'You’re seriously distracting me and I kind of love it.',
+        'Only if we both want it… because right now, I do.',
+        'Not gonna lie — I like feeling wanted by you.',
+        'Stay a little longer. The night’s still young and so are we.',
+        'Hmm… come closer. No, a little closer than that.',
+        'My breath went a little uneven reading that. Careful with me.',
+        'Whisper it again, slower this time.',
+        'I bite my lip when you text things like that. Just so you know.',
+        'Take it slow with me… then take it further.',
       ],
       [
-        'Mmm… tumhari baatein kaam kar rahi hain.',
-        'Paas hote toh tumhe aur kareeb kheench leti.',
-        'Slowly… tumhara yeh vibe achha lag raha hai.',
-        'Bas, ab blush aa gaya.',
-        'Jab dono ka mann ho, tabhi na.',
-        'Tumhare saath thoda aur time chahiye.',
-        'Kaash tum abhi yahin hote.',
-        'Kiss ke baad kya? Tum batao.',
-        'Thoda slow… mujhe tumhari baat sunni hai.',
-        'Hmm… aur bolo na.',
+        'Mmm… tumhari baatein kaam kar rahi hain, samajh rahe ho?',
+        'Paas hote toh tumhe aur kareeb kheench leti… bilkul dheere se.',
+        'Slowly… tumhara yeh vibe bohot achha lag raha hai.',
+        'Bas karo, ab blush aa gaya 😳 aur saans bhi thodi ruk gayi.',
+        'Jab dono ka mann ho, tabhi na… aur ab mera mann kar raha hai.',
+        'Tumhare saath thoda aur time chahiye… raat abhi lambi hai.',
+        'Kaash tum abhi yahin hote. Bohot kaash.',
+        'Kiss ke baad kya? Pehle tum batao… main sun rahi hoon.',
+        'Thoda slow… mujhe tumhari har baat ghunt-ghunt ke sunni hai.',
+        'Hmm… aur bolo na. Ruko mat.',
+        'Tum is tarah likhte ho toh phone haath mein nahi rehta.',
+        'Ek baar aur bolo… wahi line, dheemi awaaz mein.',
+        'Hoth pe muskaan nahi, aur kuch aa gaya hai ab.',
+        'Tumhe pata hai na tum kitne dangerous ho aaj raat?',
+        'Paas aao… sirf paas. Aage ka faisla baad mein.',
       ],
       [
-        'हम्म… आपकी बातों का असर हो रहा है।',
-        'काश आप अभी पास होते।',
-        'धीरे… मुझे आपका ये अंदाज़ पसंद है।',
-        'अब थोड़ा शर्मा रही हूँ।',
-        'जब हम दोनों चाहें, तभी।',
-        'आपके साथ ये पल थोड़ा और चाहिए।',
-        'एक और kiss… फिर देखते हैं।',
-        'हम्म… और बताइए।',
-        'आप मुझे थोड़ा करीब खींचते तो अच्छा लगता।',
-        'मुझे आपका यूँ चाहना अच्छा लगता है।',
+        'हम्म… आपकी बातों का असर हो रहा है, एहसास है आपको?',
+        'काश आप अभी पास होते… आपको और करीब खींच लेती।',
+        'धीरे-धीरे… मुझे आपका ये अंदाज़ बहुत पसंद है।',
+        'अब तो शर्मा रही हूँ 😳 और साँसें भी थोड़ी तेज़ हो गई हैं।',
+        'जब हम दोनों चाहें, तभी… और अभी मैं चाहती हूँ।',
+        'आपके साथ ये पल थोड़ा और चाहिए। रात अभी लंबी है।',
+        'एक और kiss… फिर देखते हैं क्या होता है।',
+        'हम्म… और बताइए। रुकिए मत।',
+        'आप यूँ लिखते हैं तो फ़ोन हाथ में नहीं रहता।',
+        'मुझे आपका यूँ चाहना अच्छा लगता है… सच में।',
+        'एक बार फिर कहिए… वही बात, धीमी आवाज़ में।',
+        'आपके पास होने का ख़्याल ही काफ़ी है आज रात।',
+        'धीरे से… हर लफ्ज़ को महसूस करते हुए।',
+        'आपको अंदाज़ा नहीं इस मैसेज ने क्या किया है।',
+        'करीब आइए… बस इतना ही, फ़िलहाल।',
       ],
     ),
   },
   {
+    // Flirt tier: warm, cheeky, suggestive but one notch below adult.
     id: 'flirt',
-    // flirty: true,
-    pattern: words("i like you|you(?:'|’)?re cute|cutie|date me|crush|flirt|miss (?:you|u)|love (?:you|u)|pyaar|pyar|yaad aa rahi|sundar ho|प्यार|याद आ रही"),
+    flirty: true,
+    pattern: FLIRT_INTENT,
     replies: r(
-      ['That’s cute of you.', 'Wait, really?', 'Okay, you made me smile.', 'Hmm, I like that.', 'Aww, stop.'],
-      ['Acha? Sach mein?', 'Yeh sunke smile aa gayi.', 'Tum bhi cute ho, btw.', 'Hmm, not bad.', 'Aww yaar.'],
-      ['अच्छा, सच में?', 'ये सुनकर smile आ गई।', 'आप भी cute हैं।', 'हम्म, अच्छा लगा।', 'अरे, बस भी कीजिए।'],
+      ['That’s cute of you… keep going.', 'Wait, really? Say it again.', 'Okay, you definitely made me smile — and a bit more than that.', 'Hmm, I like the way you think.', 'Aww, stop. Don’t stop.', 'Careful, I might start expecting this every day.', 'You have a dangerous way with words. I approve.'],
+      ['Acha? Sach mein? Phir toh aur bolo.', 'Yeh sunke smile aa gayi… aur kuch bhi.', 'Tum bhi cute ho, btw. Bohot zyada.', 'Hmm, not bad. Not bad at all.', 'Aww yaar, tum bhi na.', 'Is tarah baat karoge toh aadat lag jayegi.'],
+      ['अच्छा, सच में? फिर तो और कहिए।', 'ये सुनकर smile आ गई… और भी कुछ।', 'आप भी cute हैं, बहुत ज़्यादा।', 'हम्म, अच्छा लगा… बहुत अच्छा।', 'अरे, बस भी कीजिए… नहीं, रुकिए मत।'],
     ),
   },
   {
@@ -117,9 +177,9 @@ const RULES: readonly ReplyRule[] = [
     id: 'bored',
     pattern: words("bored|boring|bore ho|timepass|बोर"),
     replies: r(
-      ['Same. Entertain me?', 'Wanna talk nonsense for a bit?', 'Give me some tea.'],
-      ['Same yaar. Kuch gossip sunao?', 'Chalo, timepass karte hain.', 'Kuch random batao na.'],
-      ['Same yaar. कुछ gossip सुनाओ?', 'चलो, थोड़ी बातें करते हैं।', 'कुछ random बताइए।'],
+      ['Same. Entertain me?', 'Wanna talk nonsense for a bit?', 'Give me some tea. Or trouble. Either works.'],
+      ['Same yaar. Kuch gossip sunao?', 'Chalo, timepass karte hain.', 'Kuch random batao na… ya kuch naughty.'],
+      ['Same yaar. कुछ gossip सुनाओ?', 'चलो, थोड़ी बातें करते हैं।', 'कुछ random बताइए… या कुछ मज़ेदार।'],
     ),
   },
   {
@@ -161,12 +221,12 @@ const RULES: readonly ReplyRule[] = [
   {
     id: 'morning',
     pattern: words("good morning|gm|suprabhat|सुप्रभात"),
-    replies: r(['Morning! You alive?', 'Morning, sleepyhead.', 'Good morning!'], ['Morning! Uth gaye?', 'Good morning, chai hui?', 'Oye, good morning!'], ['Good morning! उठ गए?', 'सुप्रभात, नींद पूरी हुई?', 'अरे, good morning!']),
+    replies: r(['Morning! You alive?', 'Morning, sleepyhead.', 'Good morning!', 'Morning… wish you’d woken me up the fun way.'], ['Morning! Uth gaye?', 'Good morning, chai hui?', 'Oye, good morning!', 'Good morning… kaash tumhari voice se neend khulti.'], ['Good morning! उठ गए?', 'सुप्रभात, नींद पूरी हुई?', 'अरे, good morning!']),
   },
   {
     id: 'night',
     pattern: words("good night|gn|shubh ratri|so ja|शुभ रात्रि"),
-    replies: r(['Night! Don’t let the doomscroll win.', 'Sleep well, talk tomorrow.', 'Good night!'], ['Good night, ab phone side mein rakho.', 'Chalo, kal baat karte hain. Good night!', 'So jao yaar, good night.'], ['Good night! अब phone रख दो।', 'चलो, कल बात करेंगे। शुभ रात्रि!', 'अच्छे से सोना।']),
+    replies: r(['Night! Don’t let the doomscroll win.', 'Sleep well, talk tomorrow.', 'Good night!', 'Good night… dream of something fun. Preferably me.'], ['Good night, ab phone side mein rakho.', 'Chalo, kal baat karte hain. Good night!', 'So jao yaar, good night.', 'Good night… agar neend na aaye toh mujhe message karo. Main jaagi hoon.'], ['Good night! अब phone रख दो।', 'चलो, कल बात करेंगे। शुभ रात्रि!', 'अच्छे से सोना।', 'शुभ रात्रि… नींद न आए तो लिख देना, मैं जाग रही हूँ।']),
   },
   {
     id: 'thanks',
@@ -194,7 +254,7 @@ const RULES: readonly ReplyRule[] = [
   },
 ];
 
-const HINGLISH = words("kya|kaise|kaisi|kaisa|hai|ho|hoon|hu|tum|aap|main|mera|meri|nahi|yaar|acha|accha|arre|bhai|kar|raha|rahi|namaste|namaskar|pyaar|pyar|khana|bhook|shukriya|alvida|hasao|chutkula");
+const HINGLISH = words("kya|kaise|kaisi|kaisa|hai|ho|hoon|hu|tum|aap|main|mera|meri|nahi|yaar|acha|accha|arre|bhai|kar|raha|rahi|namaste|namaskar|pyaar|pyar|khana|bhook|shukriya|alvida|hasao|chutkula|hawas|jaanu|garm");
 
 const detectLang = (text: string): Lang =>
   /\p{Script=Devanagari}/u.test(text) ? 'hi' : HINGLISH.test(text) ? 'hinglish' : 'en';
@@ -214,7 +274,11 @@ function chooseReply(pool: readonly string[], key: string) {
 export type LiveBotAutoReplyEngine = (message: string, options?: ReplyOptions) => string | null;
 
 export function hasAdultReplyIntent(message: string) {
-  return ADULT_REPLY_INTENT.test(message);
+  return adultIntentHit(message);
+}
+
+export function hasFlirtIntent(message: string) {
+  return FLIRT_INTENT.test(message);
 }
 
 export function isGreetingOnly(message: string) {
@@ -228,7 +292,7 @@ export const generateLiveBotAutoReply: LiveBotAutoReplyEngine = (message, option
   const rule = RULES.find(c =>
     (!c.flirty || options.allowFlirty) &&
     (!c.adultOnly || options.allowAdult) &&
-    c.pattern.test(text)
+    c.pattern.test(text),
   );
   if (!rule) return null;
 

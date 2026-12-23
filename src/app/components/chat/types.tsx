@@ -21,7 +21,6 @@ export interface Contact {
 }
 
 export interface ProfileDetails extends ChatroomUser {
-  allowAdultBotReplies?: boolean;
   isGuest?: boolean;
   isLiveBot?: boolean;
   liveBotId?: string | null;

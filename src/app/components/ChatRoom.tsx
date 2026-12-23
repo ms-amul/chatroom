@@ -203,7 +203,6 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
   const [genderDraft, setGenderDraft] = useState<UserGender | ''>('');
   const [statusDraft, setStatusDraft] = useState<UserStatus>('free');
   const [birthDateDraft, setBirthDateDraft] = useState('');
-  const [allowAdultBotRepliesDraft, setAllowAdultBotRepliesDraft] = useState(false);
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileSaved, setProfileSaved] = useState(false);
   const [impersonatingBot, setImpersonatingBot] = useState(false);
@@ -681,6 +680,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
   }, [shareMenuOpen, effectsMenuOpen]);
 
   useEffect(() => {
+    const controller = new AbortController();
     const savedToken = localStorage.getItem('chatroom-token');
     let sessionToken = savedToken;
     let hasManagedToken = false;
@@ -694,20 +694,49 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       } catch {
         hasManagedToken = false;
       }
+      if (!hasManagedToken) {
+        router.replace('/admin');
+        return () => controller.abort();
+      }
     }
     if (!sessionToken) {
-      queueMicrotask(() => setSessionLoading(false));
-      return;
+      queueMicrotask(() => {
+        if (!controller.signal.aborted) setSessionLoading(false);
+      });
+      return () => controller.abort();
     }
     fetch('/api/auth/session', { headers: { Authorization: `Bearer ${sessionToken}` } })
       .then(async response => {
         const data = await response.json();
         if (!response.ok || !data.user) throw new Error('Session expired');
+        if (controller.signal.aborted) return;
+        if (requestedBotId && data.user.id !== requestedBotId) {
+          throw new Error('Managed profile does not match the requested chat.');
+        }
+        if (requestedBotId) {
+          setContacts([]);
+          contactsRef.current = [];
+          setOnlineIds(new Set());
+          setMessages({});
+          setRooms([]);
+          roomsRef.current = [];
+          setRoomMessages({});
+          setSelectedId(null);
+          selectedIdRef.current = null;
+          setActiveRoomId(null);
+          activeRoomIdRef.current = null;
+          setMinimizedChatIds([]);
+          loadedConversationIds.current.clear();
+          loadedRoomIds.current.clear();
+          seenMessageIdsRef.current.clear();
+          setRoomNotifications({});
+        }
         setToken(sessionToken);
         setUser(data.user);
         setManagedBotSession(Boolean(requestedBotId && hasManagedToken && data.user.id === requestedBotId));
       })
       .catch(() => {
+        if (controller.signal.aborted) return;
         if (hasManagedToken) {
           try {
             sessionStorage.removeItem('goszip-managed-bot-token');
@@ -720,7 +749,10 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
           onSessionInvalid?.();
         }
       })
-      .finally(() => setSessionLoading(false));
+      .finally(() => {
+        if (!controller.signal.aborted) setSessionLoading(false);
+      });
+    return () => controller.abort();
   }, [onSessionInvalid, requestedBotId, router]);
 
   const { playNotificationSound } = useBackgroundKeepalive({
@@ -2105,7 +2137,6 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       setGenderDraft((details.gender as UserGender) || '');
       setStatusDraft(details.status || 'free');
       setBirthDateDraft(details.dateOfBirth || '');
-      setAllowAdultBotRepliesDraft(Boolean(details.allowAdultBotReplies));
     } catch (error) {
       setProfileError(error instanceof Error ? error.message : 'Unable to load profile.');
     } finally {
@@ -2212,7 +2243,6 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
           gender: genderDraft,
           status: statusDraft,
           dateOfBirth: birthDateDraft || null,
-          allowAdultBotReplies: allowAdultBotRepliesDraft,
         }),
       });
       const data = await response.json();
@@ -3290,7 +3320,9 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
     }
   }, [cleanupVoiceRecorder, recordingState, selectedContact, selectedRoom, sendVoiceRecording, stopTyping, uploadAndSendMediaFile]);
 
-  if (sessionLoading) return <ChatShellSkeleton />;
+  if (sessionLoading || (requestedBotId && (!managedBotSession || user?.id !== requestedBotId))) {
+    return <ChatShellSkeleton />;
+  }
   if (!user || !token) return <AuthPanel onAuthenticated={onAuthenticated} />;
 
   const optimisticLounge: ChatRoomInfo = {
@@ -3843,8 +3875,6 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
           onStatusDraftChange={setStatusDraft}
           birthDateDraft={birthDateDraft}
           onBirthDateDraftChange={setBirthDateDraft}
-          allowAdultBotRepliesDraft={allowAdultBotRepliesDraft}
-          onAllowAdultBotRepliesDraftChange={setAllowAdultBotRepliesDraft}
           notifPermission={notifPermission}
           notifPromptNote={notifPromptNote}
           onPushNotificationsClick={() => void handlePushNotificationsClick()}
