@@ -14,6 +14,7 @@ interface AdminUserRecord {
   lastActive?: Date | null;
   profileImage?: string;
   gender?: string;
+  isGuest?: boolean;
   badges?: string[];
   dateOfBirth?: Date | null;
 }
@@ -28,7 +29,7 @@ export async function GET(request: NextRequest) {
     const query: Record<string, unknown> = {};
     if (search) query.username = { $regex: search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' };
     const users = await User.find(query)
-      .select('_id username role createdAt lastActive profileImage gender badges dateOfBirth')
+      .select('_id username role createdAt lastActive profileImage gender badges dateOfBirth isGuest')
       .sort({ createdAt: -1 })
       .limit(250)
       .lean() as unknown as AdminUserRecord[];
@@ -43,6 +44,7 @@ export async function GET(request: NextRequest) {
         lastActive: user.lastActive,
         profileImage: user.profileImage || '',
         gender: user.gender || '',
+        isGuest: Boolean(user.isGuest),
         badges: user.badges || [],
         dateOfBirth: user.dateOfBirth || null
       }))

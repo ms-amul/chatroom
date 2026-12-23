@@ -4,7 +4,7 @@ import '@/app/styles/games.css';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { MessageSquare, RotateCcw, Send, Settings, Share2, Users } from 'lucide-react';
+import { LoaderCircle, MessageSquare, RotateCcw, Send, Settings, Share2, Users } from 'lucide-react';
 import type { ChatroomUser } from '@/app/components/AuthPanel';
 import type { Contact } from '@/app/components/chat/types';
 import { bindAudioUnlockOnce } from '@/lib/soundEngine';
@@ -21,12 +21,31 @@ import {
 import type { SpaceSyncPayload } from './games/LiveSpaceFighter';
 import type { GameToastEvent } from './games/LiveGameToast';
 
-const LiveGameLobby = dynamic(() => import('./games/LiveGameLobby'), { loading: () => null });
+function LiveGameLoading({ label }: { label: string }) {
+  return (
+    <div role="status" className="flex min-h-40 flex-1 items-center justify-center gap-2 text-sm text-[var(--text-secondary)]">
+      <LoaderCircle className="h-4 w-4 animate-spin" />
+      {label}
+    </div>
+  );
+}
+
+const LiveGameLobby = dynamic(() => import('./games/LiveGameLobby'), {
+  loading: () => <LiveGameLoading label="Loading game lobby…" />,
+});
 const LiveGameToast = dynamic(() => import('./games/LiveGameToast'), { loading: () => null });
-const LiveFullUno = dynamic(() => import('./games/LiveFullUno'), { loading: () => null });
-const LiveFullLudo = dynamic(() => import('./games/LiveFullLudo'), { loading: () => null });
-const LiveSpaceFighter = dynamic(() => import('./games/LiveSpaceFighter'), { loading: () => null });
-const LiveSnakesLadders = dynamic(() => import('./games/LiveSnakesLadders'), { loading: () => null });
+const LiveFullUno = dynamic(() => import('./games/LiveFullUno'), {
+  loading: () => <LiveGameLoading label="Loading UNO…" />,
+});
+const LiveFullLudo = dynamic(() => import('./games/LiveFullLudo'), {
+  loading: () => <LiveGameLoading label="Loading Ludo…" />,
+});
+const LiveSpaceFighter = dynamic(() => import('./games/LiveSpaceFighter'), {
+  loading: () => <LiveGameLoading label="Loading arena…" />,
+});
+const LiveSnakesLadders = dynamic(() => import('./games/LiveSnakesLadders'), {
+  loading: () => <LiveGameLoading label="Loading Snakes & Ladders…" />,
+});
 
 export type LiveGameMode = 'uno' | 'ludo' | 'space' | 'snakes';
 
@@ -70,6 +89,7 @@ export default function LiveGameWorkspace({
   const [bubbleDraft, setBubbleDraft] = useState('');
   const [gearOpen, setGearOpen] = useState(false);
   const [spaceToast, setSpaceToast] = useState<GameToastEvent | null>(null);
+  const [signalError, setSignalError] = useState(false);
 
   const httpClientIdRef = useRef<string>('');
   const httpSinceRef = useRef<string>('');
@@ -191,7 +211,13 @@ export default function LiveGameWorkspace({
           socketId: httpClientIdRef.current,
           payload,
         }),
-      });
+        cache: 'no-store',
+      })
+        .then(response => {
+          if (!response.ok) throw new Error('Failed to sync live game action');
+          setSignalError(false);
+        })
+        .catch(() => setSignalError(true));
     },
     [roomCode, socket, token]
   );
@@ -348,11 +374,22 @@ export default function LiveGameWorkspace({
     };
 
     let pollTimer = 0;
+    let pollInFlight = false;
+    let pollRequested = false;
     const scheduleLoop = async () => {
-      await pollOnce();
       if (!active) return;
+      if (pollInFlight) {
+        pollRequested = true;
+        return;
+      }
+      pollInFlight = true;
+      await pollOnce();
+      pollInFlight = false;
+      if (!active) return;
+      const runImmediately = pollRequested;
+      pollRequested = false;
       const pollDelay =
-        gameMode === 'space' ? 200 : socketReadyRef.current ? 850 : 480;
+        runImmediately ? 0 : gameMode === 'space' ? 200 : socketReadyRef.current ? 850 : 480;
       pollTimer = window.setTimeout(() => void scheduleLoop(), pollDelay);
     };
     void scheduleLoop();
@@ -362,11 +399,18 @@ export default function LiveGameWorkspace({
         void scheduleLoop();
       }
     };
+    const onPageShow = () => {
+      if (!active) return;
+      window.clearTimeout(pollTimer);
+      void scheduleLoop();
+    };
     document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('pageshow', onPageShow);
     return () => {
       active = false;
       window.clearTimeout(pollTimer);
       document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('pageshow', onPageShow);
     };
   }, [applyLudoState, applySnakesState, applyUnoState, gameMode, pushBubble, roomCode, setPeersIfChanged, token, user.id]);
 
@@ -645,6 +689,11 @@ export default function LiveGameWorkspace({
       )}
 
       {/* Bottom Ephemeral Bubble Bar + Gear */}
+      {signalError && (
+        <p role="status" className="px-3 pt-1 text-center text-[11px] text-[var(--warning)]">
+          Game sync is unavailable. Check your connection.
+        </p>
+      )}
       <footer className="chat-footer-dock flex items-center gap-2 px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2.5 sm:pb-2.5">
         <button
           type="button"

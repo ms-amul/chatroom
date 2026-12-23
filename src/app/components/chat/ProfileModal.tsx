@@ -10,6 +10,7 @@ import {
   Check,
   Copy,
   Download,
+  ExternalLink,
   LoaderCircle,
   MapPin,
   MessageCircle,
@@ -92,6 +93,8 @@ interface ProfileModalProps {
   onStatusDraftChange: (value: UserStatus) => void;
   birthDateDraft: string;
   onBirthDateDraftChange: (value: string) => void;
+  allowAdultBotRepliesDraft: boolean;
+  onAllowAdultBotRepliesDraftChange: (value: boolean) => void;
   notifPermission: 'default' | 'granted' | 'denied' | 'unsupported';
   notifPromptNote: string;
   onPushNotificationsClick: () => void;
@@ -103,6 +106,8 @@ interface ProfileModalProps {
   onBadgeDraftChange: (value: string) => void;
   onUpdateMemberBadge: (badge: string, grant: boolean) => void;
   onMessageUser: (details: ProfileDetails) => void;
+  onImpersonateBot: (liveBotId: string) => void;
+  impersonatingBot: boolean;
   onSaveProfile: (event: FormEvent<HTMLFormElement>) => void;
   onClose: () => void;
 }
@@ -123,6 +128,8 @@ export default function ProfileModal({
   onStatusDraftChange,
   birthDateDraft,
   onBirthDateDraftChange,
+  allowAdultBotRepliesDraft,
+  onAllowAdultBotRepliesDraftChange,
   notifPermission,
   notifPromptNote,
   onPushNotificationsClick,
@@ -134,6 +141,8 @@ export default function ProfileModal({
   onBadgeDraftChange,
   onUpdateMemberBadge,
   onMessageUser,
+  onImpersonateBot,
+  impersonatingBot,
   onSaveProfile,
   onClose,
 }: ProfileModalProps) {
@@ -282,14 +291,33 @@ export default function ProfileModal({
                     </div>
 
                     {!isOwn && (
-                      <button
-                        type="button"
-                        onClick={() => onMessageUser(profileDetails)}
-                        className="ios-send-btn mt-1 inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold shadow-sm"
-                      >
-                        <MessageCircle className="h-3.5 w-3.5" />
-                        <span>Send Message</span>
-                      </button>
+                      <div className="mt-1 flex flex-wrap justify-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => onMessageUser(profileDetails)}
+                          className="ios-send-btn inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold shadow-sm"
+                        >
+                          <MessageCircle className="h-3.5 w-3.5" />
+                          <span>Send Message</span>
+                        </button>
+                        {hasAdminAccess(user) && profileDetails.isLiveBot && profileDetails.liveBotId && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const liveBotId = profileDetails.liveBotId;
+                              if (liveBotId) onImpersonateBot(liveBotId);
+                            }}
+                            disabled={impersonatingBot}
+                            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-4 py-1.5 text-xs font-semibold text-[var(--text-primary)] disabled:opacity-60"
+                          >
+                            {impersonatingBot ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <ExternalLink className="h-3.5 w-3.5" />}
+                            <span>{impersonatingBot ? 'Opening…' : 'Impersonate'}</span>
+                          </button>
+                        )}
+                      </div>
+                    )}
+                    {profileError && !profileLoading && (
+                      <p role="alert" className="max-w-xs text-center text-[10px] text-[var(--danger)]">{profileError}</p>
                     )}
                   </div>
                 </div>
@@ -417,6 +445,20 @@ export default function ProfileModal({
                         />
                         <span className="mt-1.5 block text-[10px] leading-4 text-[var(--text-muted)]">
                           Only month and day show on the Lounge birthday wall. Your birth year stays private.
+                        </span>
+                      </label>
+                      <label className="mt-3 flex items-start gap-2.5 rounded-xl border border-[var(--glass-border)] bg-[var(--surface-primary)] p-3">
+                        <input
+                          type="checkbox"
+                          checked={allowAdultBotRepliesDraft}
+                          disabled={(profileDetails.age ?? 0) < 18}
+                          onChange={event => onAllowAdultBotRepliesDraftChange(event.target.checked)}
+                          className="mt-0.5 accent-[var(--accent)] disabled:opacity-50"
+                        />
+                        <span className="text-[10px] leading-4 text-[var(--text-secondary)]">
+                          <span className="block font-semibold text-[var(--text-primary)]">Allow adult replies from female Live Bots</span>
+                          Replies are limited to adult-topic messages you start. Enable only if you are 18 or older.
+                          {(profileDetails.age ?? 0) < 18 && <span className="block text-[var(--text-muted)]">A saved birth date showing age 18+ is required.</span>}
                         </span>
                       </label>
                     </section>
@@ -811,6 +853,17 @@ export default function ProfileModal({
                           Approximate IP geolocation can be inaccurate, especially when using a VPN or mobile network.{' '}
                           {profileDetails.ipLocationConfigured ? '' : 'Set IPINFO_TOKEN to enable enriched city and organization details.'}
                         </p>
+                        {hasAdminAccess(user) && profileDetails.ip && (
+                          <a
+                            href={`https://whatismyipaddress.com/ip/${encodeURIComponent(profileDetails.ip)}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="mt-3 inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-[var(--glass-border-strong)] bg-[var(--surface-primary)] px-2.5 py-1.5 text-[10px] font-semibold text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-border)] hover:text-[var(--accent-text)]"
+                          >
+                            More IP details
+                            <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                          </a>
+                        )}
                       </section>
                     )}
                   </div>

@@ -14,12 +14,17 @@ export interface Contact {
   profileImage?: string;
   gender?: string;
   status?: UserStatus;
+  online?: boolean;
   badges?: string[];
   role?: 'user' | 'admin';
   birthday?: string | null;
 }
 
 export interface ProfileDetails extends ChatroomUser {
+  allowAdultBotReplies?: boolean;
+  isGuest?: boolean;
+  isLiveBot?: boolean;
+  liveBotId?: string | null;
   createdAt?: string;
   lastActive?: string | null;
   age?: number | null;

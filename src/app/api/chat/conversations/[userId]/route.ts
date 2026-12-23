@@ -1,8 +1,10 @@
 import mongoose from 'mongoose';
+import { waitUntil } from '@vercel/functions';
 import { NextRequest, NextResponse } from 'next/server';
 import { getRequestUser } from '@/lib/auth';
 import { hasAdminAccess } from '@/lib/badges';
 import { createInitialGameState, isGameFinished, sanitizeGameForClient, type ChatGameKind, type ChatGameState } from '@/lib/games';
+import { createLiveBotAutoReply } from '@/lib/liveBots';
 import {
   ALLOWED_EFFECT_EMOJIS,
   EFFECT_MESSAGE_TTL_MS,
@@ -234,6 +236,19 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     };
 
     broadcastDirectMessage(messagePayload);
+    if (text) {
+      const autoReplyTask = createLiveBotAutoReply({
+          botUserId: access.peer!._id.toString(),
+          botUsername: access.peer!.username,
+          recipientId: access.currentUser!._id.toString(),
+          message: text,
+        }).then(autoReply => {
+          if (autoReply) broadcastDirectMessage(autoReply);
+        }).catch(error => {
+          console.error('Live bot greeting reply failed:', error);
+        });
+      waitUntil(autoReplyTask);
+    }
     return NextResponse.json(
       {
         success: true,

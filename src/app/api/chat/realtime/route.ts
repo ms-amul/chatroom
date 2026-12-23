@@ -5,11 +5,14 @@ import { getRequestNetworkInfo } from '@/lib/networkInfo';
 import { hasAdminAccess } from '@/lib/badges';
 import { verifyToken } from '@/lib/auth';
 import { hasValidRoomPass } from '@/lib/chatRooms';
+import { createLiveBotAutoReply } from '@/lib/liveBots';
+import { GUEST_INACTIVITY_LIMIT_MS } from '@/lib/guestAccountPolicy';
 import { connectDB } from '@/lib/mongodb';
 import ChatMessage from '@/models/ChatMessage';
 import ChatRoom from '@/models/ChatRoom';
 import ChatRoomMessage from '@/models/ChatRoomMessage';
 import AdminBroadcast from '@/models/AdminBroadcast';
+import LiveBot from '@/models/LiveBot';
 import User from '@/models/User';
 import { sanitizeReplyTo } from '@/lib/reply';
 import { sanitizeGameForClient, type ChatGameState } from '@/lib/games';
@@ -124,13 +127,50 @@ export async function GET(request: NextRequest) {
 
         try {
           await connectDB();
-          const account = await User.findByIdAndUpdate(payload.userId, {
-            lastActive: new Date(),
-            lastIp: network.ip,
-            lastIpLocation: { city: network.city || '', region: network.region || '', country: network.country || '', latitude: network.latitude || '', longitude: network.longitude || '' }
-          }).select('_id username role badges');
+          if (payload.managedByAdminId) {
+            const [admin, managedBot] = await Promise.all([
+              User.findById(payload.managedByAdminId).select('role badges'),
+              LiveBot.exists({ userId: payload.userId }),
+            ]);
+            if (!hasAdminAccess(admin) || !managedBot) {
+              socket.close(4401, 'Managed bot session is no longer authorized');
+              return;
+            }
+          }
+          const now = new Date();
+          const guestCutoff = new Date(now.getTime() - GUEST_INACTIVITY_LIMIT_MS);
+          const account = await User.findOneAndUpdate(
+            {
+              _id: payload.userId,
+              $or: [
+                { isGuest: { $ne: true } },
+                { isGuest: true, lastActive: { $gt: guestCutoff } },
+                { isGuest: true, lastActive: null, createdAt: { $gt: guestCutoff } },
+              ],
+            },
+            {
+              $set: {
+                lastActive: now,
+                lastIp: network.ip,
+                lastIpLocation: { city: network.city || '', region: network.region || '', country: network.country || '', latitude: network.latitude || '', longitude: network.longitude || '' },
+              },
+            },
+            { new: true }
+          ).select('_id username role badges');
           if (!account) {
-            socket.close(4401, 'Account no longer exists');
+            const expiredGuest = await User.exists({
+              _id: payload.userId,
+              isGuest: true,
+              $or: [
+                { lastActive: { $lte: guestCutoff } },
+                { lastActive: null, createdAt: { $lte: guestCutoff } },
+              ],
+            });
+            if (expiredGuest) {
+              const { deleteUsersAndChats } = await import('@/lib/deleteUserData');
+              await deleteUsersAndChats([payload.userId]);
+            }
+            socket.close(4401, expiredGuest ? 'Guest session expired' : 'Account no longer exists');
             return;
           }
           user = { id: account._id.toString(), username: account.username, isAdmin: hasAdminAccess(account) };
@@ -483,7 +523,7 @@ export async function GET(request: NextRequest) {
 
         try {
           await connectDB();
-          const recipient = await User.findById(recipientId).select('_id status').lean() as { _id: mongoose.Types.ObjectId; status?: string } | null;
+          const recipient = await User.findById(recipientId).select('_id status username').lean() as { _id: mongoose.Types.ObjectId; status?: string; username: string } | null;
           if (!recipient) {
             send(socket, { type: 'chat:sent', clientId, success: false, error: 'User not found.' });
             return;
@@ -505,6 +545,14 @@ export async function GET(request: NextRequest) {
             }
           }
           await ChatMessage.create({ senderId: user.id, senderUsername: user.username, recipientId, text });
+          void createLiveBotAutoReply({
+              botUserId: recipient._id.toString(),
+              botUsername: recipient.username,
+              recipientId: user.id,
+              message: text,
+            }).catch(error => {
+              console.error('Live bot realtime greeting reply failed:', error);
+            });
           send(socket, { type: 'chat:sent', clientId, success: true });
         } catch (error) {
           console.error('Unable to save Chatroom message:', error);

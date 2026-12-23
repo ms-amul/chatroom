@@ -86,7 +86,7 @@ export default function ChatSidebar({
   onDeleteChat,
   onOpenLogoutConfirm,
 }: ChatSidebarProps) {
-  const isEffectiveOnline = (contact: Contact) => onlineIds.has(contact.id) && contact.status !== 'offline';
+  const isEffectiveOnline = (contact: Contact) => (contact.online || onlineIds.has(contact.id)) && contact.status !== 'offline';
   const onlineVisibleContacts = peopleTab === 'all' ? visibleContacts.filter(isEffectiveOnline) : [];
   const offlineVisibleContacts = peopleTab === 'all' ? visibleContacts.filter(contact => !isEffectiveOnline(contact)) : [];
 

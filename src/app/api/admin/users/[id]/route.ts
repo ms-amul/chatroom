@@ -7,6 +7,7 @@ import User from '@/models/User';
 import { MEMBER_BADGES } from '@/lib/badges';
 import { computeAge } from '@/lib/profile';
 import { lookupIpLocation } from '@/lib/networkInfo';
+import LiveBot from '@/models/LiveBot';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,7 +18,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const { id } = await params;
     if (!mongoose.isValidObjectId(id)) return NextResponse.json({ error: 'Invalid account.' }, { status: 400 });
     await connectDB();
-    const person = await User.findById(id).select('_id username role createdAt lastActive profileImage gender status badges dateOfBirth lastIpLocation +lastIp').lean() as {
+    const liveBot = await LiveBot.findOne({ userId: id }).select('_id').lean();
+    const person = await User.findById(id).select('_id username role createdAt lastActive profileImage gender status badges dateOfBirth isGuest lastIpLocation +lastIp').lean() as {
       _id: mongoose.Types.ObjectId;
       username: string;
       role: 'user' | 'admin';
@@ -25,6 +27,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       lastActive?: Date | null;
       profileImage?: string;
       gender?: string;
+      isGuest?: boolean;
       status?: 'free' | 'offline' | 'dnd';
       badges?: string[];
       dateOfBirth?: Date | null;
@@ -32,12 +35,16 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       lastIpLocation?: { city?: string; region?: string; country?: string; latitude?: string; longitude?: string };
     } | null;
     if (!person) return NextResponse.json({ error: 'User not found.' }, { status: 404 });
+    const isGuest = Boolean(person.isGuest);
     const ipLocation = await lookupIpLocation(person.lastIp || '');
     const storedLocation = person.lastIpLocation || {};
     return NextResponse.json({
       success: true,
       user: {
         id: person._id.toString(), username: person.username, role: person.role,
+        isGuest,
+        isLiveBot: Boolean(liveBot),
+        liveBotId: liveBot?._id.toString() || null,
         createdAt: person.createdAt, lastActive: person.lastActive,
         profileImage: person.profileImage || '', gender: person.gender || '', status: person.status || 'free', badges: person.badges || [],
         age: computeAge(person.dateOfBirth),

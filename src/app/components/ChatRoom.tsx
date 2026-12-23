@@ -89,6 +89,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
   const router = useRouter();
   const [user, setUser] = useState<ChatroomUser | null>(null);
   const [token, setToken] = useState<string | null>(null);
+  const [managedBotSession, setManagedBotSession] = useState(false);
   const [sessionLoading, setSessionLoading] = useState(true);
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [onlineIds, setOnlineIds] = useState<Set<string>>(new Set());
@@ -200,8 +201,10 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
   const [genderDraft, setGenderDraft] = useState<UserGender | ''>('');
   const [statusDraft, setStatusDraft] = useState<UserStatus>('free');
   const [birthDateDraft, setBirthDateDraft] = useState('');
+  const [allowAdultBotRepliesDraft, setAllowAdultBotRepliesDraft] = useState(false);
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileSaved, setProfileSaved] = useState(false);
+  const [impersonatingBot, setImpersonatingBot] = useState(false);
   const profileCloseTimerRef = useRef<number | null>(null);
   const [minimizedChatIds, setMinimizedChatIds] = useState<string[]>([]);
   const [chatClosing, setChatClosing] = useState(false);
@@ -677,23 +680,47 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
 
   useEffect(() => {
     const savedToken = localStorage.getItem('chatroom-token');
-    if (!savedToken) {
+    const requestedBotId = new URLSearchParams(window.location.search).get('managedBot');
+    let sessionToken = savedToken;
+    let hasManagedToken = false;
+    if (requestedBotId) {
+      try {
+        const managedToken = sessionStorage.getItem('goszip-managed-bot-token');
+        if (managedToken) {
+          sessionToken = managedToken;
+          hasManagedToken = true;
+        }
+      } catch {
+        hasManagedToken = false;
+      }
+    }
+    if (!sessionToken) {
       queueMicrotask(() => setSessionLoading(false));
       return;
     }
-    fetch('/api/auth/session', { headers: { Authorization: `Bearer ${savedToken}` } })
+    fetch('/api/auth/session', { headers: { Authorization: `Bearer ${sessionToken}` } })
       .then(async response => {
         const data = await response.json();
         if (!response.ok || !data.user) throw new Error('Session expired');
-        setToken(savedToken);
+        setToken(sessionToken);
         setUser(data.user);
+        setManagedBotSession(Boolean(requestedBotId && hasManagedToken && data.user.id === requestedBotId));
       })
       .catch(() => {
-        localStorage.removeItem('chatroom-token');
-        onSessionInvalid?.();
+        if (hasManagedToken) {
+          try {
+            sessionStorage.removeItem('goszip-managed-bot-token');
+          } catch {
+            // Ignore storage restrictions.
+          }
+          router.replace('/admin');
+        } else {
+          localStorage.removeItem('chatroom-token');
+          onSessionInvalid?.();
+        }
       })
       .finally(() => setSessionLoading(false));
-  }, [onSessionInvalid]);
+  }, [onSessionInvalid, router]);
 
   const { playNotificationSound } = useBackgroundKeepalive({
     user,
@@ -1737,7 +1764,8 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ clientId: presenceClientIdRef.current, immediate: true }),
       });
-    }
+    };
+
     const realtime = socketRef.current;
     if (realtime instanceof WebSocket) realtime.close();
     socketRef.current = null;
@@ -1772,6 +1800,16 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
     stopTyping();
     selectedIdRef.current = null;
     activeRoomIdRef.current = null;
+  };
+
+  const exitManagedBotSession = () => {
+    try {
+      sessionStorage.removeItem('goszip-managed-bot-token');
+    } catch {
+      // Ignore storage restrictions.
+    }
+    setManagedBotSession(false);
+    router.replace('/admin');
   };
 
   async function openRoom(room: ChatRoomInfo) {
@@ -2013,6 +2051,30 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
     setProfileTarget(null);
   }, []);
 
+  const impersonateBotFromProfile = async (liveBotId: string) => {
+    if (!token || !user || !hasAdminAccess(user) || impersonatingBot) return;
+    setImpersonatingBot(true);
+    setProfileError('');
+    try {
+      const response = await fetch(`/api/admin/livebots/${liveBotId}/session`, {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + token },
+        cache: 'no-store',
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success || typeof data.token !== 'string' || typeof data.userId !== 'string') {
+        throw new Error(data.error || 'Unable to open managed profile.');
+      }
+      sessionStorage.setItem('goszip-managed-bot-token', data.token);
+      closeProfileModal();
+      router.push(`/chat?managedBot=${encodeURIComponent(data.userId)}`);
+    } catch (error) {
+      setProfileError(error instanceof Error ? error.message : 'Unable to open managed profile.');
+    } finally {
+      setImpersonatingBot(false);
+    }
+  };
+
   const openProfile = async (userId: string) => {
     if (profileCloseTimerRef.current) {
       window.clearTimeout(profileCloseTimerRef.current);
@@ -2041,6 +2103,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       setGenderDraft((details.gender as UserGender) || '');
       setStatusDraft(details.status || 'free');
       setBirthDateDraft(details.dateOfBirth || '');
+      setAllowAdultBotRepliesDraft(Boolean(details.allowAdultBotReplies));
     } catch (error) {
       setProfileError(error instanceof Error ? error.message : 'Unable to load profile.');
     } finally {
@@ -2147,6 +2210,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
           gender: genderDraft,
           status: statusDraft,
           dateOfBirth: birthDateDraft || null,
+          allowAdultBotReplies: allowAdultBotRepliesDraft,
         }),
       });
       const data = await response.json();
@@ -2632,7 +2696,9 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
         });
         setContacts(current =>
           current.map(contact =>
-            contact.id === targetContact.id ? { ...contact, lastMessage: savedMessage.text, lastMessageAt: savedMessage.sentAt } : contact
+            contact.id === targetContact.id
+              ? { ...contact, lastMessage: savedMessage.text, lastMessageAt: savedMessage.sentAt }
+              : contact
           )
         );
       } else if (targetRoom) {
@@ -3382,6 +3448,20 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       />
 
       <section className="relative min-w-0 flex-1 flex flex-col">
+        {managedBotSession && (
+          <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 py-2 text-xs">
+            <span className="min-w-0 truncate font-medium text-[var(--text-primary)]">
+              Managing {user?.username} · messages are sent from this profile
+            </span>
+            <button
+              type="button"
+              onClick={exitManagedBotSession}
+              className="shrink-0 rounded-[7px] border border-[var(--glass-border)] bg-[var(--surface-primary)] px-2.5 py-1 font-semibold text-[var(--text-primary)]"
+            >
+              Return to admin
+            </button>
+          </div>
+        )}
         {liveInviteBanner && (
           <div className="mx-3 mt-2 flex items-center justify-between gap-2 rounded-2xl border border-[var(--gz-accent-border)] bg-[var(--gz-surface-2)] px-3.5 py-2 text-xs text-[var(--foreground)] shadow-lg sm:mx-5">
             <span>
@@ -3759,6 +3839,8 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
           onStatusDraftChange={setStatusDraft}
           birthDateDraft={birthDateDraft}
           onBirthDateDraftChange={setBirthDateDraft}
+          allowAdultBotRepliesDraft={allowAdultBotRepliesDraft}
+          onAllowAdultBotRepliesDraftChange={setAllowAdultBotRepliesDraft}
           notifPermission={notifPermission}
           notifPromptNote={notifPromptNote}
           onPushNotificationsClick={() => void handlePushNotificationsClick()}
@@ -3769,6 +3851,8 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
           badgeDraft={badgeDraft}
           onBadgeDraftChange={setBadgeDraft}
           onUpdateMemberBadge={(badge, grant) => void updateMemberBadge(badge, grant)}
+          onImpersonateBot={liveBotId => void impersonateBotFromProfile(liveBotId)}
+          impersonatingBot={impersonatingBot}
           onMessageUser={targetProfile => {
             closeProfileModal();
             const existing = contacts.find(contact => contact.id === targetProfile.id);

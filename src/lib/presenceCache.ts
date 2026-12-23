@@ -1,7 +1,9 @@
 import mongoose from 'mongoose';
 import { sortUsersByRank } from '@/lib/badges';
+import { isLiveBotOnline } from '@/lib/liveBots';
 import type { UserStatus } from '@/lib/profile';
 import ChatRoom from '@/models/ChatRoom';
+import LiveBot from '@/models/LiveBot';
 import User from '@/models/User';
 
 export const PRESENCE_GRACE_MS = 60_000;
@@ -44,6 +46,7 @@ export interface RosterEntry {
   badges: string[];
   role: 'user' | 'admin';
   status: UserStatus;
+  online?: boolean;
   lastActive: string | null;
   birthday: string | null;
 }
@@ -161,6 +164,10 @@ export async function getCachedUserRoster(excludeUserId: string) {
           .select('_id username profileImage gender badges dateOfBirth role status lastActive')
           .sort({ username: 1 })
           .lean()) as unknown as RawRosterUser[];
+        const bots = await LiveBot.find({ userId: { $in: rows.map(row => row._id) } })
+          .select('userId availability onlineUntil dailyStart dailyEnd timezone')
+          .lean();
+        const botsByUserId = new Map(bots.map(bot => [bot.userId.toString(), bot]));
         const users = sortUsersByRank(
           rows.map(row => ({
             id: row._id.toString(),
@@ -169,7 +176,12 @@ export async function getCachedUserRoster(excludeUserId: string) {
             gender: row.gender || '',
             badges: row.badges || [],
             role: row.role || 'user',
-            status: row.status || 'free',
+            status: botsByUserId.has(row._id.toString())
+              ? (isLiveBotOnline(botsByUserId.get(row._id.toString())!) ? 'free' : 'offline')
+              : row.status || 'free',
+            ...(botsByUserId.has(row._id.toString())
+              ? { online: isLiveBotOnline(botsByUserId.get(row._id.toString())!) }
+              : {}),
             lastActive: row.lastActive ? new Date(row.lastActive).toISOString() : null,
             birthday: row.dateOfBirth ? new Date(row.dateOfBirth).toISOString().slice(5, 10) : null,
           }))
@@ -186,7 +198,7 @@ export async function getCachedUserRoster(excludeUserId: string) {
 
   const users = roster.users.filter(item => item.id !== excludeUserId);
   const signature = users
-    .map(item => `${item.id}:${item.username}:${item.profileImage}:${item.gender}:${item.badges.join(',')}:${item.role}:${item.status}:${item.birthday || ''}`)
+    .map(item => `${item.id}:${item.username}:${item.profileImage}:${item.gender}:${item.badges.join(',')}:${item.role}:${item.status}:${item.online ? 1 : 0}:${item.birthday || ''}`)
     .join('|');
   return { users, signature };
 }

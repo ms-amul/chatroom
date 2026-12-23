@@ -2,11 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import {
   Activity,
   ArrowLeft,
   Bell,
+  Bot,
   Clock,
   Dices,
   ExternalLink,
@@ -34,6 +36,10 @@ import UserAvatar from '@/app/components/UserAvatar';
 import type { AdminGameEntry, AdminGameSource, AdminGameStatus, AdminGamesSummary } from '@/lib/adminGames';
 import { BADGE_LABELS, MEMBER_BADGES, hasAdminAccess, type MemberBadge } from '@/lib/badges';
 
+const LiveBotsPanel = dynamic(() => import('./LiveBotsPanel'), {
+  loading: () => <div role="status" className="rounded-[12px] border border-[var(--glass-border)] bg-[var(--surface-primary)] px-4 py-10 text-center text-xs text-[var(--text-muted)]">Loading Live Bots…</div>,
+});
+
 interface AdminUser {
   id: string;
   username: string;
@@ -42,6 +48,7 @@ interface AdminUser {
   lastActive: string | null;
   profileImage?: string;
   gender?: string;
+  isGuest?: boolean;
   badges: string[];
   dateOfBirth?: string | null;
 }
@@ -89,7 +96,7 @@ interface AdminStorage {
   }>;
 }
 
-type AdminTab = 'overview' | 'games' | 'moderation' | 'accounts';
+type AdminTab = 'overview' | 'games' | 'livebots' | 'moderation' | 'accounts';
 
 function formatStorageSize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
@@ -218,6 +225,8 @@ export default function AdminPage() {
   const router = useRouter();
   const [adminId, setAdminId] = useState('');
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
+  const [hasOpenedLiveBots, setHasOpenedLiveBots] = useState(false);
+  const [liveBotsRevision, setLiveBotsRevision] = useState(0);
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [activity, setActivity] = useState<ActivityDay[]>([]);
@@ -406,7 +415,7 @@ export default function AdminPage() {
   };
 
   const deleteUser = async (person: AdminUser) => {
-    if (!window.confirm(`Permanently delete ${person.username} and all their messages?`)) return;
+    if (!window.confirm(`Permanently delete ${person.username} and all their messages, media, and conversation data?`)) return;
     setBusyId(person.id);
     setError('');
     try {
@@ -417,6 +426,7 @@ export default function AdminPage() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Unable to delete user.');
       setUsers(current => current.filter(user => user.id !== person.id));
+      setLiveBotsRevision(current => current + 1);
       await loadAdminData(token || '');
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'Network error.');
@@ -711,6 +721,7 @@ export default function AdminPage() {
           {[
             { id: 'overview' as const, label: 'Overview', icon: Activity },
             { id: 'games' as const, label: `Games (${summary?.total ?? games.length})`, icon: Gamepad2 },
+            { id: 'livebots' as const, label: 'Live Bots', icon: Bot },
             { id: 'moderation' as const, label: 'Cleanup & Storage', icon: ShieldCheck },
             { id: 'accounts' as const, label: `Accounts (${users.length})`, icon: UserRound },
           ].map(tab => {
@@ -719,7 +730,10 @@ export default function AdminPage() {
               <button
                 key={tab.id}
                 type="button"
-                onClick={() => setActiveTab(tab.id)}
+                onClick={() => {
+                  if (tab.id === 'livebots') setHasOpenedLiveBots(true);
+                  setActiveTab(tab.id);
+                }}
                 className={`inline-flex shrink-0 flex-1 items-center justify-center gap-1.5 rounded-[8px] px-3 py-2 text-xs font-semibold transition-colors sm:flex-none ${
                   active
                     ? 'bg-[var(--cta-bg)] text-[var(--cta-text)]'
@@ -732,6 +746,12 @@ export default function AdminPage() {
             );
           })}
         </nav>
+
+        {hasOpenedLiveBots && (
+          <div className={activeTab === 'livebots' ? 'space-y-4' : 'hidden'} aria-hidden={activeTab !== 'livebots'}>
+            <LiveBotsPanel key={liveBotsRevision} token={token || ''} />
+          </div>
+        )}
 
         {/* TAB 1: OVERVIEW */}
         {activeTab === 'overview' && (
@@ -1244,6 +1264,9 @@ export default function AdminPage() {
                           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                             <MemberBadges badges={person.badges} role={person.role} />
                             <p className="truncate text-sm font-semibold text-[var(--text-primary)]">{person.username}</p>
+                            {person.isGuest && (
+                              <span className="rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-1.5 py-0.5 text-[9px] font-semibold text-[var(--accent-text)]">Guest</span>
+                            )}
                           </div>
                           <p className="mt-0.5 text-[10px] text-[var(--text-muted)]">
                             Joined {new Date(person.createdAt).toLocaleDateString()} · Active {timeAgo(person.lastActive)}

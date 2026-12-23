@@ -741,6 +741,7 @@ The administration interface must share the same visual identity while prioritiz
 - Audit logs.
 - Security.
 - Configuration.
+- Live Bot profiles.
 
 ## Dashboard
 
@@ -758,6 +759,16 @@ Include relevant metrics:
 
 Use meaningful charts.
 
+## Live Bot management
+
+- Keep profile creation compact and separate from the existing member-account controls.
+- Show each profile's schedule-derived online state, profile details, and an immediate **Go** action.
+- Group schedule controls so always-on, timed (6/12 hours), and daily timezone-aware windows are easy to scan and edit.
+- The managed chat session must visibly identify the profile being used and provide a clear, one-action return to the admin console.
+- On a bot profile opened by an authorized admin, show an **Impersonate** action that opens the existing managed chat session directly.
+- Each managed profile can lazily load and refresh a compact, newest-first inbox of recent direct messages, identifying whether each message came from the profile or another member.
+- Load the Live Bots management panel only when its tab is opened; greeting matching stays in a small standalone engine, and reply persistence must not delay the sender's message acknowledgment.
+
 Do not add arbitrary metrics just to fill space.
 
 ## User management
@@ -766,6 +777,8 @@ Include:
 - Search.
 - Filters.
 - Account profiles.
+- A clear Guest label for temporary profiles, with their recorded IP/location and network details available to authorized administrators through profile details.
+- Make adult bot replies an explicit, private opt-in. Enable it only for accounts whose saved birth date indicates age 18+, explain that only female Live Bots are eligible, and ensure the bot replies only after the member initiates an adult topic.
 - Account status.
 - Roles.
 - Restrictions.

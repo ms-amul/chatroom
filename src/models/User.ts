@@ -1,14 +1,17 @@
 import mongoose from 'mongoose';
+import { GUEST_TTL_FALLBACK_SECONDS } from '@/lib/guestAccountPolicy';
 
 const ChatroomUserSchema = new mongoose.Schema({
   username: { type: String, required: true, trim: true, minlength: 3, maxlength: 24 },
   usernameLower: { type: String, trim: true, lowercase: true, select: false },
   passwordHash: { type: String, required: true, select: false },
+  isGuest: { type: Boolean, default: false },
   role: { type: String, enum: ['user', 'admin'], default: 'user' },
   profileImage: { type: String, trim: true, maxlength: 500, default: '' },
   gender: { type: String, enum: ['male', 'female', 'trans', 'other', ''], default: '' },
   status: { type: String, enum: ['free', 'offline', 'dnd'], default: 'free' },
   dateOfBirth: { type: Date, default: null },
+  allowAdultBotReplies: { type: Boolean, default: false },
   badges: { type: [String], enum: ['commander', 'queen', 'verified', 'vip', 'top_contributor', 'mentor', 'early_member'], default: [] },
   lastIp: { type: String, default: '', select: false },
   lastIpLocation: {
@@ -25,6 +28,15 @@ const ChatroomUserSchema = new mongoose.Schema({
 ChatroomUserSchema.index({ username: 1 }, { unique: true });
 ChatroomUserSchema.index({ usernameLower: 1 }, { unique: true, sparse: true });
 ChatroomUserSchema.index({ lastActive: -1 });
+ChatroomUserSchema.index({ isGuest: 1, lastActive: 1 });
+ChatroomUserSchema.index(
+  { lastActive: 1 },
+  { expireAfterSeconds: GUEST_TTL_FALLBACK_SECONDS, partialFilterExpression: { isGuest: true } }
+);
+ChatroomUserSchema.index(
+  { createdAt: 1 },
+  { expireAfterSeconds: GUEST_TTL_FALLBACK_SECONDS, partialFilterExpression: { isGuest: true, lastActive: null } }
+);
 ChatroomUserSchema.index({ createdAt: -1 });
 
 export default mongoose.models.ChatroomUser || mongoose.model('ChatroomUser', ChatroomUserSchema, 'chatroom_users');

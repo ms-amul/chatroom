@@ -163,6 +163,7 @@ export default function LiveStudioClient({
   const mode = inferModeFromCode(roomCode, initialMode);
   const [selectedLobbyMode, setSelectedLobbyMode] = useState<LiveMode>(mode);
   const [joinInput, setJoinInput] = useState('');
+  const [openingRoom, setOpeningRoom] = useState(false);
 
   const [token, setToken] = useState<string | null>(null);
   const [user, setUser] = useState<ChatroomUser | null>(null);
@@ -583,23 +584,27 @@ export default function LiveStudioClient({
   // Lobby view when no roomCode is in the URL (/live)
   if (!roomCode) {
     const createRoom = (chosenMode: LiveMode) => {
+      if (openingRoom) return;
       const code = makeRoomCode(chosenMode);
       try {
         sessionStorage.setItem(`goszip-live-creator:${code}`, user.id);
       } catch {
         // Ignore storage restrictions.
       }
+      setOpeningRoom(true);
       router.push(`/live/${code}`);
     };
 
     const handleJoinSubmit = (event: FormEvent) => {
       event.preventDefault();
+      if (openingRoom) return;
       const raw = joinInput.trim();
       if (!raw) return;
       try {
         if (raw.startsWith('http://') || raw.startsWith('https://')) {
           const parsed = new URL(raw);
           if (parsed.pathname.startsWith('/live/')) {
+            setOpeningRoom(true);
             router.push(parsed.pathname);
             return;
           }
@@ -609,6 +614,7 @@ export default function LiveStudioClient({
       }
       const cleanCode = raw.replace(/[^a-zA-Z0-9_-]/g, '');
       if (cleanCode.length >= 4) {
+        setOpeningRoom(true);
         router.push(`/live/${cleanCode}`);
       }
     };
@@ -679,13 +685,15 @@ export default function LiveStudioClient({
                   </div>
                   <button
                     type="button"
+                    disabled={openingRoom}
                     onClick={e => {
                       e.stopPropagation();
                       createRoom(key);
                     }}
-                    className="ios-send-btn inline-flex h-9 w-full items-center justify-center gap-2 rounded-[8px] text-xs font-semibold"
+                    aria-busy={openingRoom}
+                    className="ios-send-btn inline-flex h-9 w-full items-center justify-center gap-2 rounded-[8px] text-xs font-semibold disabled:cursor-wait disabled:opacity-70"
                   >
-                    Create {info.label} <ArrowRight className="h-3.5 w-3.5" />
+                    {openingRoom ? 'Opening room…' : <>Create {info.label} <ArrowRight className="h-3.5 w-3.5" /></>}
                   </button>
                 </div>
               );
@@ -707,10 +715,11 @@ export default function LiveStudioClient({
             </div>
             <button
               type="submit"
-              disabled={!joinInput.trim()}
-              className="ios-send-btn h-9 shrink-0 rounded-[8px] px-4 text-xs font-semibold disabled:opacity-45"
+              disabled={!joinInput.trim() || openingRoom}
+              aria-busy={openingRoom}
+              className="ios-send-btn h-9 shrink-0 rounded-[8px] px-4 text-xs font-semibold disabled:cursor-wait disabled:opacity-45"
             >
-              Join
+              {openingRoom ? 'Opening…' : 'Join'}
             </button>
           </form>
         </div>
