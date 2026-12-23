@@ -58,40 +58,37 @@ export async function createLiveBotAutoReply({
   recipientId: string;
   message: string;
 }, engine: LiveBotAutoReplyEngine = generateLiveBotAutoReply) {
-    // --- TEMP: testing only, restore before deploying ---
-  // const adultIntent = hasAdultReplyIntent(message);
-  // let text: string | null;
-  // if (adultIntent) {
-  //   const [recipient, botProfile, botConfig] = await Promise.all([
-  //     User.findById(recipientId).select('dateOfBirth allowAdultBotReplies'),
-  //     User.findById(botUserId).select('gender'),
-  //     LiveBot.findOne({ userId: botUserId })
-  //       .select('autoReplyEnabled availability onlineUntil dailyStart dailyEnd timezone')
-  //       .lean(),
-  //   ]);
-  //   if (
-  //     !recipient?.allowAdultBotReplies ||
-  //     (computeAge(recipient.dateOfBirth) ?? 0) < 18 ||
-  //     botProfile?.gender !== 'female' ||
-  //     !botConfig?.autoReplyEnabled ||
-  //     !isLiveBotOnline(botConfig)
-  //   ) return null;
-  //   text = engine(message, { allowAdult: true, chatId: `${botUserId}:${recipientId}` });
-  // } else {
-  //   text = engine(message);
-  //   if (!text) return null;
-  // }
-  // if (!text) return null;
-  //
-  // if (!adultIntent) {
-  //   const botConfig = await LiveBot.findOne({ userId: botUserId })
-  //     .select('autoReplyEnabled availability onlineUntil dailyStart dailyEnd timezone')
-  //     .lean();
-  //   if (!botConfig?.autoReplyEnabled || !isLiveBotOnline(botConfig)) return null;
-  // }
-
-  const text = engine(message);
+  const adultIntent = hasAdultReplyIntent(message);
+  let text: string | null;
+  if (adultIntent) {
+    // const [recipient, botProfile, botConfig] = await Promise.all([
+    //   User.findById(recipientId).select('dateOfBirth allowAdultBotReplies'),
+    //   User.findById(botUserId).select('gender'),
+    //   LiveBot.findOne({ userId: botUserId })
+    //     .select('autoReplyEnabled availability onlineUntil dailyStart dailyEnd timezone')
+    //     .lean(),
+    // ]);
+    // if (
+    //   !recipient?.allowAdultBotReplies ||
+    //   (computeAge(recipient.dateOfBirth) ?? 0) < 18 ||
+    //   botProfile?.gender !== 'female' ||
+    //   !botConfig?.autoReplyEnabled ||
+    //   !isLiveBotOnline(botConfig)
+    // ) return null;
+    text = engine(message, { allowAdult: true, chatId: `${botUserId}:${recipientId}` });
+  } else {
+    text = engine(message);
+    if (!text) return null;
+  }
   if (!text) return null;
+
+  if (!adultIntent) {
+    const botConfig = await LiveBot.findOne({ userId: botUserId })
+      .select('autoReplyEnabled availability onlineUntil dailyStart dailyEnd timezone')
+      .lean();
+    if (!botConfig?.autoReplyEnabled || !isLiveBotOnline(botConfig)) return null;
+  }
+
   await new Promise(resolve => setTimeout(resolve, 900 + Math.floor(Math.random() * 1400)));
 
   const reply = await ChatMessage.create({
