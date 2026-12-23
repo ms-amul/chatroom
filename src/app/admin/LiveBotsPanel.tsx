@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import { Bot, Clock, ExternalLink, LoaderCircle, MessageSquareText, RefreshCw, Save, Trash2, UserRoundPlus } from 'lucide-react';
+import { Bot, Clock, ExternalLink, KeyRound, LoaderCircle, MessageSquareText, RefreshCw, Save, Trash2, UserRoundPlus, X } from 'lucide-react';
 import UserAvatar from '@/app/components/UserAvatar';
 
 interface LiveBotAdminItem {
@@ -60,6 +60,11 @@ export default function LiveBotsPanel({ token }: { token: string }) {
   const [botMessages, setBotMessages] = useState<Record<string, LiveBotMessage[]>>({});
   const [messageLoading, setMessageLoading] = useState<Record<string, boolean>>({});
   const [messageErrors, setMessageErrors] = useState<Record<string, string>>({});
+  const [passwordTarget, setPasswordTarget] = useState<LiveBotAdminItem | null>(null);
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [passwordBusy, setPasswordBusy] = useState(false);
+  const [passwordError, setPasswordError] = useState('');
 
   const fetchLiveBots = useCallback(async (signal?: AbortSignal) => {
     const response = await fetch('/api/admin/livebots', {
@@ -186,6 +191,46 @@ export default function LiveBotsPanel({ token }: { token: string }) {
     } finally {
       setBotBusyId(null);
     }
+  };
+
+  const resetBotPassword = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!token || !passwordTarget || passwordBusy) return;
+    if (newPassword.length < 8 || newPassword.length > 72) {
+      setPasswordError('Use a password between 8 and 72 characters.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordError('Passwords do not match.');
+      return;
+    }
+
+    setPasswordBusy(true);
+    setPasswordError('');
+    try {
+      const response = await fetch(`/api/admin/livebots/${passwordTarget.id}/password`, {
+        method: 'POST',
+        headers: { Authorization: ['Bearer', token].join(' '), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: newPassword }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.error || 'Unable to reset bot password.');
+      setNotice(`Password updated for ${passwordTarget.username}. They can now sign in with this username and password.`);
+      setPasswordTarget(null);
+      setNewPassword('');
+      setConfirmPassword('');
+    } catch (requestError) {
+      setPasswordError(requestError instanceof Error ? requestError.message : 'Unable to reset bot password.');
+    } finally {
+      setPasswordBusy(false);
+    }
+  };
+
+  const openPasswordModal = (bot: LiveBotAdminItem) => {
+    setPasswordTarget(bot);
+    setNewPassword('');
+    setConfirmPassword('');
+    setPasswordError('');
   };
 
   const goAsLiveBot = async (bot: LiveBotAdminItem) => {
@@ -361,6 +406,15 @@ export default function LiveBotsPanel({ token }: { token: string }) {
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => openPasswordModal(item)}
+                    disabled={Boolean(botBusyId) || passwordBusy}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-[8px] border border-[var(--glass-border)] bg-[var(--surface-secondary)] px-2.5 text-[11px] font-semibold text-[var(--text-primary)] disabled:opacity-50"
+                  >
+                    <KeyRound className="h-3.5 w-3.5" />
+                    Set / reset password
+                  </button>
                   <button type="button" onClick={() => void goAsLiveBot(item)} disabled={Boolean(botBusyId)} className="inline-flex h-8 items-center gap-1.5 rounded-[8px] bg-[var(--cta-bg)] px-3 text-xs font-semibold text-[var(--cta-text)] disabled:opacity-50">
                     {botBusy ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <ExternalLink className="h-3.5 w-3.5" />} Go
                   </button>
@@ -441,6 +495,93 @@ export default function LiveBotsPanel({ token }: { token: string }) {
           );
         })}
       </section>
+      {passwordTarget && (
+        <div
+          className="profile-overlay fixed inset-0 z-[90] grid place-items-center p-4"
+          role="presentation"
+          onMouseDown={event => {
+            if (event.target === event.currentTarget && !passwordBusy) setPasswordTarget(null);
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="live-bot-password-title"
+            aria-describedby="live-bot-password-description"
+            className="profile-panel ios-glass-panel w-full max-w-sm rounded-2xl p-5"
+          >
+            <div className="mb-4 flex items-start justify-between gap-3">
+              <div>
+                <h2 id="live-bot-password-title" className="text-sm font-semibold text-[var(--text-primary)]">
+                  Set / reset password for {passwordTarget.username}
+                </h2>
+                <p id="live-bot-password-description" className="mt-1 text-[11px] leading-4 text-[var(--text-secondary)]">
+                  Anyone with these credentials can sign in as this profile.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPasswordTarget(null)}
+                disabled={passwordBusy}
+                aria-label="Close password dialog"
+                className="rounded-md p-1.5 text-[var(--text-secondary)] hover:bg-[var(--accent-soft)] disabled:opacity-50"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <form onSubmit={event => void resetBotPassword(event)} className="space-y-3">
+              <label className="block text-[11px] font-medium text-[var(--text-secondary)]">
+                New password
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  maxLength={72}
+                  autoComplete="new-password"
+                  autoFocus
+                  value={newPassword}
+                  onChange={event => setNewPassword(event.target.value)}
+                  className="mt-1 h-10 w-full rounded-[8px] border border-[var(--glass-border)] bg-[var(--surface-secondary)] px-3 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent-border)]"
+                />
+              </label>
+              <label className="block text-[11px] font-medium text-[var(--text-secondary)]">
+                Confirm password
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  maxLength={72}
+                  autoComplete="new-password"
+                  value={confirmPassword}
+                  onChange={event => setConfirmPassword(event.target.value)}
+                  className="mt-1 h-10 w-full rounded-[8px] border border-[var(--glass-border)] bg-[var(--surface-secondary)] px-3 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent-border)]"
+                />
+              </label>
+              <p role={passwordError ? 'alert' : undefined} className={`min-h-4 text-[11px] ${passwordError ? 'text-[var(--danger)]' : 'text-[var(--text-muted)]'}`}>
+                {passwordError || 'Use at least 8 characters. Passwords are stored securely as a hash.'}
+              </p>
+              <div className="flex justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  disabled={passwordBusy}
+                  onClick={() => setPasswordTarget(null)}
+                  className="h-9 rounded-[8px] border border-[var(--glass-border)] px-3 text-xs font-medium text-[var(--text-primary)] disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={passwordBusy || !newPassword || !confirmPassword}
+                  className="inline-flex h-9 items-center gap-2 rounded-[8px] bg-[var(--cta-bg)] px-3 text-xs font-semibold text-[var(--cta-text)] disabled:opacity-50"
+                >
+                  {passwordBusy && <LoaderCircle className="h-3.5 w-3.5 animate-spin" />}
+                  {passwordBusy ? 'Saving…' : 'Save password'}
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
     </div>
   );
 }
