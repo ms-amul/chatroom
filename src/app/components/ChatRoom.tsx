@@ -1273,6 +1273,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
           body: JSON.stringify({
             clientId: presenceClientId,
             activeRoomId: selectedIdRef.current ? '' : activeRoomIdRef.current,
+            activeConversationId: selectedIdRef.current || '',
           }),
         });
         if (!response.ok) return;
@@ -1306,6 +1307,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
             if (activeRoomIdRef.current && socket.readyState === WebSocket.OPEN) {
               socket.send(JSON.stringify({ type: 'room:join', roomId: activeRoomIdRef.current }));
             }
+            socket.send(JSON.stringify({ type: 'chat:active', userId: selectedIdRef.current || '' }));
             void syncActiveThread();
             void refreshPresence();
             if (heartbeatTimer) window.clearInterval(heartbeatTimer);
@@ -1725,10 +1727,17 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
   useEffect(() => {
     if (!token || !presenceClientIdRef.current) return;
     const currentRoomId = selectedId ? '' : activeRoomId;
+    if (socketRef.current?.readyState === WebSocket.OPEN) {
+      socketRef.current.send(JSON.stringify({ type: 'chat:active', userId: selectedId || '' }));
+    }
     void fetch('/api/chat/presence', {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ clientId: presenceClientIdRef.current, activeRoomId: currentRoomId }),
+      body: JSON.stringify({
+        clientId: presenceClientIdRef.current,
+        activeRoomId: currentRoomId,
+        activeConversationId: selectedId || '',
+      }),
     })
       .then(res => (res.ok ? res.json() : null))
       .then(data => {

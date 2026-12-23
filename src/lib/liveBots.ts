@@ -1,4 +1,5 @@
 import ChatMessage from '@/models/ChatMessage';
+import ChatPresenceModel from '@/models/ChatPresence';
 import LiveBot from '@/models/LiveBot';
 import User from '@/models/User';
 import { computeAge } from '@/lib/profile';
@@ -80,6 +81,14 @@ async function getConsecutiveGreetingCount(botUserId: string, recipientId: strin
   return count;
 }
 
+async function isChatOpenWithRecipient(botUserId: string, recipientId: string) {
+  return Boolean(await ChatPresenceModel.exists({
+    userId: botUserId,
+    activeConversationId: recipientId,
+    expiresAt: { $gt: new Date() },
+  }));
+}
+
 export async function createLiveBotAutoReply({
   botUserId,
   botUsername,
@@ -91,29 +100,23 @@ export async function createLiveBotAutoReply({
   recipientId: string;
   message: string;
 }, engine: LiveBotAutoReplyEngine = generateLiveBotAutoReply) {
+  const botConfig = await LiveBot.findOne({ userId: botUserId })
+    .select('autoReplyEnabled availability onlineUntil dailyStart dailyEnd timezone')
+    .lean();
+  if (!botConfig?.autoReplyEnabled || !isLiveBotOnline(botConfig)) return null;
+  if (await isChatOpenWithRecipient(botUserId, recipientId)) return null;
+
   const adultIntent = hasAdultReplyIntent(message);
   let text: string | null;
   if (adultIntent) {
-    // const [recipient, botProfile, botConfig] = await Promise.all([
-    //   User.findById(recipientId).select('dateOfBirth allowAdultBotReplies'),
-    //   User.findById(botUserId).select('gender'),
-    //   LiveBot.findOne({ userId: botUserId })
-    //     .select('autoReplyEnabled availability onlineUntil dailyStart dailyEnd timezone')
-    //     .lean(),
-    // ]);
-    // if (
-    //   !recipient?.allowAdultBotReplies ||
-    //   (computeAge(recipient.dateOfBirth) ?? 0) < 18 ||
-    //   botProfile?.gender !== 'female' ||
-    //   !botConfig?.autoReplyEnabled ||
-    //   !isLiveBotOnline(botConfig)
-    // ) return null;
+    const [recipient, botProfile] = await Promise.all([
+      User.findById(recipientId).select('dateOfBirth'),
+      User.findById(botUserId).select('gender'),
+    ]);
+    if (botProfile?.gender !== 'female') return null;
+    // if ((computeAge(recipient?.dateOfBirth) ?? 0) < 18 || botProfile?.gender !== 'female') return null;
     text = engine(message, { allowAdult: true, chatId: `${botUserId}:${recipientId}` });
   } else {
-    const botConfig = await LiveBot.findOne({ userId: botUserId })
-      .select('autoReplyEnabled availability onlineUntil dailyStart dailyEnd timezone')
-      .lean();
-    if (!botConfig?.autoReplyEnabled || !isLiveBotOnline(botConfig)) return null;
     const consecutiveGreetings = isGreetingOnly(message)
       ? await getConsecutiveGreetingCount(botUserId, recipientId)
       : undefined;
@@ -126,6 +129,7 @@ export async function createLiveBotAutoReply({
   if (!text) return null;
 
   await new Promise(resolve => setTimeout(resolve, 900 + Math.floor(Math.random() * 1400)));
+  if (await isChatOpenWithRecipient(botUserId, recipientId)) return null;
 
   const reply = await ChatMessage.create({
     senderId: botUserId,

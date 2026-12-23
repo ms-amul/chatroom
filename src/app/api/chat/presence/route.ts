@@ -23,6 +23,9 @@ export async function POST(request: NextRequest) {
     const clientId = typeof body.clientId === 'string' && /^[a-zA-Z0-9-]{12,64}$/.test(body.clientId) ? body.clientId : '';
     if (!clientId) return NextResponse.json({ error: 'Invalid presence client.' }, { status: 400 });
     const rawRoomId = typeof body.activeRoomId === 'string' && mongoose.isValidObjectId(body.activeRoomId) ? body.activeRoomId : '';
+    const activeConversationId = typeof body.activeConversationId === 'string' && mongoose.isValidObjectId(body.activeConversationId)
+      ? body.activeConversationId
+      : '';
     const inLiveGame = Boolean(body.inLiveGame);
 
     const userId = user._id.toString();
@@ -40,6 +43,7 @@ export async function POST(request: NextRequest) {
             userId: user._id,
             username: user.username,
             activeRoomId: inLiveGame ? '' : rawRoomId,
+            activeConversationId: inLiveGame ? '' : activeConversationId,
             inLiveGame,
             updatedAt: new Date(now),
             expiresAt,
@@ -103,7 +107,14 @@ export async function DELETE(request: NextRequest) {
 
     await ChatPresenceModel.updateOne(
       { socketId: `http:${userId}:${clientId}` },
-      { $set: { activeRoomId: '', inLiveGame: false, expiresAt: new Date(Date.now() + PRESENCE_GRACE_MS) } }
+      {
+        $set: {
+          activeRoomId: '',
+          activeConversationId: '',
+          inLiveGame: false,
+          expiresAt: new Date(Date.now() + PRESENCE_GRACE_MS),
+        },
+      }
     );
     invalidatePresenceCache();
     return NextResponse.json({ success: true });

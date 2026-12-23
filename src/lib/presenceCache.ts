@@ -4,6 +4,7 @@ import { isLiveBotOnline } from '@/lib/liveBots';
 import type { UserStatus } from '@/lib/profile';
 import ChatRoom from '@/models/ChatRoom';
 import LiveBot from '@/models/LiveBot';
+import ChatPresenceModel from '@/models/ChatPresence';
 import User from '@/models/User';
 
 export const PRESENCE_GRACE_MS = 60_000;
@@ -13,18 +14,7 @@ export const PRESENCE_WRITE_THROTTLE_MS = 40_000;
 const PRESENCE_CACHE_TTL_MS = 4_000;
 const ROSTER_CACHE_TTL_MS = 15_000;
 
-const PresenceSchema = new mongoose.Schema({
-  userId: { type: mongoose.Schema.Types.ObjectId, required: true, index: true },
-  socketId: { type: String, required: true, unique: true },
-  username: { type: String, required: true },
-  activeRoomId: { type: String, default: '' },
-  inLiveGame: { type: Boolean, default: false },
-  updatedAt: { type: Date, default: Date.now },
-  expiresAt: { type: Date, required: true, expires: 0 },
-});
-
-export const ChatPresenceModel =
-  mongoose.models.ChatroomPresence || mongoose.model('ChatroomPresence', PresenceSchema, 'chatroom_presence');
+export { default as ChatPresenceModel } from '@/models/ChatPresence';
 
 export interface CachedPresenceSnapshot {
   userIds: string[];

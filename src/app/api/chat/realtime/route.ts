@@ -561,6 +561,23 @@ export async function GET(request: NextRequest) {
         return;
       }
 
+      if (message.type === 'chat:active') {
+        const peerId = typeof message.userId === 'string' && mongoose.isValidObjectId(message.userId) && message.userId !== user.id
+          ? message.userId
+          : '';
+        try {
+          await connectDB();
+          if (peerId && !(await User.exists({ _id: peerId }))) return;
+          await ChatPresenceModel.updateOne(
+            { socketId },
+            { $set: { activeConversationId: peerId, updatedAt: new Date() } }
+          );
+        } catch (error) {
+          console.error('Unable to update active chat presence:', error);
+        }
+        return;
+      }
+
       if (message.type === 'chat:read' && typeof message.userId === 'string' && mongoose.isValidObjectId(message.userId)) {
         try {
           await connectDB();
@@ -876,7 +893,7 @@ export async function GET(request: NextRequest) {
         await connectDB();
         await ChatPresenceModel.updateOne(
           { socketId },
-          { $set: { expiresAt: new Date(Date.now() + PRESENCE_GRACE_MS) } }
+          { $set: { activeConversationId: '', expiresAt: new Date(Date.now() + PRESENCE_GRACE_MS) } }
         );
       } catch (error) {
         console.error('Chatroom presence cleanup failed:', error);
