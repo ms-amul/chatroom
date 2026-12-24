@@ -1,6 +1,6 @@
 export const MEMBER_BADGES = [
   'commander', 'queen', 'verified', 'vip',
-  'top_contributor', 'mentor', 'early_member'
+  'top_contributor', 'mentor', 'early_member', 'assistant', 'moderator'
 ] as const;
 
 export type MemberBadge = typeof MEMBER_BADGES[number];
@@ -12,7 +12,9 @@ export const BADGE_LABELS: Record<MemberBadge, string> = {
   vip: 'VIP',
   top_contributor: 'Top contributor',
   mentor: 'Mentor',
-  early_member: 'Early member'
+  early_member: 'Early member',
+  assistant: 'Assistant',
+  moderator: 'Moderator'
 };
 
 export const OWNER_ASSET = '/roles/owner.gif';
@@ -24,7 +26,9 @@ export const BADGE_ASSETS: Record<MemberBadge, string> = {
   vip: '/roles/vip.gif',
   top_contributor: '/roles/top_contributor.gif',
   mentor: '/roles/mentor.gif',
-  early_member: '/roles/early_member.gif'
+  early_member: '/roles/early_member.gif',
+  assistant: '/roles/assistant.gif',
+  moderator: '/roles/moderator.gif'
 };
 
 export const BADGE_STYLES: Record<MemberBadge, string> = {
@@ -34,7 +38,9 @@ export const BADGE_STYLES: Record<MemberBadge, string> = {
   vip: 'from-orange-300/20 to-amber-500/5 text-orange-200 ring-orange-300/20',
   top_contributor: 'from-emerald-300/15 to-teal-400/5 text-emerald-200 ring-emerald-300/15',
   mentor: 'from-violet-300/15 to-indigo-400/5 text-violet-200 ring-violet-300/15',
-  early_member: 'from-cyan-300/15 to-blue-400/5 text-cyan-200 ring-cyan-300/15'
+  early_member: 'from-cyan-300/15 to-blue-400/5 text-cyan-200 ring-cyan-300/15',
+  assistant: 'from-blue-300/15 to-indigo-400/5 text-blue-200 ring-blue-300/15',
+  moderator: 'from-rose-300/15 to-red-400/5 text-rose-200 ring-rose-300/15'
 };
 
 const RANK_PRIORITY_ORDER: MemberBadge[] = [
@@ -46,6 +52,14 @@ const RANK_PRIORITY_ORDER: MemberBadge[] = [
   'mentor',
   'early_member'
 ];
+
+export function canViewIpInfo(account?: { role?: string | null; badges?: string[] | null } | null): boolean {
+  return hasAdminAccess(account) || Boolean(account?.badges?.some(badge => badge === 'assistant' || badge === 'moderator'));
+}
+
+export function canUseAutoReply(account?: { role?: string | null; badges?: string[] | null } | null): boolean {
+  return canViewIpInfo(account);
+}
 
 export function hasAdminAccess(account?: { role?: string | null; badges?: string[] | null } | null): boolean {
   if (!account) return false;

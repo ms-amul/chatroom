@@ -39,6 +39,7 @@ export interface ProfileDetails extends ChatroomUser {
     organization?: string;
   };
   ipLocationConfigured?: boolean;
+  autoReplyEnabled?: boolean;
 }
 
 export interface LiveMedia {

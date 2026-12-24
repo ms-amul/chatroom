@@ -777,7 +777,8 @@ Include:
 - Search.
 - Filters.
 - Account profiles.
-- A clear Guest label for temporary profiles, with their recorded IP/location and network details available to authorized administrators through profile details.
+- A clear Guest label for temporary profiles. Owner and Queen can access guest account details; Assistant and Moderator can see IP/location fields in member profiles only and cannot access admin-console tools.
+- In a member's own profile, show a compact auto-reply switch only to Owner, Queen, Assistant, and Moderator. It starts off and saves immediately; explain that it controls automated direct-message replies.
 - Keep adult-reply eligibility out of profile settings. Enforce age 18+, female-bot eligibility, enabled bot replies, and the saved availability schedule on the server; only respond after the member initiates an adult topic.
 - Account status.
 - Roles.

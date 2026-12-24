@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 import { NextRequest, NextResponse } from 'next/server';
 import { getRequestUser } from '@/lib/auth';
-import { hasAdminAccess } from '@/lib/badges';
+import { canViewIpInfo, hasAdminAccess } from '@/lib/badges';
 import { connectDB } from '@/lib/mongodb';
 import { computeAge, dateOnly } from '@/lib/profile';
 import User from '@/models/User';
@@ -15,10 +15,15 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const { id } = await params;
     if (!mongoose.isValidObjectId(id)) return NextResponse.json({ error: 'Invalid profile.' }, { status: 400 });
     await connectDB();
-    const person = await User.findById(id).select('username role profileImage gender status badges dateOfBirth createdAt');
+    const canViewIp = canViewIpInfo(current);
+    const person = await User.findById(id).select('username role profileImage gender status badges dateOfBirth createdAt' + (canViewIp ? ' lastIpLocation +lastIp' : ''));
     if (!person) return NextResponse.json({ error: 'User not found.' }, { status: 404 });
     const isSelf = person._id.toString() === current._id.toString();
     const dob = dateOnly(person.dateOfBirth);
+    const privateNetwork = canViewIp ? {
+      ip: person.get('lastIp') || '',
+      location: person.get('lastIpLocation') || {},
+    } : {};
     return NextResponse.json({
       success: true,
       profile: {
@@ -27,7 +32,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         birthday: dob ? dob.slice(5) : null,
         age: computeAge(person.dateOfBirth),
         dateOfBirth: isSelf || hasAdminAccess(current) ? dob : null,
-        createdAt: person.createdAt
+        createdAt: person.createdAt,
+        ...privateNetwork
       }
     });
   } catch {

@@ -2246,6 +2246,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
           gender: genderDraft,
           status: statusDraft,
           dateOfBirth: birthDateDraft || null,
+          autoReplyEnabled: profileDetails?.autoReplyEnabled ?? false,
         }),
       });
       const data = await response.json();
@@ -2275,6 +2276,23 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       setProfileError(error instanceof Error ? error.message : 'Unable to save profile.');
     } finally {
       setProfileSaving(false);
+    }
+  };
+
+  const updateAutoReply = async (enabled: boolean) => {
+    setProfileError('');
+    try {
+      const response = await fetch('/api/profile', {
+        method: 'PATCH',
+        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ autoReplyEnabled: enabled }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.error || 'Unable to update auto reply.');
+      setProfileDetails(current => current ? { ...current, autoReplyEnabled: enabled } : current);
+      setUser(current => current ? { ...current, autoReplyEnabled: enabled } : current);
+    } catch (error) {
+      setProfileError(error instanceof Error ? error.message : 'Unable to update auto reply.');
     }
   };
 
@@ -3939,6 +3957,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
             void openConversation(targetContact);
           }}
           onSaveProfile={saveProfile}
+          onAutoReplyChange={enabled => void updateAutoReply(enabled)}
           onClose={closeProfileModal}
         />
       )}
