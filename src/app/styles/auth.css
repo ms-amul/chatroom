@@ -100,9 +100,37 @@
   transition: background .18s ease, color .18s ease, border-color .18s ease;
 }
 .goszip-auth-back:hover { color: var(--accent-text); border-color: var(--accent-border); background: var(--surface-secondary); }
+.goszip-auth-entry .goszip-auth-page { padding-top: 76px; }
+
+/* Login screen: quiet surfaces, clear form hierarchy, and theme-native accents. */
+.goszip-auth-page { min-height: 100svh; padding: clamp(24px, 5vh, 56px) 16px; background: var(--background); }
+.goszip-auth-page::before { display: none; }
+.goszip-auth-shell { max-width: 440px; }
+.goszip-auth-brand { min-height: 44px; margin-bottom: 20px; }
+.goszip-auth-wordmark { color: var(--text-primary); font-family: var(--font-display), var(--font-geist-sans), sans-serif; font-size: 25px; font-weight: 600; letter-spacing: -.045em; line-height: 1; }
+.goszip-auth-tagline { margin-top: 5px; color: var(--text-muted); font-size: 12px; line-height: 1.4; }
+.goszip-auth-page > section { max-width: 440px; }
+.goszip-auth-card { padding: clamp(20px, 4vw, 28px); border: 1px solid var(--glass-border); border-radius: 16px; background: var(--surface-primary); box-shadow: 0 12px 32px rgb(0 0 0 / 12%); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.goszip-auth-switch { min-height: 44px; padding: 3px; border-radius: 11px; background: var(--surface-secondary); }
+.goszip-auth-switch-option { min-height: 36px; font-size: 12px; font-weight: 500; }
+.goszip-auth-switch-indicator { border-radius: 8px; box-shadow: none; }
+.goszip-auth-card h1 { font-size: 22px; line-height: 1.2; letter-spacing: -.025em; }
+.goszip-auth-card form { margin-top: 20px; }
+.goszip-auth-card label > span:first-child { margin-bottom: 6px; font-size: 12px; }
+.goszip-auth-card input { min-height: 44px; border-radius: 9px; }
+.goszip-auth-card .ios-send-btn { min-height: 44px; border-radius: 9px; font-size: 13px; }
+.goszip-auth-card input:focus-visible { border-color: var(--accent); }
+.goszip-auth-page :where(a, button):focus-visible { outline-offset: 3px; }
+@media (max-width: 420px) {
+  .goszip-auth-page { align-items: flex-start; padding: max(24px, env(safe-area-inset-top)) 16px 24px; }
+  .goszip-auth-brand { margin-bottom: 16px; }
+  .goszip-auth-card { padding: 18px; }
+  .goszip-auth-switch-option { font-size: 11px; }
+  .goszip-auth-entry .goszip-auth-page { padding-top: 76px; }
+}
 
 @media (max-width: 380px) {
-  .goszip-auth-card { padding: 14px; }
+  .goszip-auth-card { padding: 16px; }
   .goszip-auth-switch-option { font-size: 10px; }
 }
 @media (prefers-reduced-motion: reduce) {

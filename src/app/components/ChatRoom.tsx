@@ -1261,7 +1261,6 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
     let reconnectDelay = 1000;
     let reconnectTimer: number | undefined;
     let heartbeatTimer: number | undefined;
-    let fallbackTick = 0;
     const endpoint = new URL('/api/chat/realtime', window.location.origin);
     endpoint.protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
 
@@ -1558,19 +1557,14 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
         void refreshPresence();
       }
     }, 35000);
+    // A healthy WebSocket already streams message events. Avoid repeatedly
+    // downloading the full active thread while it is connected; reconcile
+    // from HTTP only during an outage, with the socket poll as a fallback.
     const fallbackSyncTimer = window.setInterval(() => {
-      fallbackTick += 1;
-      if (socketStatusRef.current === 'connected') {
-        if (fallbackTick % 6 === 0) {
-          void syncActiveThread(false);
-        }
-        return;
-      }
-      void syncActiveThread(fallbackTick % 3 === 0);
-      if (fallbackTick % 8 === 0) {
-        void syncRoomsList();
-      }
-    }, 900);
+      if (socketStatusRef.current === 'connected') return;
+      void syncActiveThread();
+      void syncRoomsList();
+    }, 5000);
 
     let keepaliveWorker: Worker | null = null;
     let workerBlobUrl = '';
