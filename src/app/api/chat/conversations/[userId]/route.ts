@@ -170,8 +170,44 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         'ludo',
         'checkers',
         'connect4',
+        'reverseaudio',
       ].includes(body.game.kind)
     ) {
+      let sourceAudio: ChatGameState['sourceAudio'];
+      if (body.game.kind === 'reverseaudio') {
+        const gameMediaId = typeof body.game.mediaId === 'string' ? body.game.mediaId.trim() : '';
+        if (!mongoose.isValidObjectId(gameMediaId)) {
+          return NextResponse.json({ error: 'Record a voice clue before starting this game.' }, { status: 400 });
+        }
+        const asset = await MediaAsset.findOne({
+          _id: gameMediaId,
+          ownerId: access.currentUser!._id,
+          recipientId: access.peer!._id,
+          kind: 'audio',
+          expiresAt: { $gt: new Date() },
+        }).select('_id kind mimeType name expiresAt');
+        const audio = asset
+          ? hydrateMessageMedia({
+              id: asset._id.toString(),
+              kind: 'audio',
+              mimeType: asset.mimeType,
+              name: asset.name,
+              expiresAt: asset.expiresAt,
+            })
+          : undefined;
+        if (!audio?.url) {
+          return NextResponse.json({ error: 'Voice clue was not found or has expired.' }, { status: 404 });
+        }
+        sourceAudio = {
+          id: audio.id,
+          kind: 'audio',
+          mimeType: audio.mimeType,
+          name: audio.name,
+          url: audio.url,
+          expiresAt: audio.expiresAt,
+        };
+      }
+
       const existingGames = await ChatMessage.find({
         senderId: access.currentUser!._id,
         recipientId: access.peer!._id,
@@ -193,6 +229,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         {
           ...(Array.isArray(body.game.statements) ? { statements: body.game.statements } : {}),
           ...(typeof body.game.lieIndex === 'number' ? { lieIndex: body.game.lieIndex } : {}),
+          ...(sourceAudio ? { sourceAudio } : {}),
         }
       );
     }

@@ -10,7 +10,8 @@ export type DmGameKind =
   | 'memory'
   | 'ludo'
   | 'checkers'
-  | 'connect4';
+  | 'connect4'
+  | 'reverseaudio';
 export type RoomGameKind = 'dice' | 'scramble' | 'poll';
 export type ChatGameKind = DmGameKind | RoomGameKind;
 
@@ -72,6 +73,16 @@ export interface ChatGameState {
   checkersBoard?: string[];
   // Connect 4 (6x7 = 42 cells: '', 'R', 'Y')
   c4Board?: string[];
+  // Reverse & Guess
+  sourceAudio?: {
+    id: string;
+    kind: 'audio';
+    mimeType: string;
+    name: string;
+    url?: string;
+    expiresAt?: string;
+  };
+  guessText?: string;
 }
 
 const SCRAMBLE_WORDS: ReadonlyArray<{ word: string; hint: string }> = [
@@ -147,7 +158,13 @@ export function createInitialGameState(
   kind: ChatGameKind,
   creator: { id: string; username: string },
   peer?: { id: string; username: string } | null,
-  custom?: { question?: string; options?: string[]; statements?: string[]; lieIndex?: number }
+  custom?: {
+    question?: string;
+    options?: string[];
+    statements?: string[];
+    lieIndex?: number;
+    sourceAudio?: ChatGameState['sourceAudio'];
+  }
 ): ChatGameState | null {
   if (kind === 'tictactoe' && peer) {
     return {
@@ -255,6 +272,20 @@ export function createInitialGameState(
       turnId: peer.id,
       winnerId: null,
       winnerName: null,
+    };
+  }
+  if (kind === 'reverseaudio' && peer && custom?.sourceAudio?.id && custom.sourceAudio.url) {
+    return {
+      kind: 'reverseaudio',
+      sourceAudio: custom.sourceAudio,
+      xUserId: creator.id,
+      oUserId: peer.id,
+      xName: creator.username,
+      oName: peer.username,
+      winnerId: null,
+      winnerName: null,
+      revealed: false,
+      guessText: '',
     };
   }
   if (kind === 'blackjack' && peer) {
@@ -476,6 +507,7 @@ export function applyGameMove(
     optionIndex?: number;
     number?: number;
     guessIndex?: number;
+    correct?: boolean;
     bjAction?: 'hit' | 'stand';
     cardIndex?: number;
     unoDraw?: boolean;
@@ -641,6 +673,30 @@ export function applyGameMove(
         winnerId: correct ? actor.id : state.xUserId || null,
         winnerName: correct ? actor.username : state.xName || 'Creator',
       },
+    };
+  }
+
+  if (state.kind === 'reverseaudio') {
+    if (state.revealed) return { next: state, error: 'Round already finished.' };
+    const creatorId = state.xUserId;
+    const guesserId = state.oUserId;
+    if (actor.id !== creatorId && actor.id !== guesserId) {
+      return { next: state, error: 'You are not in this game.' };
+    }
+
+    if (!state.guessText) {
+      if (actor.id !== guesserId) return { next: state, error: 'Only the other player can submit a guess.' };
+      const guessText = (move.guess || '').trim().slice(0, 80);
+      if (!guessText) return { next: state, error: 'Enter your guess first.' };
+      return { next: { ...state, guessText } };
+    }
+
+    if (actor.id !== creatorId) return { next: state, error: 'Only the game creator can confirm the guess.' };
+    if (typeof move.correct !== 'boolean') return { next: state, error: 'Choose Yes or No.' };
+    const winnerId = move.correct ? guesserId || null : creatorId || null;
+    const winnerName = move.correct ? state.oName || 'Player 2' : state.xName || 'Creator';
+    return {
+      next: { ...state, revealed: true, winnerId, winnerName, draw: false },
     };
   }
 
@@ -1055,7 +1111,7 @@ export function isGameFinished(game?: ChatGameState | null): boolean {
   if (game.kind === 'tictactoe' || game.kind === 'bingo' || game.kind === 'memory' || game.kind === 'connect4') {
     return Boolean(game.winnerId || game.draw);
   }
-  if (game.kind === 'rps' || game.kind === 'twotruths' || game.kind === 'blackjack') {
+  if (game.kind === 'rps' || game.kind === 'twotruths' || game.kind === 'blackjack' || game.kind === 'reverseaudio') {
     return Boolean(game.revealed);
   }
   if (game.kind === 'scramble' || game.kind === 'uno' || game.kind === 'ludo' || game.kind === 'checkers') {

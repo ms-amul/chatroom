@@ -1,9 +1,11 @@
 'use client';
 
 import '@/app/styles/games.css';
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AudioLines,
   Brain,
+  Check,
   CircleDot,
   Coins,
   Crown,
@@ -13,9 +15,12 @@ import {
   Hand,
   Hash,
   Layers,
+  LoaderCircle,
+  Mic,
   MessageSquareQuote,
   Spade,
   Sparkles,
+  Square,
   Vote,
   X,
 } from 'lucide-react';
@@ -25,8 +30,9 @@ interface GamePickerModalProps {
   mode: 'dm' | 'room';
   onStartGame: (
     kind: ChatGameKind,
-    custom?: { question?: string; options?: string[]; statements?: string[]; lieIndex?: number }
+    custom?: { question?: string; options?: string[]; statements?: string[]; lieIndex?: number; mediaId?: string }
   ) => void;
+  onUploadGameAudio: (file: File) => Promise<string>;
   onClose: () => void;
 }
 
@@ -52,6 +58,12 @@ const DM_SECTIONS: ReadonlyArray<{ title: string; items: GameOption[] }> = [
     ],
   },
   {
+    title: 'Listening Games',
+    items: [
+      { kind: 'reverseaudio', label: 'Reverse & Guess', desc: 'Hear a reversed voice clue', Icon: AudioLines },
+    ],
+  },
+  {
     title: 'Board Arcade',
     items: [
       { kind: 'ludo', label: 'Quick Ludo', desc: 'Dice & captures', Icon: Dices },
@@ -62,14 +74,88 @@ const DM_SECTIONS: ReadonlyArray<{ title: string; items: GameOption[] }> = [
   },
 ];
 
-export default function GamePickerModal({ mode, onStartGame, onClose }: GamePickerModalProps) {
+export default function GamePickerModal({ mode, onStartGame, onUploadGameAudio, onClose }: GamePickerModalProps) {
   const [pollOpen, setPollOpen] = useState(false);
   const [pollQuestion, setPollQuestion] = useState('');
   const [pollOptions, setPollOptions] = useState(['', '']);
-
   const [truthsOpen, setTruthsOpen] = useState(false);
   const [statements, setStatements] = useState(['', '', '']);
   const [lieIndex, setLieIndex] = useState<number>(2);
+  const [audioGameOpen, setAudioGameOpen] = useState(false);
+  const [audioClip, setAudioClip] = useState<File | null>(null);
+  const [recordingAudio, setRecordingAudio] = useState(false);
+  const [uploadingAudio, setUploadingAudio] = useState(false);
+  const [audioError, setAudioError] = useState('');
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+  const recordingTimeoutRef = useRef<number | null>(null);
+  const previewUrl = useMemo(() => (audioClip ? URL.createObjectURL(audioClip) : ''), [audioClip]);
+
+  useEffect(() => () => {
+    if (recordingTimeoutRef.current !== null) window.clearTimeout(recordingTimeoutRef.current);
+    if (recorderRef.current?.state === 'recording') recorderRef.current.stop();
+    streamRef.current?.getTracks().forEach(track => track.stop());
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+  }, [previewUrl]);
+
+  const stopAudioRecording = () => {
+    if (recordingTimeoutRef.current !== null) {
+      window.clearTimeout(recordingTimeoutRef.current);
+      recordingTimeoutRef.current = null;
+    }
+    if (recorderRef.current?.state === 'recording') recorderRef.current.stop();
+    streamRef.current?.getTracks().forEach(track => track.stop());
+    streamRef.current = null;
+    setRecordingAudio(false);
+  };
+
+  const startAudioRecording = async () => {
+    setAudioError('');
+    setAudioClip(null);
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      setAudioError('Voice recording is not supported in this browser.');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      streamRef.current = stream;
+      chunksRef.current = [];
+      const recorder = new MediaRecorder(stream);
+      recorderRef.current = recorder;
+      recorder.ondataavailable = event => {
+        if (event.data.size) chunksRef.current.push(event.data);
+      };
+      recorder.onstop = () => {
+        const type = recorder.mimeType || chunksRef.current[0]?.type || 'audio/webm';
+        const blob = new Blob(chunksRef.current, { type });
+        if (blob.size) setAudioClip(new File([blob], `reverse-guess-clue.${type.split(';')[0].split('/')[1] || 'webm'}`, { type }));
+        stream.getTracks().forEach(track => track.stop());
+        if (streamRef.current === stream) streamRef.current = null;
+      };
+      recorder.start();
+      setRecordingAudio(true);
+      recordingTimeoutRef.current = window.setTimeout(stopAudioRecording, 8_000);
+    } catch {
+      streamRef.current?.getTracks().forEach(track => track.stop());
+      streamRef.current = null;
+      setAudioError('Microphone permission is needed to record a clue.');
+    }
+  };
+
+  const submitAudioGame = async () => {
+    if (!audioClip || uploadingAudio) return;
+    setUploadingAudio(true);
+    setAudioError('');
+    try {
+      const mediaId = await onUploadGameAudio(audioClip);
+      onStartGame('reverseaudio', { mediaId });
+    } catch (error) {
+      setAudioError(error instanceof Error ? error.message : 'Unable to send the voice clue.');
+    } finally {
+      setUploadingAudio(false);
+    }
+  };
 
   const roomGames: GameOption[] = [
     { kind: 'scramble', label: 'Word Scramble', desc: 'First member to unscramble wins', Icon: Sparkles },
@@ -88,6 +174,10 @@ export default function GamePickerModal({ mode, onStartGame, onClose }: GamePick
         }
         if (kind === 'twotruths') {
           setTruthsOpen(true);
+          return;
+        }
+        if (kind === 'reverseaudio') {
+          setAudioGameOpen(true);
           return;
         }
         onStartGame(kind);
@@ -128,7 +218,7 @@ export default function GamePickerModal({ mode, onStartGame, onClose }: GamePick
                 {mode === 'dm' ? 'Personal chat arcade' : 'Room group games'}
               </p>
               <h2 id="game-picker-title" className="text-sm font-semibold text-[var(--text-primary)]">
-                {truthsOpen ? 'Two Truths & a Lie' : pollOpen ? 'Create group poll' : 'Pick a live game'}
+                {audioGameOpen ? 'Record a voice clue' : truthsOpen ? 'Two Truths & a Lie' : pollOpen ? 'Create group poll' : 'Pick a live game'}
               </h2>
             </div>
           </div>
@@ -144,7 +234,7 @@ export default function GamePickerModal({ mode, onStartGame, onClose }: GamePick
 
         <div className="p-5 sm:p-6">
 
-        {!pollOpen && !truthsOpen ? (
+        {!pollOpen && !truthsOpen && !audioGameOpen ? (
           mode === 'dm' ? (
             <div className="space-y-4">
               {DM_SECTIONS.map(section => (
@@ -161,6 +251,83 @@ export default function GamePickerModal({ mode, onStartGame, onClose }: GamePick
           ) : (
             <div className="grid gap-2.5">{roomGames.map(renderTile)}</div>
           )
+        ) : audioGameOpen ? (
+          <div className="space-y-4">
+            <div className="rounded-xl border border-[var(--gz-accent-border)] bg-[var(--gz-accent-soft)] p-4">
+              <div className="flex items-start gap-3">
+                <span className="gz-accent-soft grid h-10 w-10 shrink-0 place-items-center rounded-xl border">
+                  <AudioLines className="h-5 w-5" />
+                </span>
+                <div>
+                  <p className="text-sm font-semibold text-[var(--text-primary)]">Hide a word in reverse</p>
+                  <p className="mt-1 text-[11px] leading-5 text-[var(--text-secondary)]">
+                    Say one short word or phrase. Your friend hears it backwards, guesses, and you confirm the answer.
+                  </p>
+                </div>
+              </div>
+            </div>
+            <div className="space-y-3 rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] p-3.5">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={recordingAudio || uploadingAudio}
+                  onClick={() => void startAudioRecording()}
+                  className="ios-send-btn inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-xl text-xs font-semibold disabled:opacity-50"
+                >
+                  <Mic className="h-4 w-4" />
+                  Record clue · max 8 sec
+                </button>
+                {recordingAudio && (
+                  <button
+                    type="button"
+                    onClick={stopAudioRecording}
+                    className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-[var(--danger)]/40 bg-[var(--danger)]/10 text-[var(--danger)]"
+                    aria-label="Stop recording"
+                  >
+                    <Square className="h-3.5 w-3.5 fill-current" />
+                  </button>
+                )}
+              </div>
+              {recordingAudio && (
+                <p className="flex items-center gap-2 text-[10px] font-medium text-[var(--danger)]">
+                  <span className="h-2 w-2 animate-pulse rounded-full bg-[var(--danger)]" />
+                  Recording… tap stop when you’re done
+                </p>
+              )}
+              {audioClip && !recordingAudio && (
+                <div className="space-y-3 rounded-lg border border-[var(--gz-border)] bg-[var(--gz-surface)] p-3">
+                  <p className="flex items-center gap-1.5 text-[10px] font-medium text-[var(--success)]">
+                    <Check className="h-3.5 w-3.5" /> Clue ready · {(audioClip.size / 1024).toFixed(0)} KB
+                  </p>
+                  <audio controls preload="metadata" src={previewUrl} className="h-9 w-full" />
+                </div>
+              )}
+              {audioError && <p role="alert" className="text-[11px] text-[var(--danger)]">{audioError}</p>}
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  if (recordingAudio) stopAudioRecording();
+                  setAudioGameOpen(false);
+                  setAudioClip(null);
+                  setAudioError('');
+                }}
+                className="rounded-xl border border-[var(--gz-border)] px-3.5 py-2 text-xs text-[var(--gz-muted)] hover:text-[var(--foreground)]"
+              >
+                Back
+              </button>
+              <button
+                type="button"
+                disabled={!audioClip || recordingAudio || uploadingAudio}
+                onClick={() => void submitAudioGame()}
+                className="ios-send-btn inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold disabled:opacity-45"
+              >
+                {uploadingAudio && <LoaderCircle className="h-3.5 w-3.5 animate-spin" />}
+                {uploadingAudio ? 'Sending clue…' : 'Send game'}
+              </button>
+            </div>
+          </div>
         ) : truthsOpen ? (
           <form
             onSubmit={event => {

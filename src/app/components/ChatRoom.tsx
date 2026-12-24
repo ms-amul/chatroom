@@ -2839,7 +2839,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
           const target = list.find(item => item.id === messageId);
           if (
             !target?.game ||
-            !['tictactoe', 'rps', 'poll', 'bingo', 'memory', 'checkers', 'connect4', 'twotruths'].includes(
+            !['tictactoe', 'rps', 'poll', 'bingo', 'memory', 'checkers', 'connect4', 'twotruths', 'reverseaudio'].includes(
               target.game.kind
             )
           ) {
@@ -2946,7 +2946,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
 
   const startChatGame = async (
     kind: ChatGameKind,
-    custom?: { question?: string; options?: string[]; statements?: string[]; lieIndex?: number }
+    custom?: { question?: string; options?: string[]; statements?: string[]; lieIndex?: number; mediaId?: string }
   ) => {
     setGamesModalOpen(false);
     if (!token || !user) return;
@@ -2993,6 +2993,32 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
     } catch (error) {
       setMessageError(error instanceof Error ? error.message : 'Unable to start game.');
     }
+  };
+
+  const uploadGameAudio = async (file: File): Promise<string> => {
+    const targetContact = selectedContact;
+    if (!token || !targetContact) {
+      throw new Error('Open a direct chat before sending a Reverse & Guess clue.');
+    }
+    setMessageError('');
+    const { compressMediaForUpload } = await import('@/lib/clientMediaCompression');
+    const preparedFile = await compressMediaForUpload(file);
+    if (preparedFile.size > 1_048_576) {
+      throw new Error('Voice clue must be smaller than 1 MB.');
+    }
+    const formData = new FormData();
+    formData.append('file', preparedFile);
+    formData.append('recipientId', targetContact.id);
+    const response = await fetch('/api/chat/media', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: formData,
+    });
+    const data = await response.json();
+    if (!response.ok || !data.success || typeof data.media?.id !== 'string') {
+      throw new Error(data.error || 'Unable to upload the voice clue.');
+    }
+    return data.media.id;
   };
 
   const startWatchTogether = useCallback(async () => {
@@ -3750,6 +3776,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
         <GamePickerModal
           mode={selectedContact ? 'dm' : 'room'}
           onStartGame={(kind, custom) => void startChatGame(kind, custom)}
+          onUploadGameAudio={uploadGameAudio}
           onClose={() => setGamesModalOpen(false)}
         />
       )}

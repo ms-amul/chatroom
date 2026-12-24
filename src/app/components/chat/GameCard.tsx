@@ -18,6 +18,7 @@ const GameChunkFallback = () => (
 const ArcadeBoardGames = dynamic(() => import('./games/ArcadeBoardGames'), { loading: GameChunkFallback });
 const CardPartyGames = dynamic(() => import('./games/CardPartyGames'), { loading: GameChunkFallback });
 const ClassicGames = dynamic(() => import('./games/ClassicGames'), { loading: GameChunkFallback });
+const ReverseAudioGame = dynamic(() => import('./games/ReverseAudioGame'), { loading: GameChunkFallback });
 
 interface GameCardProps {
   messageId: string;
@@ -138,6 +139,17 @@ const GameCard = memo(function GameCard({
           <p className="text-[10px] text-[var(--gz-muted)]">Tossed by {game.flippedBy}</p>
         </div>
       </div>
+    );
+  }
+
+  if (game.kind === 'reverseaudio') {
+    return (
+      <>
+        <ReverseAudioGame game={game} currentUserId={currentUserId} busy={busy} sendMove={sendMove} />
+        {resultOutcome && (
+          <GameResultOverlay outcome={resultOutcome} winnerName={game.winnerName} onClose={() => setResultOutcome(null)} />
+        )}
+      </>
     );
   }
 
