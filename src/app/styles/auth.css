@@ -101,6 +101,23 @@
 }
 .goszip-auth-back:hover { color: var(--accent-text); border-color: var(--accent-border); background: var(--surface-secondary); }
 
+/* Login screen: quiet surfaces, clear form hierarchy, and theme-native accents. */
+.goszip-auth-page { min-height: 100svh; padding: clamp(24px, 5vh, 56px) 16px; background: var(--background); }
+.goszip-auth-page::before { position: fixed; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(ellipse 58% 45% at 50% 5%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 75%); content: ""; }
+.goszip-auth-page > section { max-width: 440px; }
+.goszip-auth-card { padding: clamp(20px, 4vw, 28px); border: 1px solid var(--glass-border-strong); border-radius: 18px; background: var(--surface-primary); box-shadow: 0 16px 48px rgb(0 0 0 / 16%); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.goszip-auth-switch { min-height: 44px; padding: 3px; border-radius: 11px; background: var(--surface-secondary); }
+.goszip-auth-switch-option { min-height: 36px; font-size: 12px; font-weight: 500; }
+.goszip-auth-switch-indicator { border-radius: 8px; box-shadow: none; }
+.goszip-auth-card h1 { font-size: 22px; line-height: 1.2; letter-spacing: -.035em; }
+.goszip-auth-card form { margin-top: 20px; }
+.goszip-auth-card label > span:first-child { margin-bottom: 6px; font-size: 12px; }
+.goszip-auth-card input { min-height: 44px; border-radius: 9px; }
+.goszip-auth-card .ios-send-btn { min-height: 44px; border-radius: 9px; font-size: 13px; }
+.goszip-auth-card input:focus-visible { border-color: var(--accent); }
+.goszip-auth-page :where(a, button):focus-visible { outline-offset: 3px; }
+@media (max-width: 420px) { .goszip-auth-page { align-items: flex-start; padding-top: max(24px, env(safe-area-inset-top)); } .goszip-auth-card { padding: 18px; } }
+
 @media (max-width: 380px) {
   .goszip-auth-card { padding: 14px; }
   .goszip-auth-switch-option { font-size: 10px; }
