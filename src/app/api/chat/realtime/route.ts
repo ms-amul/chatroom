@@ -87,8 +87,10 @@ export async function GET(request: NextRequest) {
     let authTimer: ReturnType<typeof setTimeout> | null = setTimeout(() => socket.close(4401, 'Authentication required'), 10_000);
     let pollTimer: ReturnType<typeof setInterval> | null = null;
     let polling = false;
-    let lastMessageId = realtimeCursorAt(Date.now() - 10_000);
-    let lastRoomMessageId = realtimeCursorAt(Date.now() - 10_000);
+    // ObjectIds from separate workers are not a safe global ordering cursor.
+    // Re-read a short timestamp overlap and dedupe by message id instead.
+    let lastMessageAt = new Date(Date.now() - 10_000);
+    let lastRoomMessageAt = new Date(Date.now() - 10_000);
     let lastBroadcastId = realtimeCursorAt(Date.now() - 10_000);
     let previousOnlineIds = new Set<string>();
     let lastRoomCountsSig = '';
@@ -192,8 +194,8 @@ export async function GET(request: NextRequest) {
           lastRoomCountsSig = initialRoomCounts.map(c => `${c.roomId}:${c.onlineCount}`).join(',');
           const initialRoster = await getCachedUserRoster(user.id);
           lastRosterSignature = initialRoster.signature;
-          lastMessageId = realtimeCursorAt(Date.now() - 10_000);
-          lastRoomMessageId = realtimeCursorAt(Date.now() - 10_000);
+          lastMessageAt = new Date(Date.now() - 10_000);
+          lastRoomMessageAt = new Date(Date.now() - 10_000);
           if (authTimer) clearTimeout(authTimer);
           authTimer = null;
           send(socket, { type: 'auth:ok', user });
@@ -238,13 +240,14 @@ export async function GET(request: NextRequest) {
 
               const peer = localPeers.get(socketId);
               const newMessages = await ChatMessage.find({
-                _id: { $gt: lastMessageId },
+                sentAt: { $gte: new Date(lastMessageAt.getTime() - 5_000) },
                 $or: [{ senderId: user.id }, { recipientId: user.id }],
                 expiresAt: { $gt: now }
-              }).sort({ _id: 1 }).limit(100).lean();
+              }).select('_id senderId recipientId senderUsername text effect media game replyTo sentAt expiresAt readAt')
+                .sort({ sentAt: 1, _id: 1 }).limit(100).lean();
               for (const stored of newMessages) {
                 const messageId = stored._id.toString();
-                lastMessageId = new mongoose.Types.ObjectId(messageId);
+                if (stored.sentAt > lastMessageAt) lastMessageAt = stored.sentAt;
                 if (!peer || rememberDeliveredId(peer, messageId)) {
                   const hydratedMedia = hydrateMessageMedia(stored.media as StoredMediaMeta | null);
                   const sanitizedGame = stored.game ? sanitizeGameForClient(stored.game as ChatGameState) : undefined;
@@ -287,11 +290,13 @@ export async function GET(request: NextRequest) {
                 }
               }
               const newRoomMessages = joinedRooms.length ? await ChatRoomMessage.find({
-                _id: { $gt: lastRoomMessageId }, roomId: { $in: joinedRooms }, expiresAt: { $gt: now }, sentAt: { $gte: new Date(now.getTime() - 1 * 24 * 60 * 60 * 1000) }
-              }).sort({ _id: 1 }).limit(100).lean() : [];
+                sentAt: { $gte: new Date(Math.max(lastRoomMessageAt.getTime() - 5_000, now.getTime() - 24 * 60 * 60 * 1000)) },
+                roomId: { $in: joinedRooms }, expiresAt: { $gt: now }
+              }).select('_id roomId senderId senderUsername anonymous text media game replyTo sentAt expiresAt')
+                .sort({ sentAt: 1, _id: 1 }).limit(100).lean() : [];
               for (const stored of newRoomMessages) {
                 const messageId = stored._id.toString();
-                lastRoomMessageId = new mongoose.Types.ObjectId(messageId);
+                if (stored.sentAt > lastRoomMessageAt) lastRoomMessageAt = stored.sentAt;
                 if (!peer || rememberDeliveredId(peer, messageId)) {
                   const hydratedMedia = hydrateMessageMedia(stored.media as StoredMediaMeta | null);
                   const sanitizedGame = stored.game ? sanitizeGameForClient(stored.game as ChatGameState) : undefined;

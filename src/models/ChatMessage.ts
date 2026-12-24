@@ -41,6 +41,9 @@ const ChatMessageSchema = new mongoose.Schema({
 
 ChatMessageSchema.index({ senderId: 1, recipientId: 1, sentAt: -1 });
 ChatMessageSchema.index({ recipientId: 1, senderId: 1, readAt: 1, sentAt: -1 });
+// Cross-instance realtime polling queries each user's sent and received rows independently.
+ChatMessageSchema.index({ senderId: 1, sentAt: 1 });
+ChatMessageSchema.index({ recipientId: 1, sentAt: 1 });
 ChatMessageSchema.index({ senderId: 1, _id: 1 });
 ChatMessageSchema.index({ recipientId: 1, _id: 1 });
 ChatMessageSchema.index({ 'media.id': 1 }, { sparse: true });
