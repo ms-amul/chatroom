@@ -21,6 +21,8 @@ export default function ReverseAudioGame({ game, currentUserId, busy, sendMove }
   const [takeBlob, setTakeBlob] = useState<Blob | null>(null);
   const sourceRef = useRef<AudioBufferSourceNode | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
+  const reversedClueCacheRef = useRef<Map<string, AudioBuffer>>(new Map());
+  const reversedTakeCacheRef = useRef<WeakMap<Blob, AudioBuffer>>(new WeakMap());
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<Blob[]>([]);
@@ -42,25 +44,34 @@ export default function ReverseAudioGame({ game, currentUserId, busy, sendMove }
     setAudioBusy(true);
     try {
       sourceRef.current?.stop();
+      if (!window.AudioContext) throw new Error('Reverse audio is not supported in this browser.');
       const context = audioContextRef.current || new AudioContext();
       audioContextRef.current = context;
       await context.resume();
-      const responseBytes =
+      let reversed =
         typeof source === 'string'
-          ? await (async () => {
-              const response = await fetch(source);
-              if (!response.ok) throw new Error('Voice clue could not be loaded.');
-              return response.arrayBuffer();
-            })()
-          : await source.arrayBuffer();
-      const original = await context.decodeAudioData(responseBytes.slice(0));
-      const reversed = context.createBuffer(original.numberOfChannels, original.length, original.sampleRate);
-      for (let channel = 0; channel < original.numberOfChannels; channel += 1) {
-        const from = original.getChannelData(channel);
-        const to = reversed.getChannelData(channel);
-        for (let index = 0; index < from.length; index += 1) {
-          to[index] = from[from.length - index - 1];
+          ? reversedClueCacheRef.current.get(source)
+          : reversedTakeCacheRef.current.get(source);
+      if (!reversed) {
+        const responseBytes =
+          typeof source === 'string'
+            ? await (async () => {
+                const response = await fetch(source);
+                if (!response.ok) throw new Error('Voice clue could not be loaded.');
+                return response.arrayBuffer();
+              })()
+            : await source.arrayBuffer();
+        const original = await context.decodeAudioData(responseBytes.slice(0));
+        reversed = context.createBuffer(original.numberOfChannels, original.length, original.sampleRate);
+        for (let channel = 0; channel < original.numberOfChannels; channel += 1) {
+          const from = original.getChannelData(channel);
+          const to = reversed.getChannelData(channel);
+          for (let index = 0; index < from.length; index += 1) {
+            to[index] = from[from.length - index - 1];
+          }
         }
+        if (typeof source === 'string') reversedClueCacheRef.current.set(source, reversed);
+        else reversedTakeCacheRef.current.set(source, reversed);
       }
       const player = context.createBufferSource();
       player.buffer = reversed;
@@ -141,50 +152,57 @@ export default function ReverseAudioGame({ game, currentUserId, busy, sendMove }
   };
 
   const status = game.revealed
-    ? `${game.winnerName || 'A player'} wins`
+    ? 'Round complete'
     : game.guessText
-      ? 'Waiting for creator'
-      : 'Listen, then guess';
+      ? 'Creator reviewing'
+      : isCreator
+        ? 'Waiting for a guess'
+        : 'Your turn to guess';
 
   return (
     <div
       onClick={event => event.stopPropagation()}
-      className="game-card-surface mt-1 w-full max-w-[320px] overflow-hidden rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)]"
+      className="game-card-surface mt-1 w-full max-w-[320px] overflow-hidden rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface-2)] shadow-sm"
     >
-      <div className="bg-[linear-gradient(120deg,var(--accent-soft-2),transparent_72%)] px-3.5 pb-3 pt-3">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span className="grid h-8 w-8 place-items-center rounded-lg border border-[var(--gz-accent-border)] bg-[var(--gz-surface)] text-[var(--gz-accent-3)]">
-              <AudioLines className="h-4 w-4" />
-            </span>
-            <div>
-              <p className="text-[11px] font-bold text-[var(--text-primary)]">Reverse &amp; Guess</p>
-              <p className="text-[9px] text-[var(--text-secondary)]">{status}</p>
-            </div>
+      <div className="flex items-center justify-between gap-2 border-b border-[var(--gz-border)] bg-[var(--gz-surface)] px-3.5 py-3">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-[var(--gz-accent-border)] bg-[var(--gz-accent-soft)] text-[var(--gz-accent-3)]">
+            <AudioLines className="h-4 w-4" />
+          </span>
+          <div className="min-w-0">
+            <p className="text-[11px] font-bold tracking-[0.01em] text-[var(--text-primary)]">Reverse &amp; Guess</p>
+            <p className="mt-0.5 truncate text-[9px] text-[var(--text-secondary)]">
+              {isCreator ? 'Your clue · ' : 'Voice challenge · '}{status}
+            </p>
           </div>
-          {game.revealed && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-[var(--gz-accent-border)] bg-[var(--gz-surface)] px-2 py-1 text-[9px] font-semibold text-[var(--gz-accent-3)]">
-              <Trophy className="h-3 w-3" /> Round over
-            </span>
-          )}
         </div>
+        {game.revealed && (
+          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-[var(--gz-accent-border)] bg-[var(--gz-accent-soft)] text-[var(--gz-accent-3)]" title="Round complete">
+            <Trophy className="h-3.5 w-3.5" />
+          </span>
+        )}
       </div>
 
-      <div className="space-y-3 px-3.5 pb-3.5">
-        <div className="rounded-lg border border-[var(--gz-border)] bg-[var(--gz-surface)] p-3">
+      <div className="space-y-3 p-3.5">
+        <div className="rounded-xl border border-[var(--gz-border)] bg-[var(--gz-surface)] p-3.5">
           <div className="flex items-center justify-between gap-2">
-            <div>
-              <p className="text-[10px] font-semibold text-[var(--text-primary)]">The voice clue</p>
-              <p className="mt-0.5 text-[9px] text-[var(--text-secondary)]">Playback is reversed in your browser</p>
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[var(--gz-accent-soft)] text-[var(--gz-accent-3)]">
+                <AudioLines className="h-4 w-4" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-[10px] font-semibold text-[var(--text-primary)]">Voice clue</p>
+                <p className="mt-0.5 text-[9px] text-[var(--text-secondary)]">Reversed playback</p>
+              </div>
             </div>
             <button
               type="button"
               disabled={audioBusy || !game.sourceAudio?.url || game.revealed}
               onClick={() => (playing ? stopPlayback() : game.sourceAudio?.url && void playReversed(game.sourceAudio.url))}
-              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-[var(--gz-accent-border)] bg-[var(--gz-accent-soft)] px-2.5 text-[10px] font-semibold text-[var(--gz-accent-3)] disabled:opacity-45"
+              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-[var(--gz-border)] bg-[var(--gz-surface-2)] px-2.5 text-[10px] font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--gz-accent-border)] hover:text-[var(--gz-accent-3)] disabled:opacity-45"
             >
               {audioBusy ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : playing ? <Square className="h-3 w-3 fill-current" /> : <RotateCcw className="h-3.5 w-3.5" />}
-              {audioBusy ? 'Loading' : playing ? 'Stop' : 'Play reversed'}
+              {audioBusy ? 'Preparing' : playing ? 'Stop' : 'Listen'}
             </button>
           </div>
           {!game.sourceAudio?.url && (
@@ -194,23 +212,35 @@ export default function ReverseAudioGame({ game, currentUserId, busy, sendMove }
 
         {!game.revealed && isGuesser && !game.guessText && (
           <div className="space-y-2.5">
-            <div className="rounded-lg border border-dashed border-[var(--gz-accent-border)] bg-[var(--gz-accent-soft)] p-2.5">
+            <div className={`rounded-xl border p-3 transition-colors ${recording ? 'border-[var(--danger)]/45 bg-[var(--danger)]/5' : 'border-[var(--gz-border)] bg-[var(--gz-surface)]'}`}>
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <p className="text-[10px] font-semibold text-[var(--text-primary)]">Try saying what you heard</p>
-                  <p className="mt-0.5 text-[9px] text-[var(--text-secondary)]">Record locally, then hear your take backwards</p>
+                  <p className="text-[10px] font-semibold text-[var(--text-primary)]">Try it yourself</p>
+                  <p className="mt-0.5 text-[9px] text-[var(--text-secondary)]">Record locally · hear your take backwards</p>
                 </div>
                 {recording ? (
-                  <button type="button" onClick={stopTakeRecording} aria-label="Stop recording your take" className="grid h-8 w-8 place-items-center rounded-lg bg-[var(--danger)] text-white">
-                    <Square className="h-3 w-3 fill-current" />
-                  </button>
+                  <span className="relative grid h-8 w-8 shrink-0 place-items-center">
+                    <span aria-hidden="true" className="game-audio-recording-ring absolute inset-0 rounded-lg bg-[var(--danger)]/15" />
+                    <button type="button" onClick={stopTakeRecording} aria-label="Stop recording your take" className="relative grid h-8 w-8 place-items-center rounded-lg bg-[var(--danger)] text-white">
+                      <Square className="h-3 w-3 fill-current" />
+                    </button>
+                  </span>
                 ) : (
                   <button type="button" onClick={() => void startTakeRecording()} className="grid h-8 w-8 place-items-center rounded-lg border border-[var(--gz-border)] bg-[var(--gz-surface)] text-[var(--gz-accent-3)]" aria-label="Record your take">
                     <Mic className="h-3.5 w-3.5" />
                   </button>
                 )}
               </div>
-              {recording && <p className="mt-2 animate-pulse text-[9px] font-medium text-[var(--danger)]">Recording · stops after 8 seconds</p>}
+              {recording && (
+                <div className="mt-2 flex items-center gap-2" role="status" aria-live="polite">
+                  <span className="game-audio-waveform flex h-4 items-end gap-[3px]" aria-hidden="true">
+                    {[8, 13, 10, 15, 7, 12, 9].map((height, index) => (
+                      <span key={index} style={{ height, animationDelay: `${index * 75}ms` }} />
+                    ))}
+                  </span>
+                  <p className="text-[9px] font-medium text-[var(--danger)]">Recording · auto-stops at 8 sec</p>
+                </div>
+              )}
               {takeBlob && !recording && (
                 <button
                   type="button"
