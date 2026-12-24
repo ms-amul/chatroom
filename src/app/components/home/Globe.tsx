@@ -184,8 +184,7 @@ export function Globe({ globeConfig, data }: WorldProps) {
       .arcDashAnimateTime((e) => defaultProps.arcTime);
 
     globeRef.current
-      .pointsData(data)
-      .pointColor((e) => (e as { color: string }).color)
+      .pointsData([])
       .pointsMerge(true)
       .pointAltitude(0.0)
       .pointRadius(2);
