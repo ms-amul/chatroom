@@ -17,7 +17,7 @@
   - Client-side O(1) `localStorage`-cached EN/HI/TE profanity guard (`ProfanityBanner`) mounts only when enabled for the active room.
   - **Anonymous Confessions**: Room composers support an animated lightning-bordered anonymous mode (`anonymous: true`) hiding author identity from members while revealing `Anonymous · <username>` to admins (`hasAdminAccess`).
 - **Chat Games & Scribble**:
-  - `+` menu launches lightweight interactive chat games (`Tic-Tac-Toe`, `Rock Paper Scissors`, `Roll a Die`, `Coin Flip`, `Checkers`, `Memory Match`, `Quick UNO`, `Blackjack`, `2 Truths 1 Lie`, `Word Scramble`, `Quick Group Poll`), capped at 1 unfinished game per sender per conversation with instant finished-game cleanup.
+  - `+` menu launches lightweight interactive chat games (`Tic-Tac-Toe`, `Rock Paper Scissors`, `Roll a Die`, `Coin Flip`, `Checkers`, `Memory Match`, `Quick UNO`, `Blackjack`, `2 Truths 1 Lie`, `Reverse & Guess`, `Word Scramble`, `Quick Group Poll`), capped at 1 unfinished game per sender per conversation with instant finished-game cleanup. Reverse & Guess stores short DM voice clues in expiring media storage, plays reversed audio client-side, and lets the creator confirm the guess.
   - **Scribble** rooms (`roomType: 'scribble'`) lock entry while playing, stream batched strokes, support mobile `touch-action`, and render a live Scorecard.
 - **Standalone Live Studio (`/live` & `/live/[code]`)**:
   - **Collaborative Whiteboard** (`wb:event`) and **Multiplayer Live Games** (`Full UNO (2–12P)`, `Ludo (2–4P)`, `Space Shuttle Duel`, `Snakes & Ladders`) run over Socket.io/WebSocket with **zero database message traces**.
