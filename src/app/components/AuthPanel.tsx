@@ -21,6 +21,7 @@ export interface ChatroomUser {
   status?: UserStatus;
   badges?: string[];
   dateOfBirth?: string | null;
+  autoReplyEnabled?: boolean;
 }
 
 interface AuthPanelProps {

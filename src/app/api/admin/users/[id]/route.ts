@@ -1,6 +1,8 @@
 import mongoose from 'mongoose';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdmin } from '@/lib/admin';
+import { canViewIpInfo } from '@/lib/badges';
+import { getRequestUser } from '@/lib/auth';
 import { connectDB } from '@/lib/mongodb';
 import { deleteUsersAndChats } from '@/lib/deleteUserData';
 import User from '@/models/User';
@@ -13,12 +15,13 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const admin = await getAdmin(request);
-    if (!admin) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    const viewer = await getRequestUser(request);
+    if (!viewer || (!getAdminForViewer(viewer) && !canViewIpInfo(viewer))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     const { id } = await params;
     if (!mongoose.isValidObjectId(id)) return NextResponse.json({ error: 'Invalid account.' }, { status: 400 });
     await connectDB();
-    const liveBot = await LiveBot.findOne({ userId: id }).select('_id').lean();
+    const fullAccess = Boolean(getAdminForViewer(viewer));
+    const liveBot = fullAccess ? await LiveBot.findOne({ userId: id }).select('_id').lean() : null;
     const person = await User.findById(id).select('_id username role createdAt lastActive profileImage gender status badges dateOfBirth isGuest lastIpLocation +lastIp').lean() as {
       _id: mongoose.Types.ObjectId;
       username: string;
@@ -42,13 +45,10 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       success: true,
       user: {
         id: person._id.toString(), username: person.username, role: person.role,
-        isGuest,
-        isLiveBot: Boolean(liveBot),
-        liveBotId: liveBot?._id.toString() || null,
+        ...(fullAccess ? { isGuest, isLiveBot: Boolean(liveBot), liveBotId: liveBot?._id.toString() || null } : {}),
         createdAt: person.createdAt, lastActive: person.lastActive,
         profileImage: person.profileImage || '', gender: person.gender || '', status: person.status || 'free', badges: person.badges || [],
-        age: computeAge(person.dateOfBirth),
-        dateOfBirth: person.dateOfBirth || null,
+        ...(fullAccess ? { age: computeAge(person.dateOfBirth), dateOfBirth: person.dateOfBirth || null } : {}),
         ip: person.lastIp || '',
         location: {
           city: ipLocation?.city || storedLocation.city || '',
@@ -65,6 +65,10 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     console.error('Chatroom admin profile details error:', error);
     return NextResponse.json({ error: 'Unable to load account details.' }, { status: 500 });
   }
+}
+
+function getAdminForViewer(viewer: { role?: string | null; badges?: string[] | null }) {
+  return viewer.role === 'admin' || Boolean(viewer.badges?.includes('queen'));
 }
 
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {

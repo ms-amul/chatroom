@@ -2,6 +2,7 @@ import ChatMessage from '@/models/ChatMessage';
 import ChatPresenceModel from '@/models/ChatPresence';
 import LiveBot from '@/models/LiveBot';
 import User from '@/models/User';
+import { canUseAutoReply } from '@/lib/badges';
 import { computeAge } from '@/lib/profile';
 import {
   generateLiveBotAutoReply,
@@ -103,7 +104,9 @@ export async function createLiveBotAutoReply({
   const botConfig = await LiveBot.findOne({ userId: botUserId })
     .select('autoReplyEnabled availability onlineUntil dailyStart dailyEnd timezone')
     .lean();
-  if (!botConfig?.autoReplyEnabled || !isLiveBotOnline(botConfig)) return null;
+  const account = await User.findById(botUserId).select('role badges autoReplyEnabled').lean();
+  if (!canUseAutoReply(account) || !account?.autoReplyEnabled) return null;
+  if (botConfig && (!botConfig.autoReplyEnabled || !isLiveBotOnline(botConfig))) return null;
   if (await isChatOpenWithRecipient(botUserId, recipientId)) return null;
 
   const adultIntent = hasAdultReplyIntent(message);

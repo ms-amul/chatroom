@@ -6,6 +6,7 @@ import { invalidateRosterCache } from '@/lib/presenceCache';
 import { computeAge, dateOfBirthSchema, dateOnly, genderSchema, profileImageSchema, statusSchema } from '@/lib/profile';
 import { broadcastUserStatus } from '@/lib/realtimeHub';
 import User from '@/models/User';
+import { canUseAutoReply } from '@/lib/badges';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,6 +16,7 @@ const profileSchema = z.object({
   gender: genderSchema.optional(),
   status: statusSchema.optional(),
   dateOfBirth: z.union([dateOfBirthSchema, z.literal(''), z.null()]).optional(),
+  autoReplyEnabled: z.boolean().optional(),
 });
 
 export async function GET(request: NextRequest) {
@@ -22,7 +24,7 @@ export async function GET(request: NextRequest) {
     const current = await getRequestUser(request);
     if (!current) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     await connectDB();
-    const user = await User.findById(current._id).select('username role profileImage gender status badges dateOfBirth');
+    const user = await User.findById(current._id).select('username role profileImage gender status badges dateOfBirth autoReplyEnabled');
     if (!user) return NextResponse.json({ error: 'Account not found.' }, { status: 404 });
     return NextResponse.json({
       success: true,
@@ -31,6 +33,7 @@ export async function GET(request: NextRequest) {
         profileImage: user.profileImage || '', gender: user.gender || '', status: user.status || 'free', badges: user.badges || [],
         age: computeAge(user.dateOfBirth),
         dateOfBirth: dateOnly(user.dateOfBirth),
+        autoReplyEnabled: Boolean(user.autoReplyEnabled),
       }
     });
   } catch {
@@ -44,6 +47,9 @@ export async function PATCH(request: NextRequest) {
     if (!current) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     const parsed = profileSchema.safeParse(await request.json());
     if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message || 'Invalid profile.' }, { status: 400 });
+    if (parsed.data.autoReplyEnabled !== undefined && !canUseAutoReply(current)) {
+      return NextResponse.json({ error: 'Auto reply is not available for this account.' }, { status: 403 });
+    }
     const updates: Record<string, unknown> = {};
     if (parsed.data.username !== undefined) {
       const username = parsed.data.username;
@@ -61,9 +67,10 @@ export async function PATCH(request: NextRequest) {
     if (parsed.data.dateOfBirth !== undefined) {
       updates.dateOfBirth = parsed.data.dateOfBirth ? new Date(parsed.data.dateOfBirth + 'T00:00:00.000Z') : null;
     }
+    if (parsed.data.autoReplyEnabled !== undefined) updates.autoReplyEnabled = parsed.data.autoReplyEnabled;
     await connectDB();
     const user = await User.findByIdAndUpdate(current._id, { $set: updates }, { new: true })
-      .select('username role profileImage gender status badges dateOfBirth');
+      .select('username role profileImage gender status badges dateOfBirth autoReplyEnabled');
     if (!user) return NextResponse.json({ error: 'Account not found.' }, { status: 404 });
     if (parsed.data.status !== undefined || parsed.data.username !== undefined || parsed.data.profileImage !== undefined || parsed.data.gender !== undefined) {
       invalidateRosterCache();
@@ -78,6 +85,7 @@ export async function PATCH(request: NextRequest) {
         profileImage: user.profileImage || '', gender: user.gender || '', status: user.status || 'free', badges: user.badges || [],
         age: computeAge(user.dateOfBirth),
         dateOfBirth: dateOnly(user.dateOfBirth),
+        autoReplyEnabled: Boolean(user.autoReplyEnabled),
       }
     });
   } catch {

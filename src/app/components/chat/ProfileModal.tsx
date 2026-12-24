@@ -27,7 +27,7 @@ import type { ChatroomUser } from '@/app/components/AuthPanel';
 import MemberBadges from '@/app/components/MemberBadges';
 import { usePwa } from '@/app/components/PwaProvider';
 import UserAvatar from '@/app/components/UserAvatar';
-import { BADGE_LABELS, MEMBER_BADGES, hasAdminAccess } from '@/lib/badges';
+import { BADGE_LABELS, MEMBER_BADGES, canUseAutoReply, canViewIpInfo, hasAdminAccess } from '@/lib/badges';
 import type { NotificationCategory, NotificationPreferences } from '@/lib/notificationPrefs';
 import { formatGenderLabel, type UserGender, type UserStatus } from '@/lib/profile';
 import { GENDER_OPTIONS, type ProfileDetails } from './types';
@@ -107,6 +107,7 @@ interface ProfileModalProps {
   onImpersonateBot: (liveBotId: string) => void;
   impersonatingBot: boolean;
   onSaveProfile: (event: FormEvent<HTMLFormElement>) => void;
+  onAutoReplyChange: (enabled: boolean) => void;
   onClose: () => void;
 }
 
@@ -140,6 +141,7 @@ export default function ProfileModal({
   onImpersonateBot,
   impersonatingBot,
   onSaveProfile,
+  onAutoReplyChange,
   onClose,
 }: ProfileModalProps) {
   const isOwn = profileTarget === user.id;
@@ -317,6 +319,25 @@ export default function ProfileModal({
                     )}
                   </div>
                 </div>
+
+                {isOwn && canUseAutoReply(user) && (
+                  <label className="flex items-center justify-between gap-4 rounded-2xl border border-[var(--glass-border)] bg-[var(--surface-secondary)] p-3.5">
+                    <span>
+                      <span className="block text-xs font-semibold text-[var(--text-primary)]">Auto reply</span>
+                      <span className="mt-0.5 block text-[10px] text-[var(--text-muted)]">Reply automatically to direct messages</span>
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(profileDetails.autoReplyEnabled)}
+                      onChange={event => {
+                        const enabled = event.currentTarget.checked;
+                        onAutoReplyChange(enabled);
+                      }}
+                      className="h-4 w-4 accent-[var(--accent)]"
+                      aria-label="Enable automatic replies"
+                    />
+                  </label>
+                )}
 
                 {isOwn ? (
                   <form onSubmit={onSaveProfile} className="space-y-3.5">
@@ -835,7 +856,7 @@ export default function ProfileModal({
                           Approximate IP geolocation can be inaccurate, especially when using a VPN or mobile network.{' '}
                           {profileDetails.ipLocationConfigured ? '' : 'Set IPINFO_TOKEN to enable enriched city and organization details.'}
                         </p>
-                        {hasAdminAccess(user) && profileDetails.ip && (
+                        {canViewIpInfo(user) && profileDetails.ip && (
                           <a
                             href={`https://whatismyipaddress.com/ip/${encodeURIComponent(profileDetails.ip)}`}
                             target="_blank"

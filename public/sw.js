@@ -1,7 +1,7 @@
 const CACHE_PREFIX = 'goszip-';
-const STATIC_MEDIA_CACHE = `${CACHE_PREFIX}public-media-v2`;
+const STATIC_MEDIA_CACHE = `${CACHE_PREFIX}public-media-v3`;
 const NEXT_CHUNKS_CACHE = `${CACHE_PREFIX}next-chunks-v2`;
-const IMAGE_OPTIMIZER_CACHE = `${CACHE_PREFIX}images-v2`;
+const IMAGE_OPTIMIZER_CACHE = `${CACHE_PREFIX}images-v3`;
 
 const PRECACHE_PUBLIC_ASSETS = [
   '/icons/icon-192x192.png',
