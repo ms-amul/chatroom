@@ -8,16 +8,19 @@ import UserAvatar from '@/app/components/UserAvatar';
 const COLLAPSED_AVATAR_COUNT = 6;
 
 let cachedPfps: string[] | null = null;
+let cachedPfpsAt = 0;
 let pfpRequest: Promise<string[]> | null = null;
+const PFP_LIST_CACHE_MS = 30_000;
 
 function loadPfps(): Promise<string[]> {
-  if (cachedPfps) return Promise.resolve(cachedPfps);
+  if (cachedPfps && Date.now() - cachedPfpsAt < PFP_LIST_CACHE_MS) return Promise.resolve(cachedPfps);
   if (!pfpRequest) {
-    pfpRequest = fetch('/api/pfps')
+    pfpRequest = fetch('/api/pfps', { cache: 'no-store' })
       .then(response => (response.ok ? response.json() : { pfps: [] }))
       .then(data => {
         const list = Array.isArray(data.pfps) ? data.pfps.filter((item: unknown): item is string => typeof item === 'string') : [];
         cachedPfps = list;
+        cachedPfpsAt = Date.now();
         return list;
       })
       .catch(() => [])
