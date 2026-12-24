@@ -3,7 +3,7 @@
 import '@/app/styles/auth.css';
 import { FormEvent, useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { ArrowRight, Eye, EyeOff, KeyRound, LockKeyhole, MessageCircle, UserRound } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, KeyRound, LockKeyhole, UserRound } from 'lucide-react';
 import type { UserStatus } from '@/lib/profile';
 import ThemeToggleButton from './ThemeToggleButton';
 
@@ -95,22 +95,11 @@ export default function AuthPanel({ onAuthenticated }: AuthPanelProps) {
 
   return (
     <main className="goszip-auth-page relative flex min-h-[100dvh] items-center justify-center overflow-x-hidden px-4 py-8 text-[var(--text-primary)] sm:py-10">
-      <div className="goszip-hero-mesh fixed inset-0" aria-hidden="true">
-        <div className="goszip-mesh-orb goszip-mesh-orb-a" />
-        <div className="goszip-mesh-orb goszip-mesh-orb-b" />
-        <div className="goszip-hero-grid" />
-      </div>
-
-      <section className="relative z-10 w-full max-w-[480px]">
-        <div className="mb-3 flex items-center justify-between gap-3 px-1">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-text)]">
-              <MessageCircle className="h-4 w-4" />
-            </span>
-            <div>
-              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--accent-text)]">GosZip</p>
-              <p className="text-[11px] text-[var(--text-secondary)]">Chat and live hangouts</p>
-            </div>
+      <section className="goszip-auth-shell relative z-10 w-full max-w-[480px]">
+        <div className="goszip-auth-brand mb-5 flex items-center justify-between gap-3">
+          <div>
+            <p className="goszip-auth-wordmark">GosZip</p>
+            <p className="goszip-auth-tagline">Chat and live hangouts</p>
           </div>
           <ThemeToggleButton compact />
         </div>

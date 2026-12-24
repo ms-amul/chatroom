@@ -43,7 +43,7 @@ export default function ChatEntry() {
   }
 
   return (
-    <div className="relative">
+    <div className="goszip-auth-entry relative">
       <Link href="/" className="goszip-auth-back" aria-label="Back to the GosZip home page">
         <ArrowLeft className="h-4 w-4" />
         Home
