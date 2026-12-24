@@ -19,11 +19,11 @@ import {
   MessageSquareLock,
   MessageSquareText,
   Palette,
+  Radio,
   RefreshCw,
   Search,
   Send,
   ShieldCheck,
-  Sparkles,
   Trash2,
   Trophy,
   UserRound,
@@ -154,12 +154,12 @@ function ActivityChart({ activity }: { activity: ActivityDay[] }) {
             x2={width - padX}
             y1={padY + (index * (height - padY * 2)) / 3}
             y2={padY + (index * (height - padY * 2)) / 3}
-            stroke="rgba(255,255,255,.07)"
+            stroke="var(--glass-border)"
             strokeDasharray="3 6"
           />
         ))}
-        <polyline points={points('messages')} fill="none" stroke="#38bdf8" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-        <polyline points={points('newUsers')} fill="none" stroke="#a78bfa" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+        <polyline points={points('messages')} fill="none" stroke="var(--accent)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+        <polyline points={points('newUsers')} fill="none" stroke="var(--text-secondary)" strokeWidth="2" strokeDasharray="5 4" strokeLinecap="round" strokeLinejoin="round" />
         {activity.map((day, index) => {
           const x = padX + (index * (width - padX * 2)) / Math.max(1, activity.length - 1);
           return (
@@ -168,8 +168,8 @@ function ActivityChart({ activity }: { activity: ActivityDay[] }) {
                 {new Date(`${day.date}T00:00:00Z`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' })}:{' '}
                 {day.messages} messages, {day.newUsers} new members
               </title>
-              <circle cx={x} cy={height - padY - (day.messages / max) * (height - padY * 2)} r="2.8" fill="#38bdf8" />
-              <circle cx={x} cy={height - padY - (day.newUsers / max) * (height - padY * 2)} r="2.8" fill="#a78bfa" />
+              <circle cx={x} cy={height - padY - (day.messages / max) * (height - padY * 2)} r="2.8" fill="var(--accent)" />
+              <circle cx={x} cy={height - padY - (day.newUsers / max) * (height - padY * 2)} r="2.8" fill="var(--text-secondary)" />
             </g>
           );
         })}
@@ -201,7 +201,7 @@ function GameKindIcon({ source, kind }: { source: AdminGameSource; kind: string 
   if (source === 'scribble') return <Palette className="h-4 w-4 text-[var(--accent)]" />;
   if (kind === 'uno') return <Layers className="h-4 w-4 text-rose-400" />;
   if (kind === 'ludo' || kind === 'dice' || kind === 'snakes') return <Dices className="h-4 w-4 text-emerald-400" />;
-  if (source === 'live') return <Sparkles className="h-4 w-4 text-sky-400" />;
+  if (source === 'live') return <Radio className="h-4 w-4 text-[var(--accent-text)]" />;
   return <Gamepad2 className="h-4 w-4 text-[var(--gz-accent-3)]" />;
 }
 
@@ -682,7 +682,7 @@ export default function AdminPage() {
                 Owner Console
               </h1>
               <p className="text-[11px] text-[var(--text-muted)]">
-                Workspace telemetry, games, storage &amp; accounts
+                Members, games, storage and access
               </p>
             </div>
           </div>
@@ -712,7 +712,7 @@ export default function AdminPage() {
         )}
 
         {/* Unified KPI Tracker Strip */}
-        <section className="mb-4 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+        <section className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
           <article className="rounded-[12px] border border-[var(--glass-border)] bg-[var(--surface-primary)] p-3.5 sm:p-4">
             <div className="flex items-center justify-between text-[11px] font-medium text-[var(--text-muted)]">
               <span>Members</span>
@@ -735,9 +735,11 @@ export default function AdminPage() {
             </p>
           </article>
 
-          <article
+          <button
+            type="button"
             onClick={() => setActiveTab('games')}
-            className="cursor-pointer rounded-[12px] border border-[var(--glass-border)] bg-[var(--surface-primary)] p-3.5 transition-colors hover:border-[var(--accent-border)] sm:p-4"
+            aria-label={`Open games tracker, ${summary?.total ?? 0} games`}
+            className="w-full rounded-[12px] border border-[var(--glass-border)] bg-[var(--surface-primary)] p-3.5 text-left transition-colors hover:border-[var(--accent-border)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] sm:p-4"
           >
             <div className="flex items-center justify-between text-[11px] font-medium text-[var(--text-muted)]">
               <span>Games</span>
@@ -749,7 +751,7 @@ export default function AdminPage() {
               <span className="rounded-[5px] bg-[var(--warning)]/12 px-1.5 py-0.5 text-[var(--warning)]">{summary?.stale ?? 0} stale</span>
               <span className="rounded-[5px] bg-[var(--surface-secondary)] px-1.5 py-0.5 text-[var(--text-secondary)]">{summary?.done ?? 0} done</span>
             </div>
-          </article>
+          </button>
 
           <article className="rounded-[12px] border border-[var(--glass-border)] bg-[var(--surface-primary)] p-3.5 sm:p-4">
             <div className="flex items-center justify-between text-[11px] font-medium text-[var(--text-muted)]">
@@ -764,7 +766,7 @@ export default function AdminPage() {
         </section>
 
         {/* Console View Tabs */}
-        <nav aria-label="Admin sections" className="mb-5 flex gap-1 overflow-x-auto rounded-[11px] border border-[var(--glass-border)] bg-[var(--surface-primary)] p-1">
+        <nav aria-label="Admin sections" className="mb-5 grid grid-cols-2 gap-1.5 rounded-[11px] border border-[var(--glass-border)] bg-[var(--surface-primary)] p-1.5 sm:grid-cols-3 sm:gap-1 sm:p-1 lg:flex lg:flex-wrap">
           {[
             { id: 'overview' as const, label: 'Overview', icon: Activity },
             { id: 'games' as const, label: `Games (${summary?.total ?? games.length})`, icon: Gamepad2 },
@@ -778,11 +780,12 @@ export default function AdminPage() {
               <button
                 key={tab.id}
                 type="button"
+                aria-current={active ? 'page' : undefined}
                 onClick={() => {
                   if (tab.id === 'livebots') setHasOpenedLiveBots(true);
                   setActiveTab(tab.id);
                 }}
-                className={`inline-flex shrink-0 flex-1 items-center justify-center gap-1.5 rounded-[8px] px-3 py-2 text-xs font-semibold transition-colors sm:flex-none ${
+                className={`inline-flex min-h-10 min-w-0 items-center justify-center gap-1.5 rounded-[8px] px-2.5 py-2 text-[11px] font-semibold transition-colors sm:min-h-9 sm:px-3 sm:text-xs lg:flex-1 ${
                   active
                     ? 'bg-[var(--cta-bg)] text-[var(--cta-text)]'
                     : 'text-[var(--text-secondary)] hover:bg-[var(--surface-secondary)] hover:text-[var(--text-primary)]'
@@ -825,7 +828,7 @@ export default function AdminPage() {
                 {guestNotice}
               </p>
             )}
-            <div className="grid gap-2.5 p-3 sm:grid-cols-2 sm:p-4">
+            <div className="grid gap-3 p-4 sm:grid-cols-2 sm:p-5">
               {inactiveGuests.length === 0 ? (
                 <p className="col-span-full px-5 py-10 text-center text-sm text-[var(--text-secondary)]">
                   No inactive guest accounts to clear.
@@ -838,7 +841,7 @@ export default function AdminPage() {
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
                           <p className="truncate text-sm font-semibold text-[var(--text-primary)]">{guest.username}</p>
-                          <span className="rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-1.5 py-0.5 text-[9px] font-semibold text-[var(--accent-text)]">Guest</span>
+                          <span className="rounded-[5px] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--accent-text)]">Guest</span>
                         </div>
                         <p className="mt-0.5 truncate text-[10px] text-[var(--text-muted)]">
                           Inactive {timeAgo(guest.lastActive || guest.createdAt)} · Joined {new Date(guest.createdAt).toLocaleDateString()}
@@ -868,12 +871,12 @@ export default function AdminPage() {
                     <h2 className="text-sm font-semibold">Community Activity</h2>
                     <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">7-day daily messages and signups</p>
                   </div>
-                  <div className="flex gap-3 text-[11px] text-[var(--text-secondary)]">
+                  <div className="flex gap-3 text-xs text-[var(--text-secondary)]">
                     <span className="flex items-center gap-1.5">
-                      <i className="h-2 w-2 rounded-full bg-[#38bdf8]" /> Messages
+                      <i className="h-2 w-2 rounded-full bg-[var(--accent)]" /> Messages
                     </span>
                     <span className="flex items-center gap-1.5">
-                      <i className="h-2 w-2 rounded-full bg-[var(--accent)]" /> Signups
+                      <i className="h-2 w-2 rounded-full bg-[var(--text-secondary)]" /> Signups
                     </span>
                   </div>
                 </div>
@@ -937,6 +940,35 @@ export default function AdminPage() {
                   {summary?.chatCount ?? 0} embedded chat games · {stats?.directMessagesToday ?? 0} DMs sent today.
                 </p>
               </article>
+            </section>
+
+            <section className="rounded-[12px] border border-[var(--glass-border)] bg-[var(--surface-primary)] p-4 sm:p-5">
+              <div className="mb-3">
+                <h2 className="text-sm font-semibold">Quick actions</h2>
+                <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">Open common admin tasks</p>
+              </div>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+                {[
+                  { id: 'accounts' as const, label: 'Manage accounts', icon: UsersRound },
+                  { id: 'guests' as const, label: `Guests (${inactiveGuestCount})`, icon: UserRound },
+                  { id: 'games' as const, label: 'Games tracker', icon: Gamepad2 },
+                  { id: 'livebots' as const, label: 'Live Bots', icon: Bot },
+                  { id: 'moderation' as const, label: 'Cleanup & storage', icon: HardDrive },
+                ].map(action => (
+                  <button
+                    key={action.id}
+                    type="button"
+                    onClick={() => {
+                      if (action.id === 'livebots') setHasOpenedLiveBots(true);
+                      setActiveTab(action.id);
+                    }}
+                    className="inline-flex min-h-10 items-center justify-start gap-2 rounded-[8px] border border-[var(--glass-border)] bg-[var(--surface-secondary)] px-3 py-2 text-left text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--accent-border)] hover:bg-[var(--surface-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+                  >
+                    <action.icon className="h-4 w-4 shrink-0 text-[var(--accent-text)]" />
+                    <span className="truncate">{action.label}</span>
+                  </button>
+                ))}
+              </div>
             </section>
           </div>
         )}
@@ -1352,14 +1384,14 @@ export default function AdminPage() {
                 />
               </label>
             </div>
-            <div className="grid gap-2.5 p-3 sm:grid-cols-2 sm:p-4">
+            <div className="grid gap-3 p-4 sm:grid-cols-2 sm:p-5">
               {filteredUsers.length === 0 ? (
                 <p className="col-span-full px-5 py-10 text-center text-sm text-[var(--text-secondary)]">No accounts found.</p>
               ) : (
                 filteredUsers.map(person => (
                   <article
                     key={person.id}
-                    className="flex min-w-0 flex-col justify-between gap-3 rounded-[10px] border border-[var(--glass-border)] bg-[var(--surface-secondary)] p-3.5"
+                    className="flex min-w-0 flex-col justify-between gap-4 rounded-[10px] border border-[var(--glass-border)] bg-[var(--surface-secondary)] p-4"
                   >
                     {/* Header: Avatar + Name/Dates + Role Tag */}
                     <div className="flex min-w-0 items-start justify-between gap-2.5">
@@ -1370,10 +1402,10 @@ export default function AdminPage() {
                             <MemberBadges badges={person.badges} role={person.role} />
                             <p className="truncate text-sm font-semibold text-[var(--text-primary)]">{person.username}</p>
                             {person.isGuest && (
-                              <span className="rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-1.5 py-0.5 text-[9px] font-semibold text-[var(--accent-text)]">Guest</span>
+                              <span className="rounded-[5px] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--accent-text)]">Guest</span>
                             )}
                           </div>
-                          <p className="mt-0.5 text-[10px] text-[var(--text-muted)]">
+                          <p className="mt-1 text-[11px] text-[var(--text-muted)]">
                             Joined {new Date(person.createdAt).toLocaleDateString()} · Active {timeAgo(person.lastActive)}
                           </p>
                         </div>
@@ -1391,8 +1423,8 @@ export default function AdminPage() {
 
                     {/* Badge Assignment Row */}
                     <div className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-[var(--glass-border)] bg-[var(--surface-primary)] px-2.5 py-2">
-                      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                        <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">Badge</span>
+                      <div className="flex min-w-0 flex-wrap items-center gap-2">
+                        <span className="text-[11px] font-medium text-[var(--text-secondary)]">Badge</span>
                         {person.badges.length > 0 ? (
                           person.badges.slice(0, 1).map(badge => (
                             <button
@@ -1416,9 +1448,9 @@ export default function AdminPage() {
                         value=""
                         disabled={busyId === person.id}
                         onChange={event => grantBadge(person, event.target.value)}
-                        className="h-7 rounded-[6px] border border-[var(--glass-border)] bg-[var(--surface-secondary)] px-2 text-[10.5px] font-medium text-[var(--text-primary)] outline-none focus:border-[var(--accent-border)] disabled:opacity-40"
+                        className="h-8 rounded-[6px] border border-[var(--glass-border)] bg-[var(--surface-secondary)] px-2.5 text-xs font-medium text-[var(--text-primary)] outline-none focus:border-[var(--accent-border)] disabled:opacity-40"
                       >
-                        <option value="">{person.badges.length ? 'Change badge…' : 'Grant badge…'}</option>
+                        <option value="">{person.badges.length ? 'Change badge' : 'Grant badge'}</option>
                         {MEMBER_BADGES.filter(badge => person.badges[0] !== badge).map(badge => (
                           <option key={badge} value={badge}>
                             {BADGE_LABELS[badge]}

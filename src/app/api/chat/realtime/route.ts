@@ -41,7 +41,10 @@ import {
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
 
-const pollIntervalMs = 650;
+// Vercel function instances do not share the in-memory realtime hub. This
+// database cursor poll is the cross-instance delivery fallback, so keep it
+// infrequent enough to avoid multiplying database work by every open socket.
+const pollIntervalMs = 2500;
 const liveMediaMaxBytes = 1_048_576;
 
 const allowedMediaTypes = new Set([
