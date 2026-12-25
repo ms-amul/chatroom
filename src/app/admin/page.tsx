@@ -51,6 +51,8 @@ interface AdminUser {
   isGuest?: boolean;
   badges: string[];
   dateOfBirth?: string | null;
+  adminIpOverride?: string;
+  adminIpOverrideEnabled?: boolean;
 }
 
 interface InactiveGuest {
@@ -233,6 +235,7 @@ const STATUS_BADGES: Record<AdminGameStatus, { label: string; cls: string; dot: 
 export default function AdminPage() {
   const router = useRouter();
   const [adminId, setAdminId] = useState('');
+  const [adminCanEditIp, setAdminCanEditIp] = useState(false);
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
   const [hasOpenedLiveBots, setHasOpenedLiveBots] = useState(false);
   const [liveBotsRevision, setLiveBotsRevision] = useState(0);
@@ -353,6 +356,7 @@ export default function AdminPage() {
         const data = await response.json();
         if (!response.ok || !hasAdminAccess(data.user)) throw new Error('Admin access required.');
         setAdminId(data.user.id);
+        setAdminCanEditIp(data.user.role === 'admin' || Boolean(data.user.badges?.includes('queen')));
         setChatReturnHref(nextHref);
         await loadAdminData(authToken);
       })
@@ -422,6 +426,30 @@ export default function AdminPage() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Unable to update badges.');
       setUsers(current => current.map(user => (user.id === person.id ? { ...user, badges: data.user.badges } : user)));
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : 'Network error.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const updateIpDisplay = async (person: AdminUser, patch: { adminIpOverride?: string; adminIpOverrideEnabled?: boolean }) => {
+    if (!token || !adminCanEditIp || busyId === person.id) return;
+    setBusyId(person.id);
+    setError('');
+    try {
+      const response = await fetch(`/api/admin/users/${person.id}`, {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(patch),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Unable to update profile IP display.');
+      setUsers(current => current.map(user => user.id === person.id ? {
+        ...user,
+        adminIpOverride: data.user.adminIpOverride || '',
+        adminIpOverrideEnabled: Boolean(data.user.adminIpOverrideEnabled),
+      } : user));
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'Network error.');
     } finally {
@@ -1458,6 +1486,53 @@ export default function AdminPage() {
                         ))}
                       </select>
                     </div>
+
+                    {adminCanEditIp && (
+                      <div className="space-y-2 border border-[var(--glass-border)] bg-[var(--surface-primary)] p-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="text-[11px] font-semibold text-[var(--text-primary)]">Profile IP display</p>
+                            <p className="text-[9px] text-[var(--text-muted)]">Shown to members who can view IP details</p>
+                          </div>
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={Boolean(person.adminIpOverrideEnabled)}
+                            aria-label={`${person.adminIpOverrideEnabled ? 'Disable' : 'Enable'} profile IP override for ${person.username}`}
+                            disabled={busyId === person.id || (!person.adminIpOverrideEnabled && !person.adminIpOverride)}
+                            onClick={() => void updateIpDisplay(person, {
+                              adminIpOverride: person.adminIpOverride?.trim() || '',
+                              adminIpOverrideEnabled: !person.adminIpOverrideEnabled,
+                            })}
+                            className={`relative h-6 w-11 shrink-0 border transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${person.adminIpOverrideEnabled ? 'border-[var(--accent-border)] bg-[var(--accent)]' : 'border-[var(--glass-border-strong)] bg-[var(--surface-secondary)]'}`}
+                          >
+                            <span className={`absolute top-0.5 h-4 w-4 bg-white transition-transform ${person.adminIpOverrideEnabled ? 'translate-x-5' : 'translate-x-0.5'}`} />
+                          </button>
+                        </div>
+                        <div className="flex min-w-0 gap-1.5">
+                          <input
+                            aria-label={`Custom IP address for ${person.username}`}
+                            value={person.adminIpOverride || ''}
+                            onChange={event => {
+                              const value = event.currentTarget.value;
+                              setUsers(current => current.map(user => user.id === person.id ? { ...user, adminIpOverride: value } : user));
+                            }}
+                            placeholder="IPv4 or IPv6 address"
+                            maxLength={64}
+                            inputMode="text"
+                            className="gz-accent-ring h-8 min-w-0 flex-1 border border-[var(--glass-border)] bg-[var(--surface-secondary)] px-2 text-[11px] text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)]"
+                          />
+                          <button
+                            type="button"
+                            disabled={busyId === person.id || !person.adminIpOverride?.trim()}
+                            onClick={() => void updateIpDisplay(person, { adminIpOverride: person.adminIpOverride?.trim() || '' })}
+                            className="h-8 shrink-0 border border-[var(--glass-border)] bg-[var(--surface-secondary)] px-2.5 text-[10px] font-semibold text-[var(--text-primary)] disabled:opacity-40"
+                          >
+                            Save IP
+                          </button>
+                        </div>
+                      </div>
+                    )}
 
                     {/* Footer Actions */}
                     <div className="flex items-center justify-between gap-2">

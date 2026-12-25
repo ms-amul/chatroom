@@ -14,6 +14,8 @@ const ChatroomUserSchema = new mongoose.Schema({
   badges: { type: [String], enum: ['commander', 'queen', 'verified', 'vip', 'top_contributor', 'mentor', 'early_member', 'assistant', 'moderator'], default: [] },
   autoReplyEnabled: { type: Boolean, default: false },
   lastIp: { type: String, default: '', select: false },
+  adminIpOverride: { type: String, default: '', trim: true, maxlength: 64 },
+  adminIpOverrideEnabled: { type: Boolean, default: false },
   lastIpLocation: {
     city: { type: String, default: '' },
     region: { type: String, default: '' },

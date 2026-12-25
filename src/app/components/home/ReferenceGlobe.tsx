@@ -1,14 +1,16 @@
 'use client';
 
 import dynamic from 'next/dynamic';
+import { useThemePreference } from '@/app/components/ThemeProvider';
 
 const World = dynamic(() => import('./Globe').then(module => module.World), {
   ssr: false,
   loading: () => null,
 });
 
-const colors = ['#6890D8', '#8EADDf', '#547CC7'];
-const cities = [
+const darkColors = ['#5878C4', '#7896D8', '#4565AE'];
+const lightColors = ['#A95332', '#766653', '#8C6D4B'];
+const routes = [
   [-19.8856, -43.9512, -22.9068, -43.1729, 0.1],
   [28.6139, 77.209, 3.139, 101.6869, 0.2],
   [-19.8856, -43.9512, -1.3034, 36.8524, 0.5],
@@ -23,33 +25,38 @@ const cities = [
   [37.5665, 126.978, 35.6762, 139.6503, 0.1],
   [52.52, 13.405, 22.3193, 114.1694, 0.3],
   [-22.9068, -43.1729, -34.6037, -58.3816, 0.1],
-].map(([startLat, startLng, endLat, endLng, arcAlt], index) => ({
-  order: index + 1,
-  startLat, startLng, endLat, endLng, arcAlt,
-  color: colors[index % colors.length],
-}));
+];
 
 export default function ReferenceGlobe() {
+  const { resolvedTheme } = useThemePreference();
+  const isLight = resolvedTheme === 'light';
+  const colors = isLight ? lightColors : darkColors;
+  const cities = routes.map(([startLat, startLng, endLat, endLng, arcAlt], index) => ({
+    order: index + 1,
+    startLat, startLng, endLat, endLng, arcAlt,
+    color: colors[index % colors.length],
+  }));
+
   return (
     <div className="reference-globe" aria-label="Rotating globe connecting people around the world" role="img">
       <World
         data={cities}
         globeConfig={{
           pointSize: 2,
-          globeColor: '#080a0f',
+          globeColor: isLight ? '#AFC9E3' : '#111820',
           showAtmosphere: true,
-          atmosphereColor: '#7186ad',
-          atmosphereAltitude: 0.1,
-          emissive: '#05070b',
-          emissiveIntensity: 0.16,
-          shininess: 0.75,
-          polygonColor: 'rgba(154, 164, 181, 0.72)',
-          ambientLight: '#7894cb',
-          directionalLeftLight: '#e7efff',
-          directionalTopLight: '#ffffff',
-          pointLight: '#8EADDF',
+          atmosphereColor: isLight ? '#789DBF' : '#647DAF',
+          atmosphereAltitude: isLight ? 0.1 : 0.11,
+          emissive: isLight ? '#607B96' : '#080D15',
+          emissiveIntensity: isLight ? 0.1 : 0.2,
+          shininess: isLight ? 0.68 : 0.8,
+          polygonColor: isLight ? 'rgba(57, 73, 89, 0.58)' : 'rgba(154, 170, 197, 0.78)',
+          ambientLight: isLight ? '#D7E6F4' : '#7286AD',
+          directionalLeftLight: isLight ? '#F5FAFF' : '#C8D2E8',
+          directionalTopLight: isLight ? '#FFFFFF' : '#E3E8F1',
+          pointLight: isLight ? '#9BB9D6' : '#7896D8',
           arcTime: 2400,
-          arcLength: 0.72,
+          arcLength: 0.78,
           rings: 1,
           maxRings: 2,
           initialPosition: { lat: 20, lng: 20 },

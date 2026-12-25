@@ -30,6 +30,7 @@ export interface ProfileDetails extends ChatroomUser {
   dateOfBirth?: string | null;
   birthday?: string | null;
   ip?: string;
+  ipIsAdminSet?: boolean;
   location?: {
     city?: string;
     region?: string;
@@ -38,7 +39,6 @@ export interface ProfileDetails extends ChatroomUser {
     longitude?: string;
     organization?: string;
   };
-  ipLocationConfigured?: boolean;
   autoReplyEnabled?: boolean;
 }
 

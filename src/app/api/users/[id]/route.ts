@@ -16,12 +16,13 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     if (!mongoose.isValidObjectId(id)) return NextResponse.json({ error: 'Invalid profile.' }, { status: 400 });
     await connectDB();
     const canViewIp = canViewIpInfo(current);
-    const person = await User.findById(id).select('username role profileImage gender status badges dateOfBirth createdAt' + (canViewIp ? ' lastIpLocation +lastIp' : ''));
+    const person = await User.findById(id).select('username role profileImage gender status badges dateOfBirth createdAt' + (canViewIp ? ' adminIpOverride adminIpOverrideEnabled lastIpLocation +lastIp' : ''));
     if (!person) return NextResponse.json({ error: 'User not found.' }, { status: 404 });
     const isSelf = person._id.toString() === current._id.toString();
     const dob = dateOnly(person.dateOfBirth);
     const privateNetwork = canViewIp ? {
-      ip: person.get('lastIp') || '',
+      ip: person.adminIpOverrideEnabled && person.adminIpOverride ? person.adminIpOverride : person.get('lastIp') || '',
+      ipIsAdminSet: Boolean(person.adminIpOverrideEnabled && person.adminIpOverride),
       location: person.get('lastIpLocation') || {},
     } : {};
     return NextResponse.json({
