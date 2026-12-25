@@ -79,6 +79,7 @@ export default function UserAvatar({
           height={px}
           sizes={size === 'cover' ? '100vw' : `${px}px`}
           quality={65}
+          loading="eager"
           onError={() => setFailedSrc(src ?? null)}
           referrerPolicy="no-referrer"
           className="absolute inset-0 h-full w-full object-cover"

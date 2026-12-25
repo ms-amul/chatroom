@@ -15,7 +15,7 @@ extend({ ThreeGlobe });
 
 const RING_PROPAGATION_SPEED = 3;
 const aspect = 1.2;
-const cameraZ = 300;
+const cameraZ = 268;
 
 type Position = {
   order: number;
@@ -192,7 +192,7 @@ export function World(props: WorldProps) {
     nextScene.fog = new Fog(0xffffff, 400, 2000);
     return nextScene;
   }, []);
-  const camera = useMemo(() => new PerspectiveCamera(50, aspect, 180, 1800), []);
+  const camera = useMemo(() => new PerspectiveCamera(50, aspect, 120, 1800), []);
   return (
     <Canvas dpr={[1, 1.5]} scene={scene} camera={camera}>
       <WebGLRendererConfig />

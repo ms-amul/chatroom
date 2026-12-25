@@ -35,6 +35,15 @@ import ThemeToggleButton from '@/app/components/ThemeToggleButton';
 import UserAvatar from '@/app/components/UserAvatar';
 import type { AdminGameEntry, AdminGameSource, AdminGameStatus, AdminGamesSummary } from '@/lib/adminGames';
 import { BADGE_LABELS, MEMBER_BADGES, hasAdminAccess, type MemberBadge } from '@/lib/badges';
+import {
+  DEFAULT_CHAT_BG_DARK,
+  DEFAULT_CHAT_BG_LIGHT,
+  DEFAULT_SITE_THEME,
+  SIDEBAR_WEATHER_PRESETS,
+  writeCachedSiteTheme,
+  type SidebarWeatherPreset,
+  type SiteThemeConfig,
+} from '@/lib/siteTheme';
 
 const LiveBotsPanel = dynamic(() => import('./LiveBotsPanel'), {
   loading: () => <div role="status" className="rounded-[12px] border border-[var(--glass-border)] bg-[var(--surface-primary)] px-4 py-10 text-center text-xs text-[var(--text-muted)]">Loading Live Bots…</div>,
@@ -107,7 +116,7 @@ interface AdminStorage {
   }>;
 }
 
-type AdminTab = 'overview' | 'games' | 'livebots' | 'guests' | 'moderation' | 'accounts';
+type AdminTab = 'overview' | 'games' | 'livebots' | 'guests' | 'moderation' | 'themes' | 'accounts';
 
 function formatStorageSize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
@@ -297,6 +306,12 @@ export default function AdminPage() {
   const [broadcastBody, setBroadcastBody] = useState('');
   const [broadcastSending, setBroadcastSending] = useState(false);
   const [broadcastNotice, setBroadcastNotice] = useState('');
+  const [siteThemeConfig, setSiteThemeConfig] = useState<SiteThemeConfig>(DEFAULT_SITE_THEME);
+  const [themeLightDraft, setThemeLightDraft] = useState('');
+  const [themeDarkDraft, setThemeDarkDraft] = useState('');
+  const [themeWeatherDraft, setThemeWeatherDraft] = useState<SidebarWeatherPreset>('none');
+  const [themeSaving, setThemeSaving] = useState(false);
+  const [themeNotice, setThemeNotice] = useState('');
   const [chatReturnHref, setChatReturnHref] = useState('/chat?tab=rooms');
   const [error, setError] = useState('');
   const token = typeof window !== 'undefined' ? localStorage.getItem('chatroom-token') : null;
@@ -325,6 +340,9 @@ export default function AdminPage() {
     const guestsResponsePromise = fetch('/api/admin/guests', {
       headers: { Authorization: `Bearer ${authToken}` },
     });
+    const themeResponsePromise = fetch('/api/admin/theme', {
+      headers: { Authorization: `Bearer ${authToken}` },
+    });
     const [usersResponse, overviewResponse, storageResponse, gamesResponse] = await Promise.all([
       fetch('/api/admin/users', { headers: { Authorization: `Bearer ${authToken}` } }),
       fetch('/api/admin/overview', { headers: { Authorization: `Bearer ${authToken}` } }),
@@ -337,7 +355,7 @@ export default function AdminPage() {
       storageResponse.json(),
       gamesResponse.json(),
     ]);
-    const guestsResponse = await guestsResponsePromise;
+    const [guestsResponse, themeResponse] = await Promise.all([guestsResponsePromise, themeResponsePromise]);
     const guestsData = await guestsResponse.json();
     if (!usersResponse.ok || !overviewResponse.ok || !guestsResponse.ok) {
       throw new Error(usersData.error || overviewData.error || guestsData.error || 'Unable to load admin panel.');
@@ -353,7 +371,56 @@ export default function AdminPage() {
       setGames(gamesData.games || []);
       setGamesSummary(gamesData.summary || null);
     }
+    if (themeResponse.ok) {
+      const themeData = (await themeResponse.json().catch(() => null)) as { theme?: SiteThemeConfig } | null;
+      if (themeData?.theme) {
+        setSiteThemeConfig(themeData.theme);
+        setThemeLightDraft(themeData.theme.chatBgLight);
+        setThemeDarkDraft(themeData.theme.chatBgDark);
+        setThemeWeatherDraft(themeData.theme.sidebarWeather);
+        writeCachedSiteTheme(themeData.theme);
+      }
+    }
   }, []);
+
+  const saveSiteTheme = async (overrides?: {
+    chatBgLight?: string;
+    chatBgDark?: string;
+    sidebarWeather?: SidebarWeatherPreset;
+  }) => {
+    if (!token || themeSaving) return;
+    setThemeSaving(true);
+    setThemeNotice('');
+    setError('');
+    try {
+      const response = await fetch('/api/admin/theme', {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          chatBgLight: overrides?.chatBgLight ?? themeLightDraft,
+          chatBgDark: overrides?.chatBgDark ?? themeDarkDraft,
+          sidebarWeather: overrides?.sidebarWeather ?? themeWeatherDraft,
+        }),
+      });
+      const data = (await response.json()) as { theme?: SiteThemeConfig; error?: string };
+      if (!response.ok || !data.theme) {
+        throw new Error(data.error || 'Unable to save theme settings.');
+      }
+      setSiteThemeConfig(data.theme);
+      setThemeLightDraft(data.theme.chatBgLight);
+      setThemeDarkDraft(data.theme.chatBgDark);
+      setThemeWeatherDraft(data.theme.sidebarWeather);
+      writeCachedSiteTheme(data.theme);
+      setThemeNotice(`Saved theme settings (v${data.theme.version}) and pushed live to connected users.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to save theme settings.');
+    } finally {
+      setThemeSaving(false);
+    }
+  };
 
   useEffect(() => {
     const resolveChatReturnHref = () => {
@@ -847,6 +914,7 @@ export default function AdminPage() {
             { id: 'livebots' as const, label: 'Live Bots', icon: Bot },
             { id: 'guests' as const, label: `Guests (${inactiveGuestCount})`, icon: UserRound },
             { id: 'moderation' as const, label: 'Cleanup & Storage', icon: ShieldCheck },
+            { id: 'themes' as const, label: 'Themes', icon: Palette },
             { id: 'accounts' as const, label: `Accounts (${users.length})`, icon: UserRound },
           ].map(tab => {
             const active = activeTab === tab.id;
@@ -1644,6 +1712,152 @@ export default function AdminPage() {
                   </article>
                 ))
               )}
+            </div>
+          </section>
+        )}
+
+        {/* Tab 6: Site Themes & Sidebar Weather */}
+        {activeTab === 'themes' && (
+          <section className="space-y-4">
+            <div className="rounded-[12px] border border-[var(--glass-border)] bg-[var(--surface-primary)] p-4 sm:p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
+                    <Palette className="h-4 w-4 text-[var(--accent-text)]" />
+                    Chat Wallpapers &amp; Occasion Themes
+                  </h2>
+                  <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                    Default uses lightweight WhatsApp-style SVG patterns. Add custom HTTPS image URLs for holidays or events; clients cache version{' '}
+                    <span className="font-semibold text-[var(--text-primary)]">v{siteThemeConfig.version}</span> until you save an update.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={themeSaving}
+                  onClick={() => void saveSiteTheme({ chatBgLight: '', chatBgDark: '', sidebarWeather: 'none' })}
+                  className="rounded-[8px] border border-[var(--glass-border)] bg-[var(--surface-secondary)] px-3 py-1.5 text-[11px] font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-border)] hover:text-[var(--text-primary)] disabled:opacity-50"
+                >
+                  Reset all to defaults
+                </button>
+              </div>
+
+              {themeNotice && (
+                <p role="status" className="mt-3 rounded-[9px] border border-[var(--success)]/35 bg-[var(--success)]/10 px-3 py-2 text-xs text-[var(--success)]">
+                  {themeNotice}
+                </p>
+              )}
+
+              <div className="mt-4 grid gap-4 md:grid-cols-2">
+                {/* Light Theme Background */}
+                <div className="rounded-[11px] border border-[var(--glass-border)] bg-[var(--surface-secondary)] p-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <label htmlFor="theme-bg-light" className="text-xs font-semibold text-[var(--text-primary)]">
+                      Light Theme Background
+                    </label>
+                    {themeLightDraft && (
+                      <button
+                        type="button"
+                        onClick={() => setThemeLightDraft('')}
+                        className="text-[11px] font-medium text-[var(--accent-text)] hover:underline"
+                      >
+                        Use default WhatsApp
+                      </button>
+                    )}
+                  </div>
+                  <div
+                    className="mt-2.5 h-28 w-full overflow-hidden rounded-[9px] border border-[var(--glass-border)] bg-[#F4F2EE]"
+                    style={{
+                      backgroundImage: `url("${themeLightDraft.trim() || DEFAULT_CHAT_BG_LIGHT}")`,
+                      backgroundRepeat: 'no-repeat',
+                      backgroundSize: 'cover',
+                      backgroundPosition: 'center',
+                    }}
+                  />
+                  <input
+                    id="theme-bg-light"
+                    type="url"
+                    value={themeLightDraft}
+                    onChange={event => setThemeLightDraft(event.target.value)}
+                    placeholder="https://... (leave empty for default WhatsApp pattern)"
+                    className="mt-2.5 h-9 w-full rounded-[8px] border border-[var(--glass-border)] bg-[var(--surface-primary)] px-2.5 text-base text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)] focus:border-[var(--accent-border)] sm:text-xs"
+                  />
+                </div>
+
+                {/* Dark Theme Background */}
+                <div className="rounded-[11px] border border-[var(--glass-border)] bg-[var(--surface-secondary)] p-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <label htmlFor="theme-bg-dark" className="text-xs font-semibold text-[var(--text-primary)]">
+                      Dark Theme Background
+                    </label>
+                    {themeDarkDraft && (
+                      <button
+                        type="button"
+                        onClick={() => setThemeDarkDraft('')}
+                        className="text-[11px] font-medium text-[var(--accent-text)] hover:underline"
+                      >
+                        Use default WhatsApp
+                      </button>
+                    )}
+                  </div>
+                  <div
+                    className="mt-2.5 h-28 w-full overflow-hidden rounded-[9px] border border-[var(--glass-border)] bg-[#0B0D12]"
+                    style={{
+                      backgroundImage: `url("${themeDarkDraft.trim() || DEFAULT_CHAT_BG_DARK}")`,
+                      backgroundRepeat: 'no-repeat',
+                      backgroundSize: 'cover',
+                      backgroundPosition: 'center',
+                    }}
+                  />
+                  <input
+                    id="theme-bg-dark"
+                    type="url"
+                    value={themeDarkDraft}
+                    onChange={event => setThemeDarkDraft(event.target.value)}
+                    placeholder="https://... (leave empty for default WhatsApp pattern)"
+                    className="mt-2.5 h-9 w-full rounded-[8px] border border-[var(--glass-border)] bg-[var(--surface-primary)] px-2.5 text-base text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)] focus:border-[var(--accent-border)] sm:text-xs"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="rounded-[12px] border border-[var(--glass-border)] bg-[var(--surface-primary)] p-4 sm:p-5">
+              <h2 className="text-sm font-semibold text-[var(--text-primary)]">Sidebar Top Profile Weather Backdrop</h2>
+              <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                Pure GPU CSS atmospheric preset rendered behind the user&apos;s top profile card in the chat sidebar.
+              </p>
+
+              <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                {SIDEBAR_WEATHER_PRESETS.map(preset => {
+                  const selected = themeWeatherDraft === preset.id;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => setThemeWeatherDraft(preset.id)}
+                      className={`rounded-[10px] border p-3 text-left transition-colors ${
+                        selected
+                          ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
+                          : 'border-[var(--glass-border)] bg-[var(--surface-secondary)] hover:border-[var(--accent-border)]'
+                      }`}
+                    >
+                      <p className="text-xs font-semibold text-[var(--text-primary)]">{preset.label}</p>
+                      <p className="mt-1 text-[11px] leading-4 text-[var(--text-secondary)]">{preset.description}</p>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="mt-4 flex justify-end">
+                <button
+                  type="button"
+                  disabled={themeSaving}
+                  onClick={() => void saveSiteTheme()}
+                  className="inline-flex h-9 items-center gap-2 rounded-[9px] bg-[var(--cta-bg)] px-4 text-xs font-semibold text-[var(--cta-text)] transition-opacity hover:opacity-90 disabled:opacity-50"
+                >
+                  {themeSaving && <LoaderCircle className="h-3.5 w-3.5 animate-spin" />}
+                  <span>{themeSaving ? 'Saving…' : 'Save & Push Live'}</span>
+                </button>
+              </div>
             </div>
           </section>
         )}

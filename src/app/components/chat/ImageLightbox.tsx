@@ -28,6 +28,7 @@ export default function ImageLightbox({ media, onClose }: { media: LiveMedia; on
           width={1200}
           height={900}
           sizes="(max-width: 768px) 92vw, 88vw"
+          loading="eager"
           unoptimized={src.startsWith('/api/chat/media/')}
           className="max-h-[82dvh] max-w-[88vw] w-auto rounded-xl object-contain"
         />

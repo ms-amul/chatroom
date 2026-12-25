@@ -20,7 +20,9 @@ import type { ChatroomUser } from '@/app/components/AuthPanel';
 import MemberBadges from '@/app/components/MemberBadges';
 import UserAvatar from '@/app/components/UserAvatar';
 import { BADGE_LABELS, hasAdminAccess, type MemberBadge } from '@/lib/badges';
+import type { SidebarWeatherPreset } from '@/lib/siteTheme';
 import { RoomListSkeleton, SidebarListSkeleton } from './ChatSkeletons';
+import SidebarWeatherBackdrop from './SidebarWeatherBackdrop';
 import { lastSeenLabel, RoomGlyph, type ChatMessage, type ChatRoomInfo, type Contact } from './types';
 
 interface ChatSidebarProps {
@@ -43,6 +45,7 @@ interface ChatSidebarProps {
   socketStatus: 'connecting' | 'connected' | 'disconnected' | 'unconfigured';
   socketIssue: string;
   user: ChatroomUser;
+  sidebarWeather?: SidebarWeatherPreset;
   theme: 'light' | 'dark' | 'system';
   themeMenuOpen?: boolean;
   onToggleThemeMenu?: () => void;
@@ -76,6 +79,7 @@ export default function ChatSidebar({
   socketStatus,
   socketIssue,
   user,
+  sidebarWeather = 'none',
   theme,
   onSelectTheme,
   onOpenRoom,
@@ -124,10 +128,6 @@ export default function ChatSidebar({
     { value: 'dark' as const, label: 'Dark', Icon: Moon },
     { value: 'system' as const, label: 'System', Icon: Monitor },
   ];
-  const activeThemeIndex = Math.max(
-    0,
-    themeOptions.findIndex(option => option.value === theme)
-  );
 
   const renderContactRow = (contact: Contact, isOnline: boolean, showOfflineLastSeen = false) => {
     const active = selectedId === contact.id;
@@ -228,11 +228,12 @@ export default function ChatSidebar({
         )}
 
         {/* Top User Profile Header + Centered Actions + Proper Red Inward Logout Semicircle */}
-        <header className="relative flex shrink-0 items-center justify-between gap-2 py-3 pl-3 pr-12">
+        <header className="relative flex shrink-0 items-center justify-between gap-2 overflow-hidden rounded-tr-[16px] py-3 pl-3 pr-12">
+          <SidebarWeatherBackdrop preset={sidebarWeather} />
           <button
             type="button"
             onClick={() => onOpenProfile(user.id)}
-            className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg p-0.5 text-left transition-opacity hover:opacity-85"
+            className="relative z-[1] flex min-w-0 flex-1 items-center gap-2.5 rounded-lg p-0.5 text-left transition-opacity hover:opacity-85"
             aria-label="View your profile"
           >
             <span className="relative inline-flex shrink-0 items-center justify-center">
@@ -260,7 +261,7 @@ export default function ChatSidebar({
             </span>
           </button>
 
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div className="relative z-[1] flex shrink-0 items-center gap-1.5">
             <button
               type="button"
               onClick={() => onOpenProfile(user.id)}
@@ -455,23 +456,24 @@ export default function ChatSidebar({
               )}
             </div>
 
-            <div className="shrink-0 px-1.5 pb-1 pt-1.5">
+            <div className="shrink-0 px-2 pb-1.5 pt-1.5">
               <Link
                 href="/live"
-                className="live-rooms-glow-tile flex w-full items-center justify-between gap-2 rounded-[10px] border border-[var(--gz-accent-border)] px-2.5 py-2 text-left transition-colors hover:bg-[var(--gz-accent-soft)]"
+                className="group flex w-full items-center justify-between gap-2.5 rounded-[11px] border border-[var(--accent-border)] bg-[var(--surface-secondary)] px-2.5 py-2 text-left transition-colors hover:border-[var(--accent)] hover:bg-[var(--accent-soft)]"
               >
-                <div className="relative z-10 flex min-w-0 items-center gap-2">
-                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-[8px] bg-[var(--gz-accent-soft)] text-[var(--gz-accent-3)]">
-                    <Radio className="h-3.5 w-3.5" />
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span className="relative grid h-8 w-8 shrink-0 place-items-center rounded-[9px] border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-text)]">
+                    <Radio className="h-4 w-4" />
+                    <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full border border-[var(--surface-secondary)] bg-[var(--success)]" />
                   </span>
                   <div className="min-w-0">
-                    <span className="block truncate text-xs font-semibold text-[var(--foreground)]">Live Rooms</span>
-                    <p className="truncate text-[10px] text-[var(--gz-muted)]">
-                      Watch party, video, voice &amp; whiteboard
+                    <span className="block truncate text-xs font-semibold text-[var(--text-primary)]">Live Spaces &amp; Games</span>
+                    <p className="truncate text-[10px] text-[var(--text-secondary)]">
+                      UNO, Ludo, Space Fighter &amp; more
                     </p>
                   </div>
                 </div>
-                <ArrowUpRight className="relative z-10 h-3.5 w-3.5 shrink-0 text-[var(--gz-accent-3)]" />
+                <ArrowUpRight className="h-4 w-4 shrink-0 text-[var(--accent-text)] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
               </Link>
             </div>
           </div>
@@ -542,13 +544,8 @@ export default function ChatSidebar({
           <div
             role="radiogroup"
             aria-label="Theme"
-            className="relative grid grid-cols-3 rounded-[11px] border border-[var(--glass-border)] bg-[var(--surface-secondary)] p-1"
+            className="grid grid-cols-3 gap-1 rounded-[11px] border border-[var(--glass-border)] bg-[var(--surface-secondary)] p-1"
           >
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-y-1 left-1 w-[calc((100%-0.5rem)/3)] rounded-[8px] bg-[var(--surface-primary)] shadow-sm ring-1 ring-[var(--glass-border-strong)] transition-transform duration-200 ease-out"
-              style={{ transform: `translateX(${activeThemeIndex * 100}%)` }}
-            />
             {themeOptions.map(({ value, label, Icon }) => {
               const active = theme === value;
               return (
@@ -558,11 +555,13 @@ export default function ChatSidebar({
                   role="radio"
                   aria-checked={active}
                   onClick={() => onSelectTheme(value)}
-                  className={`relative z-10 flex items-center justify-center gap-1 rounded-[8px] py-1.5 text-[11px] font-medium transition-colors ${
-                    active ? 'font-semibold text-[var(--text-primary)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  className={`flex items-center justify-center gap-1.5 rounded-[8px] py-1.5 text-[11px] transition-colors ${
+                    active
+                      ? 'bg-[var(--cta-bg)] font-semibold text-[var(--cta-text)] shadow-sm'
+                      : 'font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-primary)]/60 hover:text-[var(--text-primary)]'
                   }`}
                 >
-                  <Icon className={`h-3.5 w-3.5 shrink-0 ${active ? 'text-[var(--accent-text)]' : ''}`} />
+                  <Icon className="h-3.5 w-3.5 shrink-0" />
                   <span>{label}</span>
                 </button>
               );

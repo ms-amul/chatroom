@@ -7,7 +7,6 @@ import {
   Gamepad2,
   ImagePlus,
   LoaderCircle,
-  Menu,
   Mic,
   Pause,
   Pencil,
@@ -66,7 +65,6 @@ interface ChatComposerProps {
   onStartRecording: () => void;
   onCancelRecording: () => void;
   onSendRecording: () => void;
-  onOpenSidebar: () => void;
   youtubePlayer: SharedYouTube | null;
   youtubePlayerMinimized: boolean;
   youtubePlaying: boolean;
@@ -111,7 +109,6 @@ export default function ChatComposer({
   onStartRecording,
   onCancelRecording,
   onSendRecording,
-  onOpenSidebar,
   youtubePlayer,
   youtubePlayerMinimized,
   youtubePlaying,
@@ -182,7 +179,7 @@ export default function ChatComposer({
   };
 
   return (
-    <div className="chat-footer-dock shrink-0 px-2.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 sm:px-5 sm:pb-2.5">
+    <div className="chat-footer-dock relative z-10 shrink-0 px-2.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 sm:px-5 sm:pb-2.5">
       <form onSubmit={onSend} className="mx-auto max-w-3xl">
         {topBanner}
         {replyTarget && (
@@ -235,11 +232,27 @@ export default function ChatComposer({
           </div>
         )}
 
-        <div
-          className={`chat-composer ios-glass-composer flex min-w-0 items-end gap-1.5 rounded-lg p-1.5 transition-colors ${
-            recordingState !== 'idle' ? 'recording-composer-active' : ''
-          } ${!showEffects && anonymousMode ? 'composer-anonymous-lightning' : ''}`}
-        >
+        {draft.length >= 1750 && recordingState === 'idle' && (
+          <div className="mb-1 flex justify-end px-1">
+            <span
+              className={`ios-glass-chip rounded-full px-2 py-0.5 text-[10px] font-medium tabular-nums ${
+                draft.length >= 1980
+                  ? 'border border-rose-500/40 text-rose-400'
+                  : 'text-amber-400'
+              }`}
+            >
+              {draft.length}
+              <span className="text-[var(--text-muted)]">/2000</span>
+            </span>
+          </div>
+        )}
+
+        <div className="flex min-w-0 items-end gap-2">
+          <div
+            className={`chat-composer ios-glass-composer flex min-w-0 flex-1 items-end gap-1.5 rounded-2xl p-1.5 transition-colors ${
+              recordingState !== 'idle' ? 'recording-composer-active' : ''
+            } ${!showEffects && anonymousMode ? 'composer-anonymous-lightning' : ''}`}
+          >
           {recordingState === 'idle' ? (
             <>
               <div className="relative flex shrink-0 items-center" data-composer-menu>
@@ -468,16 +481,6 @@ export default function ChatComposer({
                 className="chat-composer-input h-8 min-h-[32px] max-h-28 flex-1 resize-none overflow-hidden bg-transparent px-2 py-1.5 text-base leading-5 text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)] disabled:cursor-not-allowed disabled:opacity-55 sm:min-h-[32px] sm:text-sm sm:leading-5"
                 aria-label="Message"
               />
-
-              <button
-                type="submit"
-                onPointerDown={event => event.preventDefault()}
-                disabled={disabled || !draft.trim()}
-                aria-label="Send message"
-                className="ios-send-btn flex h-8 w-8 shrink-0 items-center justify-center rounded-md transition-[filter,opacity,box-shadow] disabled:cursor-not-allowed disabled:opacity-35"
-              >
-                <Send className="h-3.5 w-3.5" />
-              </button>
             </>
           ) : (
             <div className="flex min-h-[32px] min-w-0 flex-1 items-center gap-2 overflow-hidden pl-2" role="status" aria-live="polite">
@@ -526,106 +529,101 @@ export default function ChatComposer({
                 disabled={recordingState !== 'recording'}
                 aria-label="Send voice recording"
                 title="Send voice message"
-                className="ios-send-btn flex h-8 w-8 shrink-0 items-center justify-center rounded-md transition-[filter,opacity,box-shadow] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
+                className="ios-send-btn flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-[filter,opacity,box-shadow] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 {recordingState === 'uploading' ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
               </button>
             </div>
           )}
+          </div>
+
+          {recordingState === 'idle' && (
+            <button
+              type="submit"
+              onPointerDown={event => event.preventDefault()}
+              disabled={disabled || !draft.trim()}
+              aria-label="Send message"
+              className="ios-send-btn flex h-10 w-10 shrink-0 items-center justify-center rounded-full shadow-md transition-[filter,opacity,box-shadow,transform] active:scale-95 disabled:cursor-not-allowed disabled:opacity-35"
+            >
+              <Send className="h-4 w-4 translate-x-[0.5px]" />
+            </button>
+          )}
         </div>
 
-        <div className="flex items-center justify-between gap-2 px-0.5 pt-1 text-[10px] text-[var(--text-secondary)]">
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={onOpenSidebar}
-              aria-label="Open sidebar"
-              title="Open chats and rooms"
-              className="composer-menu-btn inline-flex h-6 w-8 items-center justify-center rounded-[7px] border border-[var(--accent-border)] text-[var(--accent-text)] transition-colors hover:border-[var(--accent)] md:hidden"
-            >
-              <Menu className="h-3.5 w-3.5 stroke-[2.2]" />
-            </button>
-            {((youtubePlayer && youtubePlayerMinimized) || minimizedContacts.length > 0) && (
-              <div className="flex items-center gap-1.5" aria-label="Minimized dock">
-                {youtubePlayer && youtubePlayerMinimized && (
-                  <div
-                    className="dock-item-in ios-glass-chip inline-flex h-7 shrink-0 items-center gap-0.5 rounded-full px-1"
-                    role="group"
-                    aria-label="Minimized YouTube controls"
-                  >
-                    <button
-                      type="button"
-                      onClick={onRestoreYouTube}
-                      aria-label="Open YouTube player"
-                      title={`${youtubePlayer.title} · Expand player`}
-                      className="relative inline-flex h-6 w-6 items-center justify-center rounded-full text-red-400 transition-colors hover:bg-[var(--accent-soft)]"
-                    >
-                      <Youtube className="h-3.5 w-3.5" />
-                      {youtubePlaying && (
-                        <span className="absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full bg-red-400 animate-ping" />
-                      )}
-                    </button>
-                    {youtubePlayer.playlistId && (
-                      <button
-                        type="button"
-                        onClick={onPrevYouTube}
-                        aria-label="Previous YouTube track"
-                        title="Previous track"
-                        className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:bg-[var(--accent-soft)] hover:text-[var(--text-primary)]"
-                      >
-                        <SkipBack className="h-3 w-3" />
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={onToggleYouTubePlay}
-                      aria-label={youtubePlaying ? 'Pause YouTube' : 'Play YouTube'}
-                      title={youtubePlaying ? 'Pause' : 'Play'}
-                      className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[var(--text-primary)] transition-colors hover:bg-[var(--accent-soft)]"
-                    >
-                      {youtubePlaying ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
-                    </button>
-                    {youtubePlayer.playlistId && (
-                      <button
-                        type="button"
-                        onClick={onNextYouTube}
-                        aria-label="Next YouTube track"
-                        title="Next track"
-                        className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:bg-[var(--accent-soft)] hover:text-[var(--text-primary)]"
-                      >
-                        <SkipForward className="h-3 w-3" />
-                      </button>
-                    )}
-                  </div>
-                )}
-                {minimizedContacts.map(chat => (
+        {((youtubePlayer && youtubePlayerMinimized) || minimizedContacts.length > 0) && (
+          <div className="flex items-center gap-2 px-0.5 pt-1.5 text-[10px] text-[var(--text-secondary)]">
+            <div className="flex items-center gap-1.5" aria-label="Minimized dock">
+              {youtubePlayer && youtubePlayerMinimized && (
+                <div
+                  className="dock-item-in ios-glass-chip inline-flex h-7 shrink-0 items-center gap-0.5 rounded-full px-1"
+                  role="group"
+                  aria-label="Minimized YouTube controls"
+                >
                   <button
-                    key={chat.id}
                     type="button"
-                    onClick={() => onRestoreChat(chat)}
-                    aria-label={`Restore chat with ${chat.username}`}
-                    title={`${chat.username} · Click to restore chat`}
-                    className="dock-item-in relative inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full"
+                    onClick={onRestoreYouTube}
+                    aria-label="Open YouTube player"
+                    title={`${youtubePlayer.title} · Expand player`}
+                    className="relative inline-flex h-6 w-6 items-center justify-center rounded-full text-red-400 transition-colors hover:bg-[var(--accent-soft)]"
                   >
-                    <UserAvatar username={chat.username} src={chat.profileImage} gender={chat.gender} size="xs" />
-                    {chat.unreadCount > 0 && (
-                      <span className="absolute -right-0.5 -top-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-[var(--accent)] px-0.5 text-[8px] font-bold text-[var(--cta-text)]">
-                        {chat.unreadCount}
-                      </span>
+                    <Youtube className="h-3.5 w-3.5" />
+                    {youtubePlaying && (
+                      <span className="absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full bg-red-400 animate-ping" />
                     )}
                   </button>
-                ))}
-              </div>
-            )}
-            <span className="ios-glass-chip hidden rounded-full px-2.5 py-0.5 sm:inline">
-              Enter to send <span className="text-[var(--text-muted)]">&middot;</span> Shift + Enter for a new line
-            </span>
+                  {youtubePlayer.playlistId && (
+                    <button
+                      type="button"
+                      onClick={onPrevYouTube}
+                      aria-label="Previous YouTube track"
+                      title="Previous track"
+                      className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:bg-[var(--accent-soft)] hover:text-[var(--text-primary)]"
+                    >
+                      <SkipBack className="h-3 w-3" />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={onToggleYouTubePlay}
+                    aria-label={youtubePlaying ? 'Pause YouTube' : 'Play YouTube'}
+                    title={youtubePlaying ? 'Pause' : 'Play'}
+                    className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[var(--text-primary)] transition-colors hover:bg-[var(--accent-soft)]"
+                  >
+                    {youtubePlaying ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
+                  </button>
+                  {youtubePlayer.playlistId && (
+                    <button
+                      type="button"
+                      onClick={onNextYouTube}
+                      aria-label="Next YouTube track"
+                      title="Next track"
+                      className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:bg-[var(--accent-soft)] hover:text-[var(--text-primary)]"
+                    >
+                      <SkipForward className="h-3 w-3" />
+                    </button>
+                  )}
+                </div>
+              )}
+              {minimizedContacts.map(chat => (
+                <button
+                  key={chat.id}
+                  type="button"
+                  onClick={() => onRestoreChat(chat)}
+                  aria-label={`Restore chat with ${chat.username}`}
+                  title={`${chat.username} · Click to restore chat`}
+                  className="dock-item-in relative inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full"
+                >
+                  <UserAvatar username={chat.username} src={chat.profileImage} gender={chat.gender} size="xs" />
+                  {chat.unreadCount > 0 && (
+                    <span className="absolute -right-0.5 -top-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-[var(--accent)] px-0.5 text-[8px] font-bold text-[var(--cta-text)]">
+                      {chat.unreadCount}
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
           </div>
-          <span className="ios-glass-chip ml-auto rounded-full px-2 py-0.5 tabular-nums">
-            {draft.length}
-            <span className="text-[var(--text-muted)]">/2000</span>
-          </span>
-        </div>
+        )}
       </form>
     </div>
   );

@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode, RefObject } from 'react';
-import { Ban, MessageCircle, Minimize2 } from 'lucide-react';
+import { Ban, Menu, MessageCircle, Minimize2 } from 'lucide-react';
 import type { ChatroomUser } from '@/app/components/AuthPanel';
 import MemberBadges from '@/app/components/MemberBadges';
 import UserAvatar from '@/app/components/UserAvatar';
@@ -28,6 +28,8 @@ interface DirectChatOverlayProps {
   bottomRef: RefObject<HTMLDivElement | null>;
   onScroll: () => void;
   onMinimize: () => void;
+  onOpenSidebar?: () => void;
+  chatBackground?: { url: string; isCustom: boolean };
   onOpenProfile: (userId: string) => void;
   onSelectMessage: (updater: (current: string | null) => string | null) => void;
   onReplyToMessage: (reply: ReplyQuote) => void;
@@ -63,6 +65,8 @@ export default function DirectChatOverlay({
   bottomRef,
   onScroll,
   onMinimize,
+  onOpenSidebar,
+  chatBackground,
   onOpenProfile,
   onSelectMessage,
   onReplyToMessage,
@@ -88,49 +92,74 @@ export default function DirectChatOverlay({
         chatClosing ? 'chat-genie-out' : 'chat-genie-in'
       }`}
     >
+      {chatBackground && (
+        <div
+          aria-hidden="true"
+          className={`chat-theme-bg-layer pointer-events-none absolute inset-0 z-0 ${
+            chatBackground.isCustom ? 'chat-theme-bg-custom' : 'chat-theme-bg-pattern'
+          }`}
+          style={{ backgroundImage: `url("${chatBackground.url}")` }}
+        />
+      )}
       <header className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-2.5 px-3 pb-1.5 pt-2.5 sm:px-5 sm:pt-3">
-        <button
-          type="button"
-          onClick={() => onOpenProfile(selectedContact.id)}
-          aria-label={`View ${selectedContact.username}'s profile`}
-          className="ios-glass-pill pointer-events-auto flex min-w-0 max-w-[calc(100%-5.75rem)] items-center gap-2.5 rounded-full py-1.5 pl-2 pr-4 text-left"
-        >
-          <span className="relative inline-flex shrink-0 items-center justify-center rounded-full">
-            <UserAvatar username={selectedContact.username} src={selectedContact.profileImage} gender={selectedContact.gender} size="sm" />
-            <span
-              className={
-                'absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-[var(--surface-primary)] ' +
-                (isDnd ? 'bg-rose-500' : effectiveOnline ? 'bg-emerald-400' : 'bg-[var(--text-muted)]')
-              }
-            />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="flex min-w-0 items-center gap-1.5">
-              <MemberBadges badges={selectedContact.badges} role={selectedContact.role} />
-              <span className="min-w-0 truncate text-sm font-semibold leading-tight text-[var(--text-primary)]">{selectedContact.username}</span>
+        <div className="ios-glass-pill pointer-events-auto flex min-h-[46px] min-w-0 max-w-[calc(100%-5.75rem)] items-center gap-2 rounded-full py-1.5 pl-2 pr-4 sm:pl-2.5 sm:pr-4.5">
+          {onOpenSidebar && (
+            <>
+              <button
+                type="button"
+                onClick={onOpenSidebar}
+                aria-label="Open sidebar"
+                title="Open chats and rooms"
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-[var(--accent-text)] transition-colors hover:bg-[var(--accent-soft)] md:hidden"
+              >
+                <Menu className="h-4 w-4 stroke-[2.2]" />
+              </button>
+              <span aria-hidden="true" className="h-5 w-px shrink-0 bg-[var(--glass-border)] md:hidden" />
+            </>
+          )}
+          <button
+            type="button"
+            onClick={() => onOpenProfile(selectedContact.id)}
+            aria-label={`View ${selectedContact.username}'s profile`}
+            className="flex min-w-0 flex-1 items-center gap-2.5 text-left transition-opacity hover:opacity-85"
+          >
+            <span className="relative inline-flex shrink-0 items-center justify-center rounded-full">
+              <UserAvatar username={selectedContact.username} src={selectedContact.profileImage} gender={selectedContact.gender} size="sm" />
+              <span
+                className={
+                  'absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-[var(--surface-primary)] ' +
+                  (isDnd ? 'bg-rose-500' : effectiveOnline ? 'bg-emerald-400' : 'bg-[var(--text-muted)]')
+                }
+              />
             </span>
-            <span
-              className={
-                'mt-0.5 block truncate text-[10px] leading-tight ' +
-                (activeTypers.length > 0
-                  ? 'font-medium text-[var(--success)]'
+            <span className="min-w-0 flex-1">
+              <span className="flex min-w-0 items-center gap-1.5">
+                <MemberBadges badges={selectedContact.badges} role={selectedContact.role} />
+                <span className="min-w-0 truncate text-sm font-semibold leading-tight text-[var(--text-primary)]">{selectedContact.username}</span>
+              </span>
+              <span
+                className={
+                  'mt-0.5 block truncate text-[10px] leading-tight ' +
+                  (activeTypers.length > 0
+                    ? 'font-medium text-[var(--success)]'
+                    : isDnd
+                      ? 'font-medium text-[var(--danger)]'
+                      : effectiveOnline
+                        ? 'text-[var(--success)]'
+                        : 'text-[var(--text-secondary)]')
+                }
+              >
+                {activeTypers.length > 0
+                  ? 'typing…'
                   : isDnd
-                    ? 'font-medium text-[var(--danger)]'
+                    ? 'Do not disturb'
                     : effectiveOnline
-                      ? 'text-[var(--success)]'
-                      : 'text-[var(--text-secondary)]')
-              }
-            >
-              {activeTypers.length > 0
-                ? 'typing…'
-                : isDnd
-                  ? 'Do not disturb'
-                  : effectiveOnline
-                    ? 'Online now'
-                    : lastSeenLabel(selectedContact.lastActive)}
+                      ? 'Online now'
+                      : lastSeenLabel(selectedContact.lastActive)}
+              </span>
             </span>
-          </span>
-        </button>
+          </button>
+        </div>
 
         <div className="ios-glass-pill pointer-events-auto flex shrink-0 items-center gap-0.5 rounded-full p-1">
           <button
@@ -150,7 +179,7 @@ export default function DirectChatOverlay({
       <div
         ref={messageListRef}
         onScroll={onScroll}
-        className="relative z-0 min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4 pt-[74px] sm:px-8 sm:pb-5 sm:pt-[78px]"
+        className="relative z-10 min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4 pt-[76px] sm:px-8 sm:pb-5 sm:pt-[82px]"
       >
         <div className="mx-auto flex min-h-full max-w-3xl flex-col">
           <div className="flex flex-1 flex-col justify-end">

@@ -8,6 +8,7 @@ import { deleteUsersAndChats } from '@/lib/deleteUserData';
 import User from '@/models/User';
 import { MEMBER_BADGES } from '@/lib/badges';
 import { computeAge } from '@/lib/profile';
+import { hasLocationDetails, lookupIpLocation, type IpLocationDetails } from '@/lib/networkInfo';
 import LiveBot from '@/models/LiveBot';
 import { isIP } from 'node:net';
 
@@ -22,7 +23,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     await connectDB();
     const fullAccess = Boolean(getAdminForViewer(viewer));
     const liveBot = fullAccess ? await LiveBot.findOne({ userId: id }).select('_id').lean() : null;
-    const person = await User.findById(id).select('_id username role createdAt lastActive profileImage gender status badges dateOfBirth isGuest lastIpLocation adminIpOverride adminIpOverrideEnabled +lastIp').lean() as {
+    const person = await User.findById(id).select('_id username role createdAt lastActive profileImage gender status badges dateOfBirth isGuest lastIpLocation adminIpOverride adminIpOverrideEnabled adminIpLocation +lastIp').lean() as {
       _id: mongoose.Types.ObjectId;
       username: string;
       role: 'user' | 'admin';
@@ -37,12 +38,23 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       lastIp?: string;
       adminIpOverride?: string;
       adminIpOverrideEnabled?: boolean;
+      adminIpLocation?: Partial<IpLocationDetails>;
       lastIpLocation?: { city?: string; region?: string; country?: string; latitude?: string; longitude?: string };
     } | null;
     if (!person) return NextResponse.json({ error: 'User not found.' }, { status: 404 });
     const isGuest = Boolean(person.isGuest);
-    const storedLocation = person.lastIpLocation || {};
-    const effectiveIp = person.adminIpOverrideEnabled && person.adminIpOverride ? person.adminIpOverride : person.lastIp || '';
+    const hasAdminIpOverride = Boolean(person.adminIpOverrideEnabled && person.adminIpOverride);
+    const effectiveIp = hasAdminIpOverride ? person.adminIpOverride || '' : person.lastIp || '';
+    let resolvedLocation: Partial<IpLocationDetails> = hasAdminIpOverride
+      ? person.adminIpLocation || {}
+      : person.lastIpLocation || {};
+    if (hasAdminIpOverride && !hasLocationDetails(resolvedLocation)) {
+      const lookedUp = await lookupIpLocation(effectiveIp);
+      if (lookedUp) {
+        resolvedLocation = lookedUp;
+        await User.collection.updateOne({ _id: person._id }, { $set: { adminIpLocation: lookedUp } });
+      }
+    }
     return NextResponse.json({
       success: true,
       user: {
@@ -52,14 +64,13 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         profileImage: person.profileImage || '', gender: person.gender || '', status: person.status || 'free', badges: person.badges || [],
         ...(fullAccess ? { age: computeAge(person.dateOfBirth), dateOfBirth: person.dateOfBirth || null } : {}),
         ip: effectiveIp,
-        ipIsAdminSet: Boolean(person.adminIpOverrideEnabled && person.adminIpOverride),
         location: {
-          city: storedLocation.city || '',
-          region: storedLocation.region || '',
-          country: storedLocation.country || '',
-          latitude: storedLocation.latitude || '',
-          longitude: storedLocation.longitude || '',
-          organization: ''
+          city: resolvedLocation.city || '',
+          region: resolvedLocation.region || '',
+          country: resolvedLocation.country || '',
+          latitude: resolvedLocation.latitude || '',
+          longitude: resolvedLocation.longitude || '',
+          organization: resolvedLocation.organization || ''
         }
       }
     }, { headers: { 'Cache-Control': 'no-store, max-age=0' } });
@@ -108,6 +119,38 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
         if (!nextIp && !existing?.adminIpOverride) return NextResponse.json({ error: 'Set an IP address before enabling the display override.' }, { status: 400 });
       }
       updates.adminIpOverrideEnabled = body.adminIpOverrideEnabled;
+    }
+    if (managesIpOverride) {
+      let ipForLookup = typeof updates.adminIpOverride === 'string' ? updates.adminIpOverride : undefined;
+      if (ipForLookup === undefined && updates.adminIpOverrideEnabled === true) {
+        const existing = await User.collection.findOne(
+          { _id: new mongoose.Types.ObjectId(id) },
+          { projection: { adminIpOverride: 1 } }
+        ) as { adminIpOverride?: string } | null;
+        ipForLookup = existing?.adminIpOverride || '';
+      }
+      if (typeof ipForLookup === 'string') {
+        if (ipForLookup) {
+          const lookedUp = await lookupIpLocation(ipForLookup);
+          updates.adminIpLocation = lookedUp || {
+            city: '',
+            region: '',
+            country: '',
+            latitude: '',
+            longitude: '',
+            organization: '',
+          };
+        } else {
+          updates.adminIpLocation = {
+            city: '',
+            region: '',
+            country: '',
+            latitude: '',
+            longitude: '',
+            organization: '',
+          };
+        }
+      }
     }
     if (body.role !== undefined) {
       if (body.role !== 'admin' && body.role !== 'user') return NextResponse.json({ error: 'Role must be user or admin.' }, { status: 400 });

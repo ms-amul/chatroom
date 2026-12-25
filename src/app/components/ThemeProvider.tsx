@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, ReactNode, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
 export type ThemePreference = 'light' | 'dark' | 'system';
 
@@ -16,14 +16,12 @@ function syncStatusBarTheme(resolved: 'light' | 'dark') {
   root.style.colorScheme = resolved;
   root.style.backgroundColor = color;
 
-  const metas = Array.from(document.querySelectorAll('meta[name="theme-color"]'));
+  const metas = document.querySelectorAll('meta[name="theme-color"]');
   if (metas.length > 0) {
-    const primary = metas[0];
-    primary.removeAttribute('media');
-    primary.setAttribute('content', color);
-    for (let i = 1; i < metas.length; i += 1) {
-      metas[i].remove();
-    }
+    metas.forEach(meta => {
+      meta.removeAttribute('media');
+      meta.setAttribute('content', color);
+    });
   } else {
     const meta = document.createElement('meta');
     meta.name = 'theme-color';
@@ -31,13 +29,10 @@ function syncStatusBarTheme(resolved: 'light' | 'dark') {
     document.head.appendChild(meta);
   }
 
-  let appleStatus = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
-  if (!appleStatus) {
-    appleStatus = document.createElement('meta');
-    appleStatus.setAttribute('name', 'apple-mobile-web-app-status-bar-style');
-    document.head.appendChild(appleStatus);
+  const appleStatus = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
+  if (appleStatus) {
+    appleStatus.setAttribute('content', resolved === 'light' ? 'default' : 'black-translucent');
   }
-  appleStatus.setAttribute('content', resolved === 'light' ? 'default' : 'black-translucent');
 }
 
 interface ThemeContextValue {
@@ -53,19 +48,31 @@ const ThemeContext = createContext<ThemeContextValue>({
 });
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setTheme] = useState<ThemePreference>('system');
+  const [theme, setThemeState] = useState<ThemePreference>('system');
+  const [hydrated, setHydrated] = useState(false);
   const [resolvedTheme, setResolvedTheme] = useState<'light' | 'dark'>('dark');
 
   useEffect(() => {
     const savedTheme = localStorage.getItem('chatroom-theme');
     queueMicrotask(() => {
       if (savedTheme === 'light' || savedTheme === 'dark' || savedTheme === 'system') {
-        setTheme(savedTheme);
+        setThemeState(savedTheme);
       }
+      setHydrated(true);
     });
   }, []);
 
+  const setTheme = useCallback((next: ThemePreference) => {
+    setThemeState(next);
+    try {
+      localStorage.setItem('chatroom-theme', next);
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
   useEffect(() => {
+    if (!hydrated) return;
     const root = document.documentElement;
     const media = window.matchMedia('(prefers-color-scheme: light)');
     const apply = () => {
@@ -77,14 +84,13 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     apply();
     media.addEventListener('change', apply);
     window.addEventListener('pageshow', apply);
-    localStorage.setItem('chatroom-theme', theme);
     return () => {
       media.removeEventListener('change', apply);
       window.removeEventListener('pageshow', apply);
     };
-  }, [theme]);
+  }, [hydrated, theme]);
 
-  const value = useMemo(() => ({ theme, resolvedTheme, setTheme }), [resolvedTheme, theme]);
+  const value = useMemo(() => ({ theme, resolvedTheme, setTheme }), [resolvedTheme, setTheme, theme]);
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 
