@@ -27,7 +27,7 @@ import MemberBadges from '@/app/components/MemberBadges';
 import { usePwa } from '@/app/components/PwaProvider';
 import SmartImage from '@/app/components/SmartImage';
 import UserAvatar from '@/app/components/UserAvatar';
-import { BADGE_LABELS, MEMBER_BADGES, canUseAutoReply, canViewIpInfo, hasAdminAccess } from '@/lib/badges';
+import { BADGE_LABELS, MEMBER_BADGES, canUseAutoReply, canViewIpInfo, hasAdminAccess, type MemberBadge } from '@/lib/badges';
 import type { NotificationCategory, NotificationPreferences } from '@/lib/notificationPrefs';
 import { formatGenderLabel, type UserGender, type UserStatus } from '@/lib/profile';
 import { GENDER_OPTIONS, type ProfileDetails } from './types';
@@ -236,10 +236,10 @@ export default function ProfileModal({
                           priority
                           onError={() => setHeroImageFailedSrc(heroSrc ?? null)}
                           referrerPolicy="no-referrer"
-                          className="profile-hero-img block h-auto max-h-[82dvh] min-h-[300px] w-full object-cover object-top"
+                          className="profile-hero-img block h-auto max-h-[50dvh] min-h-[260px] w-full object-cover object-center sm:max-h-[52dvh] sm:min-h-[300px]"
                         />
                       ) : (
-                        <div className="profile-hero-fallback grid min-h-[300px] w-full place-items-center text-[clamp(4.5rem,16vw,8rem)] font-bold uppercase text-[var(--text-primary)] sm:min-h-[340px]">
+                        <div className="profile-hero-fallback grid min-h-[260px] w-full place-items-center text-[clamp(4.5rem,16vw,8rem)] font-bold uppercase text-[var(--text-primary)] sm:min-h-[300px]">
                           <span>{heroUsername.slice(0, 1)}</span>
                         </div>
                       )}
@@ -261,8 +261,9 @@ export default function ProfileModal({
                         <span className="profile-cover-role">
                           {profileDetails.role === 'admin'
                             ? 'Owner'
-                            : profileDetails.badges?.includes('queen')
-                              ? 'Queen'
+                            : profileDetails.badges?.[0] &&
+                                BADGE_LABELS[profileDetails.badges[0] as MemberBadge]
+                              ? BADGE_LABELS[profileDetails.badges[0] as MemberBadge]
                               : 'Member'}
                         </span>
                         {typeof profileDetails.age === 'number' && (
