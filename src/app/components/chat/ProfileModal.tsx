@@ -236,10 +236,10 @@ export default function ProfileModal({
                           priority
                           onError={() => setHeroImageFailedSrc(heroSrc ?? null)}
                           referrerPolicy="no-referrer"
-                          className="profile-hero-img block h-auto max-h-[50dvh] min-h-[260px] w-full object-cover object-center sm:max-h-[52dvh] sm:min-h-[300px]"
+                          className="profile-hero-img block h-auto max-h-[62dvh] min-h-[340px] w-full object-cover object-center sm:max-h-[64dvh] sm:min-h-[380px]"
                         />
                       ) : (
-                        <div className="profile-hero-fallback grid min-h-[260px] w-full place-items-center text-[clamp(4.5rem,16vw,8rem)] font-bold uppercase text-[var(--text-primary)] sm:min-h-[300px]">
+                        <div className="profile-hero-fallback grid min-h-[340px] w-full place-items-center text-[clamp(4.5rem,16vw,8rem)] font-bold uppercase text-[var(--text-primary)] sm:min-h-[380px]">
                           <span>{heroUsername.slice(0, 1)}</span>
                         </div>
                       )}

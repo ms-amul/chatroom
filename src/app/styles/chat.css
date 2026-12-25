@@ -346,6 +346,8 @@ html[data-theme="light"] .badge-vip { background-color: #FFEADC !important; colo
 html[data-theme="light"] .badge-top_contributor { background-color: #E0F3ED !important; color: #17624C !important; }
 html[data-theme="light"] .badge-mentor { background-color: #EFE8FF !important; color: #573B8A !important; }
 html[data-theme="light"] .badge-early_member { background-color: #E1F3FF !important; color: #155779 !important; }
+html[data-theme="light"] .badge-assistant { background-color: #E3EEFF !important; color: #1E448A !important; }
+html[data-theme="light"] .badge-moderator { background-color: #FFE6E9 !important; color: #991B2E !important; }
 
 @keyframes crown-shine { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1px); } }
 @keyframes heartbeat { 0%, 100% { transform: scale(1); } 45% { transform: scale(1.18); } 60% { transform: scale(1.04); } }
@@ -375,11 +377,11 @@ html[data-theme="light"] .badge-early_member { background-color: #E1F3FF !import
 }
 html[data-theme="light"] .profile-panel {
   --profile-modal-base: #F4F2EE;
-  --profile-glass-sheet: linear-gradient(180deg, rgba(255, 255, 255, 0.68) 0%, rgba(248, 247, 244, 0.80) 64px, rgba(244, 242, 238, 0.88) 100%);
-  --profile-sheet-border: rgba(255, 255, 255, 0.72);
-  --profile-card-fill: rgba(255, 255, 255, 0.74);
-  --profile-tile-fill: rgba(255, 255, 255, 0.84);
-  --profile-surface-border: rgb(25 25 25 / 11%);
+  --profile-glass-sheet: linear-gradient(180deg, rgba(255, 255, 255, 0.84) 0%, rgba(248, 247, 244, 0.90) 64px, rgba(244, 242, 238, 0.95) 100%);
+  --profile-sheet-border: rgba(255, 255, 255, 0.85);
+  --profile-card-fill: rgba(255, 255, 255, 0.84);
+  --profile-tile-fill: rgba(255, 255, 255, 0.92);
+  --profile-surface-border: rgb(25 25 25 / 12%);
 }
 .profile-detail-card,
 .profile-detail-tile {
@@ -526,14 +528,15 @@ html[data-theme="light"] .profile-panel {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  border: 1px solid var(--accent-border);
+  border: 1px solid rgb(255 255 255 / 24%);
   border-radius: 5px;
-  background: var(--accent-soft);
+  background: rgb(11 13 18 / 68%);
   padding: 3px 6px;
-  color: var(--accent-text);
+  color: #fff;
   font-size: 9px;
   font-weight: 700;
   line-height: 1;
+  backdrop-filter: blur(8px);
 }
 @media (max-width: 639px) {
   .profile-immersive-sheet { margin-top: -146px; }
