@@ -369,6 +369,7 @@ html[data-theme="light"] .badge-early_member { background-color: #E1F3FF !import
   --profile-surface-border: rgb(255 255 255 / 9%);
   animation: panel-in 210ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
   background: var(--profile-modal-base);
+  overflow-x: clip;
 }
 html[data-theme="light"] .profile-panel {
   --profile-modal-base: #F4F2EE;
@@ -427,6 +428,10 @@ html[data-theme="light"] .profile-panel {
 .profile-detail-stack {
   position: relative;
   z-index: 4;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: clip;
   margin-top: -34px;
   border-radius: 14px 14px 0 0;
   padding-top: 42px;
@@ -437,6 +442,7 @@ html[data-theme="light"] .profile-panel {
     var(--profile-modal-base) 48px
   );
 }
+.profile-detail-stack > * { min-width: 0; max-width: 100%; }
 .profile-identity-cover {
   position: relative;
   display: grid;

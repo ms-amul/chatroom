@@ -173,7 +173,7 @@ export default function ProfileModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="profile-title"
-        className="profile-panel ios-glass-panel relative flex max-h-[94dvh] w-full flex-col overflow-hidden rounded-t-2xl sm:max-w-3xl sm:rounded-2xl"
+        className="profile-panel ios-glass-panel relative flex max-h-[94dvh] w-full max-w-[100vw] min-w-0 flex-col overflow-hidden rounded-t-2xl sm:max-w-3xl sm:rounded-2xl"
       >
         <header className="profile-modal-header absolute inset-x-0 top-0 z-10 flex items-center justify-between px-3.5 py-3 sm:px-5">
           <div className="flex items-center gap-2.5">
@@ -205,7 +205,7 @@ export default function ProfileModal({
           </button>
         </header>
 
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <div className="min-h-0 w-full min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain">
           {profileLoading ? (
             <div className="grid min-h-56 place-items-center">
               <LoaderCircle className="h-5 w-5 animate-spin text-[var(--accent-text)]" />
@@ -216,7 +216,7 @@ export default function ProfileModal({
             </p>
           ) : (
             profileDetails && (
-              <div className="space-y-4 pb-4">
+              <div className="w-full min-w-0 space-y-4 overflow-x-hidden pb-4">
                 <div className="profile-identity-hero">
                   <div className="profile-identity-cover">
                     <UserAvatar
@@ -798,7 +798,7 @@ export default function ProfileModal({
                           <MapPin className="h-4 w-4 text-[var(--accent-text)]" />
                           <h3 className="text-xs font-semibold text-[var(--text-primary)]">{profileDetails.ipIsAdminSet ? 'Admin-set IP display' : 'Recent sign-in location'}</h3>
                         </div>
-                        <div className="grid grid-cols-2 gap-x-4 gap-y-3 text-[11px]">
+                        <div className="grid min-w-0 grid-cols-1 gap-x-4 gap-y-3 text-[11px] sm:grid-cols-2">
                           {[
                             { key: 'ip', label: profileDetails.ipIsAdminSet ? 'Displayed IP' : 'IP address', value: profileDetails.ip || '', breakAll: true },
                             {
@@ -820,10 +820,10 @@ export default function ProfileModal({
                               breakAll: false,
                             },
                           ].map(field => (
-                            <div key={field.key} className="flex items-start justify-between gap-2">
+                            <div key={field.key} className="flex min-w-0 items-start justify-between gap-2">
                               <div className="min-w-0">
                                 <p className="text-[9px] uppercase tracking-wider text-[var(--text-muted)]">{field.label}</p>
-                                <p className={`mt-1 text-[var(--text-primary)] ${field.breakAll ? 'break-all' : ''}`}>
+                                <p className={`mt-1 min-w-0 break-words text-[var(--text-primary)] [overflow-wrap:anywhere] ${field.breakAll ? 'break-all' : ''}`}>
                                   {field.value || 'Unavailable'}
                                 </p>
                               </div>
