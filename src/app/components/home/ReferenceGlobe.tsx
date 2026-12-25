@@ -8,8 +8,8 @@ const World = dynamic(() => import('./Globe').then(module => module.World), {
   loading: () => null,
 });
 
-const darkColors = ['#5878C4', '#7896D8', '#4565AE'];
-const lightColors = ['#A95332', '#766653', '#8C6D4B'];
+const darkColors = ['#60A5FA', '#38BDF8', '#34D399', '#818CF8'];
+const lightColors = ['#E87545', '#D95B26', '#2B7A78'];
 const routes = [
   [-19.8856, -43.9512, -22.9068, -43.1729, 0.1],
   [28.6139, 77.209, 3.139, 101.6869, 0.2],
@@ -42,19 +42,19 @@ export default function ReferenceGlobe() {
       <World
         data={cities}
         globeConfig={{
-          pointSize: 2,
-          globeColor: isLight ? '#AFC9E3' : '#111820',
+          pointSize: isLight ? 2.1 : 2.3,
+          globeColor: isLight ? '#EAE4DA' : '#0F172A',
           showAtmosphere: true,
-          atmosphereColor: isLight ? '#789DBF' : '#647DAF',
-          atmosphereAltitude: isLight ? 0.1 : 0.11,
-          emissive: isLight ? '#607B96' : '#080D15',
-          emissiveIntensity: isLight ? 0.1 : 0.2,
-          shininess: isLight ? 0.68 : 0.8,
-          polygonColor: isLight ? 'rgba(57, 73, 89, 0.58)' : 'rgba(154, 170, 197, 0.78)',
-          ambientLight: isLight ? '#D7E6F4' : '#7286AD',
-          directionalLeftLight: isLight ? '#F5FAFF' : '#C8D2E8',
-          directionalTopLight: isLight ? '#FFFFFF' : '#E3E8F1',
-          pointLight: isLight ? '#9BB9D6' : '#7896D8',
+          atmosphereColor: isLight ? '#E87545' : '#60A5FA',
+          atmosphereAltitude: isLight ? 0.14 : 0.16,
+          emissive: isLight ? '#D8CFC2' : '#172554',
+          emissiveIntensity: isLight ? 0.16 : 0.34,
+          shininess: isLight ? 0.88 : 0.95,
+          polygonColor: isLight ? 'rgba(84, 71, 58, 0.62)' : 'rgba(186, 210, 255, 0.88)',
+          ambientLight: isLight ? '#FFF8F0' : '#93B4F5',
+          directionalLeftLight: isLight ? '#FFFFFF' : '#E0ECFF',
+          directionalTopLight: isLight ? '#FFF3E6' : '#F0F6FF',
+          pointLight: isLight ? '#E87545' : '#60A5FA',
           arcTime: 2400,
           arcLength: 0.78,
           rings: 1,
