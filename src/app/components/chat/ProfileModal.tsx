@@ -25,6 +25,7 @@ import {
 import type { ChatroomUser } from '@/app/components/AuthPanel';
 import MemberBadges from '@/app/components/MemberBadges';
 import { usePwa } from '@/app/components/PwaProvider';
+import SmartImage from '@/app/components/SmartImage';
 import UserAvatar from '@/app/components/UserAvatar';
 import { BADGE_LABELS, MEMBER_BADGES, canUseAutoReply, canViewIpInfo, hasAdminAccess } from '@/lib/badges';
 import type { NotificationCategory, NotificationPreferences } from '@/lib/notificationPrefs';
@@ -138,6 +139,7 @@ export default function ProfileModal({
   const [uninstallGuideOpen, setUninstallGuideOpen] = useState(false);
   const [cacheCleared, setCacheCleared] = useState(false);
   const [copiedField, setCopiedField] = useState<string | null>(null);
+  const [heroImageFailedSrc, setHeroImageFailedSrc] = useState<string | null>(null);
   const copyTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -216,96 +218,105 @@ export default function ProfileModal({
             </p>
           ) : (
             profileDetails && (
-              <div className="w-full min-w-0 space-y-4 overflow-x-hidden pb-4">
-                <div className="profile-identity-hero">
-                  <div className="profile-identity-cover">
-                    <UserAvatar
-                      username={isOwn ? usernameDraft || profileDetails.username : profileDetails.username}
-                      src={isOwn ? profileImageDraft : profileDetails.profileImage}
-                      gender={isOwn ? genderDraft : profileDetails.gender}
-                      size="cover"
-                      shape="squircle"
-                      className="profile-cover-avatar rounded-md"
-                    />
-                    <div className="profile-cover-shade" />
-                    <div className="profile-cover-content">
-                      <div className="min-w-0">
-                        <h3 className="mt-1 max-w-full break-all text-base font-semibold tracking-tight text-white sm:text-xl">
-                          {isOwn ? usernameDraft || profileDetails.username : profileDetails.username}
-                        </h3>
-                        <div className="profile-cover-meta mt-1.5 flex max-w-full flex-wrap items-center gap-1.5">
-                          {profileDetails.badges?.length || profileDetails.role === 'admin' ? (
-                            <MemberBadges badges={profileDetails.badges} role={profileDetails.role} size="xs" />
-                          ) : null}
-                          <span className="profile-cover-role">
-                            {profileDetails.role === 'admin'
-                              ? 'Owner'
-                              : profileDetails.badges?.includes('queen')
-                                ? 'Queen'
-                                : 'Member'}
-                          </span>
-                          {typeof profileDetails.age === 'number' && (
-                            <span className="profile-age-chip">
-                              <Sparkles className="h-2.5 w-2.5" />
-                              {profileDetails.age} years
-                            </span>
-                          )}
+              <div className="relative w-full min-w-0 overflow-x-clip">
+                {(() => {
+                  const heroUsername = isOwn ? usernameDraft || profileDetails.username : profileDetails.username;
+                  const heroSrc = isOwn ? profileImageDraft : profileDetails.profileImage;
+                  const heroFailed = Boolean(heroSrc && heroImageFailedSrc === heroSrc);
+                  return (
+                    <div className="profile-hero-backdrop">
+                      {heroSrc && !heroFailed ? (
+                        <SmartImage
+                          src={heroSrc}
+                          alt={`${heroUsername} profile`}
+                          width={1200}
+                          height={1600}
+                          sizes="(max-width: 768px) 100vw, 768px"
+                          quality={75}
+                          priority
+                          onError={() => setHeroImageFailedSrc(heroSrc ?? null)}
+                          referrerPolicy="no-referrer"
+                          className="profile-hero-img block h-auto max-h-[82dvh] min-h-[300px] w-full object-cover object-top"
+                        />
+                      ) : (
+                        <div className="profile-hero-fallback grid min-h-[300px] w-full place-items-center text-[clamp(4.5rem,16vw,8rem)] font-bold uppercase text-[var(--text-primary)] sm:min-h-[340px]">
+                          <span>{heroUsername.slice(0, 1)}</span>
                         </div>
-                      </div>
-                      <div className="profile-cover-actions">
-                        {isOwn ? (
-                          <span title={currentStatusMeta.label} className="profile-cover-status">
-                            <span className={`h-1.5 w-1.5 rounded-full ${currentStatusMeta.dotClass}`} />
-                            {currentStatusMeta.label}
+                      )}
+                      <div className="profile-cover-shade" />
+                    </div>
+                  );
+                })()}
+
+                <div className="profile-immersive-sheet">
+                  <div className="profile-cover-content">
+                    <div className="min-w-0 flex-1">
+                      <h3 className="max-w-full break-words text-xl font-semibold tracking-tight text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.55)] sm:text-2xl">
+                        {isOwn ? usernameDraft || profileDetails.username : profileDetails.username}
+                      </h3>
+                      <div className="profile-cover-meta mt-1.5 flex max-w-full flex-wrap items-center gap-1.5">
+                        {profileDetails.badges?.length || profileDetails.role === 'admin' ? (
+                          <MemberBadges badges={profileDetails.badges} role={profileDetails.role} size="xs" />
+                        ) : null}
+                        <span className="profile-cover-role">
+                          {profileDetails.role === 'admin'
+                            ? 'Owner'
+                            : profileDetails.badges?.includes('queen')
+                              ? 'Queen'
+                              : 'Member'}
+                        </span>
+                        {typeof profileDetails.age === 'number' && (
+                          <span className="profile-age-chip">
+                            <Sparkles className="h-2.5 w-2.5" />
+                            {profileDetails.age} years
                           </span>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => onMessageUser(profileDetails)}
-                            className="profile-cover-message ios-send-btn inline-flex min-h-8 items-center justify-center gap-1.5 whitespace-nowrap px-2.5 py-1 text-[10px] font-semibold shadow-sm"
-                          >
-                            <span title={currentStatusMeta.label} className="profile-cover-message-status">
-                              <span className={`h-1.5 w-1.5 rounded-full ${currentStatusMeta.dotClass}`} />
-                              {currentStatusMeta.label}
-                            </span>
-                            <span aria-hidden="true" className="profile-cover-message-divider" />
-                            <MessageCircle className="h-3.5 w-3.5" />
-                            <span>Message</span>
-                          </button>
-                        )}
-                        {!isOwn && hasAdminAccess(user) && profileDetails.isLiveBot && profileDetails.liveBotId && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const liveBotId = profileDetails.liveBotId;
-                                if (liveBotId) onImpersonateBot(liveBotId);
-                              }}
-                              disabled={impersonatingBot}
-                              className="inline-flex min-h-8 items-center justify-center gap-1 rounded-md border border-white/25 bg-black/30 px-2.5 py-1 text-[10px] font-semibold text-white disabled:opacity-60"
-                            >
-                              {impersonatingBot ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <ExternalLink className="h-3.5 w-3.5" />}
-                              <span>{impersonatingBot ? 'Opening…' : 'Impersonate'}</span>
-                            </button>
                         )}
                       </div>
                     </div>
-                  </div>
-                  <div className="profile-identity-ambient" aria-hidden="true">
-                    <UserAvatar
-                      username={isOwn ? usernameDraft || profileDetails.username : profileDetails.username}
-                      src={isOwn ? profileImageDraft : profileDetails.profileImage}
-                      gender={isOwn ? genderDraft : profileDetails.gender}
-                      size="cover"
-                      shape="squircle"
-                      className="profile-cover-glow rounded-md"
-                    />
+                    <div className="profile-cover-actions">
+                      {isOwn ? (
+                        <span title={currentStatusMeta.label} className="profile-cover-status">
+                          <span className={`h-1.5 w-1.5 rounded-full ${currentStatusMeta.dotClass}`} />
+                          {currentStatusMeta.label}
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => onMessageUser(profileDetails)}
+                          className="profile-cover-message ios-send-btn inline-flex min-h-8 items-center justify-center gap-1.5 whitespace-nowrap px-2.5 py-1 text-[10px] font-semibold shadow-sm"
+                        >
+                          <span title={currentStatusMeta.label} className="profile-cover-message-status">
+                            <span className={`h-1.5 w-1.5 rounded-full ${currentStatusMeta.dotClass}`} />
+                            {currentStatusMeta.label}
+                          </span>
+                          <span aria-hidden="true" className="profile-cover-message-divider" />
+                          <MessageCircle className="h-3.5 w-3.5" />
+                          <span>Message</span>
+                        </button>
+                      )}
+                      {!isOwn && hasAdminAccess(user) && profileDetails.isLiveBot && profileDetails.liveBotId && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const liveBotId = profileDetails.liveBotId;
+                            if (liveBotId) onImpersonateBot(liveBotId);
+                          }}
+                          disabled={impersonatingBot}
+                          className="inline-flex min-h-8 items-center justify-center gap-1 rounded-md border border-white/25 bg-black/35 px-2.5 py-1 text-[10px] font-semibold text-white backdrop-blur-md disabled:opacity-60"
+                        >
+                          {impersonatingBot ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <ExternalLink className="h-3.5 w-3.5" />}
+                          <span>{impersonatingBot ? 'Opening…' : 'Impersonate'}</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
                   {profileError && !profileLoading && (
-                    <p role="alert" className="profile-cover-error text-[10px] text-white">{profileError}</p>
+                    <p role="alert" className="mx-3.5 mb-2 rounded-md border border-white/20 bg-[rgb(120_20_34/88%)] px-3 py-1.5 text-[11px] text-white sm:mx-5">
+                      {profileError}
+                    </p>
                   )}
-                </div>
 
-                <div className="profile-detail-stack min-w-0 space-y-4 overflow-x-hidden px-3.5 sm:px-5">
+                  <div className="profile-detail-stack min-w-0 space-y-4 overflow-x-hidden px-3.5 pb-5 sm:px-5">
                 {isOwn && canUseAutoReply(user) && (
                   <label className="flex items-center justify-between gap-4 profile-detail-card rounded-md border border-[var(--glass-border)] bg-[var(--surface-secondary)] p-3.5">
                     <span>
@@ -864,6 +875,7 @@ export default function ProfileModal({
                   </div>
                 )}
                 </div>
+              </div>
               </div>
             )
           )}
