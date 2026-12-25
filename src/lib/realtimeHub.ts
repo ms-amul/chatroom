@@ -234,3 +234,15 @@ export function broadcastAllDirectCleared() {
     sendSocketEvent(peer.socket, { type: 'chat:cleared', all: true });
   }
 }
+
+export function broadcastThemeUpdated(theme: {
+  chatBgLight: string;
+  chatBgDark: string;
+  sidebarWeather: string;
+  version: number;
+  updatedAt: string;
+}) {
+  for (const peer of localPeers.values()) {
+    sendSocketEvent(peer.socket, { type: 'theme:updated', theme });
+  }
+}

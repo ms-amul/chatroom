@@ -42,7 +42,7 @@ html[data-theme="light"] .chat-shell {
 }
 
 .sidebar-lifted-card {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.055) 0%, rgba(23, 27, 36, 0.56) 100%);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.025) 0%, rgba(23, 27, 36, 0.26) 100%);
   border: 1px solid rgba(255, 255, 255, 0.11);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.13),
@@ -50,7 +50,7 @@ html[data-theme="light"] .chat-shell {
     0 10px 26px rgba(0, 0, 0, 0.28);
 }
 html[data-theme="light"] .sidebar-lifted-card {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.74) 0%, rgba(248, 247, 244, 0.58) 100%);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.34) 0%, rgba(248, 247, 244, 0.28) 100%);
   border: 1px solid rgba(30, 30, 30, 0.09);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.94),
@@ -122,10 +122,21 @@ html[data-theme="light"] .sidebar-lifted-card {
   background: var(--background);
 }
 
+.chat-footer-dock {
+  position: relative;
+  z-index: 10;
+  background: var(--background);
+}
+
 .ios-glass-composer {
   background: var(--surface-primary);
   border: 1px solid var(--glass-border-strong);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.14);
   transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+html[data-theme='light'] .ios-glass-composer {
+  background: #ffffff;
+  box-shadow: 0 2px 12px rgba(15, 23, 42, 0.07);
 }
 .ios-glass-composer:focus-within {
   border-color: var(--accent);
@@ -585,57 +596,276 @@ html[data-theme="light"] .profile-panel {
 .protected-viewer { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 @media print { .protected-viewer { display: none !important; } }
 
-.live-rooms-glow-tile {
-  position: relative;
-  overflow: hidden;
-  background: var(--surface-secondary);
-  border-color: var(--accent-border);
-  box-shadow: inset 0 0 14px var(--accent-soft);
-  transition: border-color 160ms ease, background-color 160ms ease;
-}
-.live-rooms-glow-tile::before {
-  content: "";
-  position: absolute;
-  inset: -45% -25%;
-  pointer-events: none;
-  background:
-    radial-gradient(45% 55% at 24% 40%, var(--accent-soft-2), transparent 70%),
-    radial-gradient(42% 52% at 78% 62%, rgba(73, 189, 145, 0.20), transparent 72%);
-  will-change: transform;
-  animation: live-rooms-mesh-drift 7.5s ease-in-out infinite alternate;
-}
-.live-rooms-glow-tile::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  border-radius: inherit;
-  box-shadow: inset 0 0 18px 2px var(--accent-glow), inset 0 0 6px var(--accent-soft-2);
-  opacity: 0.45;
-  animation: live-rooms-inward-glow 3s ease-in-out infinite;
-}
-.live-rooms-glow-tile:hover {
-  border-color: var(--accent);
-}
-@keyframes live-rooms-mesh-drift {
-  0% { transform: translate3d(-8%, -5%, 0) scale(1); }
-  50% { transform: translate3d(6%, 5%, 0) scale(1.06); }
-  100% { transform: translate3d(-3%, 7%, 0) scale(0.98); }
-}
-@keyframes live-rooms-inward-glow {
-  0%, 100% { opacity: 0.35; }
-  50% { opacity: 0.92; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .live-rooms-glow-tile::before,
-  .live-rooms-glow-tile::after {
-    animation: none;
-  }
-  .live-rooms-glow-tile::after {
-    opacity: 0.7;
-  }
-}
-
 .recorder-bar { transform-origin: center; animation: recorder-wave 900ms ease-in-out infinite; will-change: transform, opacity; }
 @keyframes recorder-wave { 0%, 100% { transform: scaleY(0.35); opacity: 0.45; } 50% { transform: scaleY(1); opacity: 1; } }
 .recording-composer-active { border-color: var(--danger) !important; }
+
+/* Chat Workspace Backgrounds (Default full-bleed SVG + Admin Occasion Image) */
+.chat-theme-bg-layer {
+  contain: layout paint style;
+  pointer-events: none;
+}
+.chat-theme-bg-pattern {
+  background-repeat: no-repeat;
+  background-size: cover;
+  background-position: center;
+  opacity: 0.08;
+}
+html[data-theme='light'] .chat-theme-bg-pattern {
+  opacity: 0.07;
+}
+.chat-theme-bg-custom {
+  background-repeat: no-repeat;
+  background-size: cover;
+  background-position: center;
+  opacity: 0.14;
+}
+html[data-theme='light'] .chat-theme-bg-custom {
+  opacity: 0.11;
+}
+
+/* Sidebar Top Profile Weather Backdrop (Cached SVG Sprites + Pure GPU translate3d, 60fps low-end safe) */
+.sidebar-weather-backdrop {
+  contain: strict;
+  z-index: 0;
+}
+
+/* Sunshine: Cached golden-hour volumetric SVG + soft breathing glow */
+.sidebar-weather-sunshine {
+  background: linear-gradient(135deg, transparent 35%, rgba(251, 191, 36, 0.14) 100%);
+}
+html[data-theme='light'] .sidebar-weather-sunshine {
+  background: linear-gradient(135deg, transparent 35%, rgba(245, 158, 11, 0.14) 100%);
+}
+.sidebar-sun-layer {
+  position: absolute;
+  inset: 0;
+  background-image: url('/bg/weather-sun.svg');
+  background-repeat: no-repeat;
+  background-size: cover;
+  background-position: right top;
+  animation: sidebar-sun-sway 10s ease-in-out infinite alternate;
+  will-change: transform, opacity;
+}
+.sidebar-sun-pulse {
+  position: absolute;
+  right: -18px;
+  top: -22px;
+  width: 96px;
+  height: 96px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(254, 240, 138, 0.36) 0%, rgba(251, 191, 36, 0.1) 50%, transparent 72%);
+  animation: sidebar-sun-breathe 6s ease-in-out infinite alternate;
+  will-change: transform, opacity;
+}
+@keyframes sidebar-sun-sway {
+  0% { transform: translate3d(0, 0, 0) scale3d(1, 1, 1); opacity: 0.78; }
+  100% { transform: translate3d(-6px, 3px, 0) scale3d(1.04, 1.04, 1); opacity: 1; }
+}
+@keyframes sidebar-sun-breathe {
+  0% { transform: scale3d(0.96, 0.96, 1); opacity: 0.7; }
+  100% { transform: scale3d(1.1, 1.1, 1); opacity: 1; }
+}
+
+/* Snowfall: Two parallax cached SVG bokeh snow planes (zero per-flake DOM overhead) */
+.sidebar-weather-snowfall {
+  background: linear-gradient(180deg, rgba(148, 197, 255, 0.13) 0%, rgba(56, 189, 248, 0.03) 75%, transparent 100%);
+}
+html[data-theme='light'] .sidebar-weather-snowfall {
+  background: linear-gradient(180deg, rgba(104, 144, 216, 0.14) 0%, rgba(148, 197, 255, 0.04) 75%, transparent 100%);
+}
+.sidebar-snow-layer {
+  position: absolute;
+  inset: -160px -40px 0;
+  background-image: url('/bg/weather-snow.svg');
+  background-repeat: repeat;
+  background-size: 240px 160px;
+  will-change: transform;
+}
+.sidebar-snow-far {
+  opacity: 0.52;
+  background-position: 90px 40px;
+  animation: sidebar-snow-drift-far 13s linear infinite;
+}
+.sidebar-snow-near {
+  opacity: 0.92;
+  animation: sidebar-snow-drift-near 8.5s linear infinite;
+}
+html[data-theme='light'] .sidebar-snow-far { opacity: 0.62; }
+html[data-theme='light'] .sidebar-snow-near { opacity: 0.95; }
+@keyframes sidebar-snow-drift-far {
+  0% { transform: translate3d(-12px, 0, 0); }
+  100% { transform: translate3d(12px, 160px, 0); }
+}
+@keyframes sidebar-snow-drift-near {
+  0% { transform: translate3d(8px, 0, 0); }
+  100% { transform: translate3d(-14px, 160px, 0); }
+}
+
+/* Rainfall: Two parallax cached SVG rain planes + soft cool mist */
+.sidebar-weather-rainfall {
+  background: linear-gradient(180deg, rgba(56, 189, 248, 0.13) 0%, rgba(14, 165, 233, 0.03) 72%, transparent 100%);
+}
+html[data-theme='light'] .sidebar-weather-rainfall {
+  background: linear-gradient(180deg, rgba(14, 165, 233, 0.13) 0%, rgba(56, 189, 248, 0.03) 72%, transparent 100%);
+}
+.sidebar-rain-mist {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 0%, rgba(186, 230, 253, 0.16), transparent 70%);
+}
+.sidebar-rain-layer {
+  position: absolute;
+  inset: -140px -30px 0;
+  background-image: url('/bg/weather-rain.svg');
+  background-repeat: repeat;
+  background-size: 220px 140px;
+  will-change: transform;
+}
+.sidebar-rain-far {
+  opacity: 0.42;
+  background-position: 70px 30px;
+  animation: sidebar-rain-scroll 1.15s linear infinite;
+}
+.sidebar-rain-near {
+  opacity: 0.85;
+  animation: sidebar-rain-scroll 0.82s linear infinite;
+}
+html[data-theme='light'] .sidebar-rain-far { opacity: 0.48; }
+html[data-theme='light'] .sidebar-rain-near { opacity: 0.85; }
+@keyframes sidebar-rain-scroll {
+  0% { transform: translate3d(10px, 0, 0) rotate(8deg); }
+  100% { transform: translate3d(-10px, 140px, 0) rotate(8deg); }
+}
+
+/* Thunderstorm: Storm canopy + fast angled dual rain planes + crisp lightning flash */
+.sidebar-weather-thunderstorm {
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.42) 0%, rgba(30, 41, 59, 0.18) 65%, transparent 100%);
+}
+html[data-theme='light'] .sidebar-weather-thunderstorm {
+  background: linear-gradient(180deg, rgba(30, 41, 59, 0.24) 0%, rgba(51, 65, 85, 0.1) 68%, transparent 100%);
+}
+.sidebar-storm-canopy {
+  position: absolute;
+  top: 0;
+  left: -240px;
+  right: -240px;
+  height: 76px;
+  background-image: url('/bg/weather-storm.svg');
+  background-repeat: repeat-x;
+  background-size: 480px 96px;
+  opacity: 0.95;
+  animation: sidebar-storm-drift 28s linear infinite;
+  will-change: transform;
+}
+.sidebar-storm-layer {
+  position: absolute;
+  inset: -140px -40px 0;
+  background-image: url('/bg/weather-rain.svg');
+  background-repeat: repeat;
+  background-size: 220px 140px;
+  will-change: transform;
+}
+.sidebar-storm-far {
+  opacity: 0.55;
+  background-position: 55px 25px;
+  animation: sidebar-storm-scroll 0.72s linear infinite;
+}
+.sidebar-storm-near {
+  opacity: 0.95;
+  animation: sidebar-storm-scroll 0.52s linear infinite;
+}
+@keyframes sidebar-storm-scroll {
+  0% { transform: translate3d(24px, 0, 0) rotate(18deg); }
+  100% { transform: translate3d(-22px, 140px, 0) rotate(18deg); }
+}
+@keyframes sidebar-storm-drift {
+  0% { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(240px, 0, 0); }
+}
+
+.sidebar-thunder-flash {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 72% 14%, rgba(199, 210, 254, 0.44), rgba(129, 140, 248, 0.14) 58%, transparent 84%);
+  opacity: 0;
+  animation: sidebar-thunder-pulse 4.6s ease-in-out -1.8s infinite;
+  will-change: opacity;
+}
+html[data-theme='light'] .sidebar-thunder-flash {
+  background: radial-gradient(circle at 72% 14%, rgba(255, 255, 255, 0.68), rgba(165, 180, 252, 0.22) 58%, transparent 84%);
+}
+.sidebar-thunder-bolt {
+  position: absolute;
+  right: 22%;
+  top: -2px;
+  width: 44px;
+  height: 54px;
+  opacity: 0;
+  animation: sidebar-bolt-flash 4.6s ease-in-out -1.8s infinite;
+  will-change: opacity;
+}
+@keyframes sidebar-thunder-pulse {
+  0%, 74%, 100% { opacity: 0; }
+  76% { opacity: 0.95; }
+  78% { opacity: 0.15; }
+  80% { opacity: 0.72; }
+  85% { opacity: 0; }
+}
+@keyframes sidebar-bolt-flash {
+  0%, 74.5%, 100% { opacity: 0; }
+  76% { opacity: 1; }
+  78% { opacity: 0.18; }
+  80% { opacity: 0.78; }
+  84% { opacity: 0; }
+}
+
+/* Cloudy: Seamless cached soft-feathered atmospheric mist bands */
+.sidebar-weather-cloudy {
+  background: linear-gradient(180deg, rgba(148, 163, 184, 0.16) 0%, rgba(148, 163, 184, 0.04) 72%, transparent 100%);
+}
+html[data-theme='light'] .sidebar-weather-cloudy {
+  background: linear-gradient(180deg, rgba(100, 116, 139, 0.14) 0%, rgba(148, 163, 184, 0.03) 74%, transparent 100%);
+}
+.sidebar-cloud-band {
+  position: absolute;
+  inset: -6px -240px 0;
+  background-image: url('/bg/weather-clouds.svg');
+  background-repeat: repeat-x;
+  background-size: 480px 96px;
+  will-change: transform;
+}
+.sidebar-cloud-band-a {
+  opacity: 0.85;
+  animation: sidebar-cloud-scroll 26s linear infinite;
+}
+.sidebar-cloud-band-b {
+  top: 6px;
+  opacity: 0.6;
+  background-position: 180px 0;
+  animation: sidebar-cloud-scroll-reverse 38s linear infinite;
+}
+html[data-theme='light'] .sidebar-cloud-band-a { opacity: 0.92; }
+html[data-theme='light'] .sidebar-cloud-band-b { opacity: 0.68; }
+@keyframes sidebar-cloud-scroll {
+  0% { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(240px, 0, 0); }
+}
+@keyframes sidebar-cloud-scroll-reverse {
+  0% { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(-240px, 0, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-sun-layer,
+  .sidebar-sun-pulse,
+  .sidebar-snow-layer,
+  .sidebar-rain-layer,
+  .sidebar-storm-canopy,
+  .sidebar-storm-layer,
+  .sidebar-thunder-flash,
+  .sidebar-thunder-bolt,
+  .sidebar-cloud-band {
+    animation: none;
+  }
+}

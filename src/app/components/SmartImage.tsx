@@ -44,6 +44,7 @@ interface SmartImageProps {
   quality?: 65 | 75;
   className?: string;
   priority?: boolean;
+  loading?: 'eager' | 'lazy';
   referrerPolicy?: React.HTMLAttributeReferrerPolicy;
   onError?: () => void;
   unoptimized?: boolean;
@@ -58,6 +59,7 @@ export default function SmartImage({
   quality = 75,
   className = '',
   priority = false,
+  loading,
   referrerPolicy,
   onError,
   unoptimized = false,
@@ -75,7 +77,7 @@ export default function SmartImage({
       sizes={sizes}
       quality={quality}
       priority={priority}
-      loading={priority ? undefined : 'lazy'}
+      loading={priority ? undefined : loading ?? 'lazy'}
       decoding="async"
       unoptimized={shouldBypassOptimizer}
       loader={optimizable ? undefined : passthroughLoader}

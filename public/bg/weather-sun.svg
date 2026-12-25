@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="120" viewBox="0 0 320 120" fill="none">
+  <defs>
+    <radialGradient id="sunGlow" cx="88%" cy="8%" r="62%">
+      <stop offset="0%" stop-color="#FEF08A" stop-opacity="0.55" />
+      <stop offset="35%" stop-color="#FBBF24" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#F59E0B" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="rayGrad" x1="280" y1="0" x2="140" y2="115" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FDE68A" stop-opacity="0.26" />
+      <stop offset="100%" stop-color="#FDE68A" stop-opacity="0" />
+    </linearGradient>
+    <radialGradient id="mote" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FEF9C3" stop-opacity="0.85" />
+      <stop offset="100%" stop-color="#FDE047" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <rect width="320" height="120" fill="url(#sunGlow)" />
+  <polygon points="282,-10 315,-10 210,120 155,120" fill="url(#rayGrad)" />
+  <polygon points="256,-10 278,-10 125,120 88,120" fill="url(#rayGrad)" opacity="0.7" />
+  <circle cx="195" cy="36" r="2.2" fill="url(#mote)" />
+  <circle cx="242" cy="58" r="1.8" fill="url(#mote)" />
+  <circle cx="148" cy="64" r="2" fill="url(#mote)" />
+</svg>

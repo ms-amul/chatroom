@@ -16,3 +16,84 @@ body:has(.live-shell) {
   82% { opacity: 1; transform: translate3d(0, -10px, 0) scale(1); }
   100% { opacity: 0; transform: translate3d(0, -24px, 0) scale(0.96); }
 }
+
+/* Live Hub 2x2 Sharp Premium Cards (GPU-only transform + opacity, light/dark compatible) */
+.live-hub-card {
+  position: relative;
+  overflow: hidden;
+  contain: layout paint style;
+  background: var(--surface-primary);
+  border: 1px solid var(--glass-border-strong);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms ease, background-color 160ms ease, box-shadow 180ms ease;
+  will-change: transform;
+}
+.live-hub-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 2px;
+  background: var(--accent);
+  opacity: 0;
+  transform: scaleX(0.35);
+  transform-origin: left center;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease;
+  pointer-events: none;
+}
+.live-hub-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(220px circle at 88% 12%, var(--accent-soft), transparent 70%);
+  opacity: 0;
+  transition: opacity 220ms ease;
+  pointer-events: none;
+}
+.live-hub-card:hover {
+  transform: translate3d(0, -2px, 0);
+  border-color: var(--accent-border);
+  background: var(--surface-secondary);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.14);
+}
+.live-hub-card:hover::before {
+  opacity: 1;
+  transform: scaleX(1);
+}
+.live-hub-card:hover::after {
+  opacity: 1;
+}
+.live-hub-card[data-selected="true"] {
+  border-color: var(--accent);
+}
+.live-hub-card[data-selected="true"]::before {
+  opacity: 1;
+  transform: scaleX(1);
+}
+.live-hub-watermark {
+  position: absolute;
+  right: -8px;
+  top: -8px;
+  pointer-events: none;
+  opacity: 0.055;
+  transform: rotate(-10deg);
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease;
+}
+html[data-theme='light'] .live-hub-watermark {
+  opacity: 0.065;
+}
+.live-hub-card:hover .live-hub-watermark {
+  opacity: 0.12;
+  transform: rotate(-4deg) translate3d(-3px, 3px, 0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-hub-card,
+  .live-hub-card::before,
+  .live-hub-card::after,
+  .live-hub-watermark {
+    transition: none;
+  }
+  .live-hub-card:hover {
+    transform: none;
+  }
+}

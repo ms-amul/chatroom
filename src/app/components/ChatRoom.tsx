@@ -29,6 +29,13 @@ import {
 import type { UserGender, UserStatus } from '@/lib/profile';
 import type { ReplyQuote } from '@/lib/reply';
 import type { ScribbleGuess, ScribblePublicState, ScribbleStroke } from '@/lib/scribble';
+import {
+  DEFAULT_SITE_THEME,
+  readCachedSiteTheme,
+  resolveChatBackgroundUrl,
+  writeCachedSiteTheme,
+  type SiteThemeConfig,
+} from '@/lib/siteTheme';
 import type { VoiceRecordingState } from './chat/ChatComposer';
 import { ChatShellSkeleton } from './chat/ChatSkeletons';
 
@@ -85,11 +92,12 @@ const DeleteChatModal = dynamic(() => import('./chat/ConfirmDialogs').then(m => 
 });
 
 export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () => void } = {}) {
-  const { theme, setTheme } = useThemePreference();
+  const { theme, resolvedTheme, setTheme } = useThemePreference();
   const router = useRouter();
   const searchParams = useSearchParams();
   const requestedBotId = searchParams.get('managedBot');
   const [user, setUser] = useState<ChatroomUser | null>(null);
+  const [siteTheme, setSiteTheme] = useState<SiteThemeConfig>(() => readCachedSiteTheme() || DEFAULT_SITE_THEME);
   const [token, setToken] = useState<string | null>(null);
   const [managedBotSession, setManagedBotSession] = useState(false);
   const [sessionLoading, setSessionLoading] = useState(true);
@@ -265,6 +273,29 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
 
   const selectedContact = contacts.find(contact => contact.id === selectedId) || null;
   const selectedRoom = rooms.find(room => room.id === activeRoomId) || null;
+  const resolvedChatBg = useMemo(
+    () => resolveChatBackgroundUrl(siteTheme, resolvedTheme),
+    [resolvedTheme, siteTheme]
+  );
+
+  useEffect(() => {
+    let active = true;
+    const cached = readCachedSiteTheme();
+    const headers: HeadersInit = cached?.version ? { 'If-None-Match': `"theme-v${cached.version}"` } : {};
+    void fetch('/api/theme', { headers })
+      .then(async res => {
+        if (!active || res.status === 304 || !res.ok) return;
+        const data = (await res.json()) as { theme?: SiteThemeConfig };
+        if (active && data.theme) {
+          setSiteTheme(data.theme);
+          writeCachedSiteTheme(data.theme);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
   const unreadContacts = useMemo(
     () =>
       !notifPrefs.dm.enabled
@@ -1464,6 +1495,10 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
           } else if (message.type === 'rooms:cleared') {
             setRoomMessages({});
             setRoomNotifications({});
+          } else if (message.type === 'theme:updated' && message.theme && typeof message.theme === 'object') {
+            const incoming = message.theme as SiteThemeConfig;
+            setSiteTheme(incoming);
+            writeCachedSiteTheme(incoming);
           } else if (message.type === 'chat:unread') {
             handleUnread(message);
           } else if (message.type === 'chat:typing' && typeof message.userId === 'string') {
@@ -3477,7 +3512,6 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       onStartRecording={() => void startVoiceRecording()}
       onCancelRecording={cancelVoiceRecording}
       onSendRecording={sendVoiceRecording}
-      onOpenSidebar={() => setSidebarOpen(true)}
       youtubePlayer={youtubePlayer}
       youtubePlayerMinimized={youtubePlayerMinimized}
       youtubePlaying={youtubePlaying}
@@ -3512,6 +3546,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
         socketStatus={socketStatus}
         socketIssue={socketIssue}
         user={user}
+        sidebarWeather={siteTheme.sidebarWeather}
         theme={theme}
         themeMenuOpen={themeMenuOpen}
         onToggleThemeMenu={() => setThemeMenuOpen(open => !open)}
@@ -3601,6 +3636,8 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
               bottomRef={bottomRef}
               onScroll={handleMessageListScroll}
               onOpenBirthdays={() => setBirthdayOpen(true)}
+              onOpenSidebar={() => setSidebarOpen(true)}
+              chatBackground={resolvedChatBg}
               onOpenRoomSettings={selectedRoom ? openRoomSettings : () => {}}
               onOpenConversation={contact => void openConversation(contact)}
               onSelectMessage={setSelectedMessageId}
@@ -3661,6 +3698,8 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
             bottomRef={bottomRef}
             onScroll={handleMessageListScroll}
             onMinimize={minimizeActiveChat}
+            onOpenSidebar={() => setSidebarOpen(true)}
+            chatBackground={resolvedChatBg}
             onOpenProfile={userId => void openProfile(userId)}
             onSelectMessage={setSelectedMessageId}
             onReplyToMessage={handleReplyPick}

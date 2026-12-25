@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="160" viewBox="0 0 240 160" fill="none">
+  <defs>
+    <radialGradient id="sSoft" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.95" />
+      <stop offset="45%" stop-color="#E0F2FE" stop-opacity="0.55" />
+      <stop offset="100%" stop-color="#BAE6FD" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="sCrisp" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.92" />
+      <stop offset="65%" stop-color="#E0F2FE" stop-opacity="0.35" />
+      <stop offset="100%" stop-color="#E0F2FE" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <circle cx="24" cy="22" r="5.5" fill="url(#sSoft)" />
+  <circle cx="72" cy="56" r="3.2" fill="url(#sCrisp)" />
+  <circle cx="118" cy="18" r="6.5" fill="url(#sSoft)" />
+  <circle cx="164" cy="44" r="3.5" fill="url(#sCrisp)" />
+  <circle cx="212" cy="26" r="5" fill="url(#sSoft)" />
+  <circle cx="42" cy="96" r="4" fill="url(#sCrisp)" />
+  <circle cx="96" cy="122" r="7" fill="url(#sSoft)" />
+  <circle cx="148" cy="92" r="4.5" fill="url(#sCrisp)" />
+  <circle cx="196" cy="118" r="6" fill="url(#sSoft)" />
+  <circle cx="228" cy="82" r="3" fill="url(#sCrisp)" />
+  <circle cx="14" cy="142" r="3.5" fill="url(#sCrisp)" />
+  <circle cx="132" cy="148" r="4" fill="url(#sSoft)" />
+</svg>

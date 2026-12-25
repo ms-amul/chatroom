@@ -1,7 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { CornerUpLeft, EyeOff, Flame, LoaderCircle, Play, Sparkles, Trash2, Zap } from 'lucide-react';
 import type { ChatroomUser } from '@/app/components/AuthPanel';
 import MemberBadges from '@/app/components/MemberBadges';
@@ -11,7 +11,16 @@ import { hasAdminAccess } from '@/lib/badges';
 import type { ReplyQuote } from '@/lib/reply';
 const GameCard = dynamic(() => import('./GameCard'), { loading: () => null });
 const VoiceMessagePlayer = dynamic(() => import('./VoiceMessagePlayer'), { loading: () => null });
-import { giphyUrlFromText, parseYouTubeShare, type ChatMessage, type Contact, type LiveMedia, type SharedYouTube } from './types';
+import {
+  formatChatDayLabel,
+  getChatDayKey,
+  giphyUrlFromText,
+  parseYouTubeShare,
+  type ChatMessage,
+  type Contact,
+  type LiveMedia,
+  type SharedYouTube,
+} from './types';
 
 interface MessageThreadProps {
   items: ChatMessage[];
@@ -149,7 +158,18 @@ export default function MessageThread({
 
   return (
     <div ref={threadRef} className="space-y-2.5">
-      {items.map(message => {
+      {items.map((message, itemIndex) => {
+        const isRecentMessage = itemIndex >= items.length - 6;
+        const dayKey = getChatDayKey(message.sentAt);
+        const prevDayKey = itemIndex > 0 ? getChatDayKey(items[itemIndex - 1].sentAt) : '';
+        const dayLabel = dayKey && dayKey !== prevDayKey ? formatChatDayLabel(message.sentAt) : '';
+        const dayDivider = dayLabel ? (
+          <div className="my-2.5 flex items-center justify-center" role="separator" aria-label={dayLabel}>
+            <span className="ios-glass-chip rounded-full px-3 py-1 text-[10px] font-semibold tracking-wide text-[var(--text-secondary)]">
+              {dayLabel}
+            </span>
+          </div>
+        ) : null;
         const mine = message.senderId === user.id;
         const senderContact = inRoom && !mine ? contacts.find(contact => contact.id === message.senderId) : undefined;
         const canDelete = mine || hasAdminAccess(user);
@@ -228,11 +248,12 @@ export default function MessageThread({
 
         if (message.game && onGameMove && !message.text && !message.media && !message.effect) {
           return (
-            <div
-              key={message.id}
-              data-message-id={message.id}
-              className="scroll-mt-24 mx-auto my-2 flex w-full max-w-[min(100%,348px)] flex-col items-center px-1"
-            >
+            <Fragment key={message.id}>
+              {dayDivider}
+              <div
+                data-message-id={message.id}
+                className="scroll-mt-24 mx-auto my-2 flex w-full max-w-[min(100%,348px)] flex-col items-center px-1"
+              >
               <div className="mb-1 flex items-center gap-2 text-[10px] text-[var(--gz-muted)]">
                 <span className="font-semibold text-[var(--gz-accent-3)]">{displaySenderName}</span>
                 <span>·</span>
@@ -259,18 +280,20 @@ export default function MessageThread({
                   onAutoDelete={onAutoDeleteGame}
                 />
               </div>
-            </div>
+              </div>
+            </Fragment>
           );
         }
 
         return (
-          <div
-            key={message.id}
-            data-message-id={message.id}
-            className={`relative scroll-mt-24 flex items-start gap-2 ${
-              isSelected ? 'z-30' : 'msg-row-opt z-0'
-            } ${mine ? 'justify-end' : 'justify-start'}`}
-          >
+          <Fragment key={message.id}>
+            {dayDivider}
+            <div
+              data-message-id={message.id}
+              className={`relative scroll-mt-24 flex items-start gap-2 ${
+                isSelected ? 'z-30' : 'msg-row-opt z-0'
+              } ${mine ? 'justify-end' : 'justify-start'}`}
+            >
             {inRoom && !mine && (
               isAnonymous ? (
                 <div
@@ -420,6 +443,7 @@ export default function MessageThread({
                             height={54}
                             sizes="96px"
                             quality={65}
+                            loading={isRecentMessage ? 'eager' : 'lazy'}
                             className="aspect-video w-24 rounded-lg object-cover"
                           />
                         ) : (
@@ -455,6 +479,7 @@ export default function MessageThread({
                           alt="GIF shared in chat"
                           width={220}
                           height={165}
+                          loading={isRecentMessage ? 'eager' : 'lazy'}
                           unoptimized
                           className="max-h-56 w-auto max-w-[min(64vw,240px)] rounded-xl object-cover"
                         />
@@ -531,6 +556,7 @@ export default function MessageThread({
                             width={144}
                             height={144}
                             sizes="144px"
+                            loading={isRecentMessage ? 'eager' : 'lazy'}
                             unoptimized={mediaSrc.startsWith('/api/chat/media/')}
                             className="h-36 w-36 object-cover"
                           />
@@ -553,7 +579,8 @@ export default function MessageThread({
               </div>
               </div>
             </div>
-          </div>
+            </div>
+          </Fragment>
         );
       })}
     </div>

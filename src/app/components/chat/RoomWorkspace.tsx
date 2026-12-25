@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode, RefObject } from 'react';
-import { Cake, MessageCircle } from 'lucide-react';
+import { Cake, Menu, MessageCircle } from 'lucide-react';
 import type { ChatroomUser } from '@/app/components/AuthPanel';
 import SmartImage from '@/app/components/SmartImage';
 import { hasAdminAccess } from '@/lib/badges';
@@ -28,6 +28,8 @@ interface RoomWorkspaceProps {
   bottomRef: RefObject<HTMLDivElement | null>;
   onScroll: () => void;
   onOpenBirthdays: () => void;
+  onOpenSidebar?: () => void;
+  chatBackground?: { url: string; isCustom: boolean };
   onOpenRoomSettings: (room: ChatRoomInfo) => void;
   onOpenConversation: (contact: Contact) => void;
   onSelectMessage: (updater: (current: string | null) => string | null) => void;
@@ -63,6 +65,8 @@ export default function RoomWorkspace({
   bottomRef,
   onScroll,
   onOpenBirthdays,
+  onOpenSidebar,
+  chatBackground,
   onOpenRoomSettings,
   onOpenConversation,
   onSelectMessage,
@@ -81,60 +85,85 @@ export default function RoomWorkspace({
 }: RoomWorkspaceProps) {
   return (
     <div className="relative flex min-h-0 flex-1 flex-col" aria-hidden={hasOverlayChat}>
+      {chatBackground && (
+        <div
+          aria-hidden="true"
+          className={`chat-theme-bg-layer pointer-events-none absolute inset-0 z-0 ${
+            chatBackground.isCustom ? 'chat-theme-bg-custom' : 'chat-theme-bg-pattern'
+          }`}
+          style={{ backgroundImage: `url("${chatBackground.url}")` }}
+        />
+      )}
       <header className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-2.5 px-3 pb-1.5 pt-2.5 sm:px-5 sm:pt-3">
-        {hasAdminAccess(user) ? (
-          <button
-            type="button"
-            onClick={() => onOpenRoomSettings(selectedRoom)}
-            aria-label={`${selectedRoom.name} settings`}
-            title="Room banner, icon, and settings"
-            className="ios-glass-pill pointer-events-auto flex min-w-0 max-w-[calc(100%-5.75rem)] items-center gap-2.5 rounded-full py-1.5 pl-2 pr-4 text-left transition-transform hover:brightness-105 active:scale-[0.99]"
-          >
-            <span className="gz-accent-soft grid h-8 w-8 shrink-0 place-items-center rounded-full border">
-              <RoomGlyph icon={selectedRoom.icon} className="h-3.5 w-3.5" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-semibold leading-tight text-[var(--text-primary)]">{selectedRoom.name}</span>
-              <span
-                className={
-                  'mt-0.5 block truncate text-[10px] leading-tight ' +
-                  (!hasOverlayChat && activeTypers.length > 0 ? 'font-medium text-[var(--success)]' : 'text-[var(--text-secondary)]')
-                }
+        <div className="ios-glass-pill pointer-events-auto flex min-h-[46px] min-w-0 max-w-[calc(100%-5.75rem)] items-center gap-2 rounded-full py-1.5 pl-2 pr-4 sm:pl-2.5 sm:pr-4.5">
+          {onOpenSidebar && (
+            <>
+              <button
+                type="button"
+                onClick={onOpenSidebar}
+                aria-label="Open sidebar"
+                title="Open chats and rooms"
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-[var(--accent-text)] transition-colors hover:bg-[var(--accent-soft)] md:hidden"
               >
-                {!hasOverlayChat && activeTypers.length > 0
-                  ? activeTypers.length === 1
-                    ? `${activeTypers[0]} is typing…`
-                    : activeTypers.length === 2
-                      ? `${activeTypers[0]} & ${activeTypers[1]} are typing…`
-                      : `${activeTypers[0]} & ${activeTypers.length - 1} others are typing…`
-                  : `${selectedRoom.onlineCount} online${selectedRoom.visibility === 'private' ? ' · Private room' : ''}`}
+                <Menu className="h-4 w-4 stroke-[2.2]" />
+              </button>
+              <span aria-hidden="true" className="h-5 w-px shrink-0 bg-[var(--glass-border)] md:hidden" />
+            </>
+          )}
+          {hasAdminAccess(user) ? (
+            <button
+              type="button"
+              onClick={() => onOpenRoomSettings(selectedRoom)}
+              aria-label={`${selectedRoom.name} settings`}
+              title="Room banner, icon, and settings"
+              className="flex min-w-0 flex-1 items-center gap-2.5 text-left transition-opacity hover:opacity-85"
+            >
+              <span className="gz-accent-soft grid h-8 w-8 shrink-0 place-items-center rounded-full border">
+                <RoomGlyph icon={selectedRoom.icon} className="h-3.5 w-3.5" />
               </span>
-            </span>
-          </button>
-        ) : (
-          <div className="ios-glass-pill pointer-events-auto flex min-w-0 max-w-[calc(100%-5.75rem)] items-center gap-2.5 rounded-full py-1.5 pl-2 pr-4">
-            <span className="gz-accent-soft grid h-8 w-8 shrink-0 place-items-center rounded-full border">
-              <RoomGlyph icon={selectedRoom.icon} className="h-3.5 w-3.5" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <h2 className="truncate text-sm font-semibold leading-tight text-[var(--text-primary)]">{selectedRoom.name}</h2>
-              <p
-                className={
-                  'mt-0.5 truncate text-[10px] leading-tight ' +
-                  (!hasOverlayChat && activeTypers.length > 0 ? 'font-medium text-[var(--success)]' : 'text-[var(--text-secondary)]')
-                }
-              >
-                {!hasOverlayChat && activeTypers.length > 0
-                  ? activeTypers.length === 1
-                    ? `${activeTypers[0]} is typing…`
-                    : activeTypers.length === 2
-                      ? `${activeTypers[0]} & ${activeTypers[1]} are typing…`
-                      : `${activeTypers[0]} & ${activeTypers.length - 1} others are typing…`
-                  : `${selectedRoom.onlineCount} online${selectedRoom.visibility === 'private' ? ' · Private room' : ''}`}
-              </p>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-semibold leading-tight text-[var(--text-primary)]">{selectedRoom.name}</span>
+                <span
+                  className={
+                    'mt-0.5 block truncate text-[10px] leading-tight ' +
+                    (!hasOverlayChat && activeTypers.length > 0 ? 'font-medium text-[var(--success)]' : 'text-[var(--text-secondary)]')
+                  }
+                >
+                  {!hasOverlayChat && activeTypers.length > 0
+                    ? activeTypers.length === 1
+                      ? `${activeTypers[0]} is typing…`
+                      : activeTypers.length === 2
+                        ? `${activeTypers[0]} & ${activeTypers[1]} are typing…`
+                        : `${activeTypers[0]} & ${activeTypers.length - 1} others are typing…`
+                    : `${selectedRoom.onlineCount} online${selectedRoom.visibility === 'private' ? ' · Private room' : ''}`}
+                </span>
+              </span>
+            </button>
+          ) : (
+            <div className="flex min-w-0 flex-1 items-center gap-2.5">
+              <span className="gz-accent-soft grid h-8 w-8 shrink-0 place-items-center rounded-full border">
+                <RoomGlyph icon={selectedRoom.icon} className="h-3.5 w-3.5" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <h2 className="truncate text-sm font-semibold leading-tight text-[var(--text-primary)]">{selectedRoom.name}</h2>
+                <p
+                  className={
+                    'mt-0.5 truncate text-[10px] leading-tight ' +
+                    (!hasOverlayChat && activeTypers.length > 0 ? 'font-medium text-[var(--success)]' : 'text-[var(--text-secondary)]')
+                  }
+                >
+                  {!hasOverlayChat && activeTypers.length > 0
+                    ? activeTypers.length === 1
+                      ? `${activeTypers[0]} is typing…`
+                      : activeTypers.length === 2
+                        ? `${activeTypers[0]} & ${activeTypers[1]} are typing…`
+                        : `${activeTypers[0]} & ${activeTypers.length - 1} others are typing…`
+                    : `${selectedRoom.onlineCount} online${selectedRoom.visibility === 'private' ? ' · Private room' : ''}`}
+                </p>
+              </div>
             </div>
-          </div>
-        )}
+          )}
+        </div>
         {(selectedRoom.isDefault || hasNotifications) && (
           <div className="ios-glass-pill pointer-events-auto flex shrink-0 items-center gap-0.5 rounded-full p-1">
             {selectedRoom.isDefault && (
@@ -157,7 +186,7 @@ export default function RoomWorkspace({
       <div
         ref={hasOverlayChat ? undefined : messageListRef}
         onScroll={hasOverlayChat ? undefined : onScroll}
-        className="relative z-0 min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4 pt-[74px] sm:px-8 sm:pb-5 sm:pt-[78px]"
+        className="relative z-10 min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4 pt-[76px] sm:px-8 sm:pb-5 sm:pt-[82px]"
       >
         <div className="mx-auto flex min-h-full max-w-3xl flex-col">
           {(selectedRoom.bannerText || selectedRoom.bannerImageUrl) && (
@@ -169,6 +198,7 @@ export default function RoomWorkspace({
                   width={768}
                   height={160}
                   sizes="(max-width: 768px) 96vw, 768px"
+                  loading="eager"
                   className="max-h-24 w-full object-cover sm:max-h-28"
                 />
               )}

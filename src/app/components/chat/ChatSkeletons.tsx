@@ -82,7 +82,7 @@ export function ChatShellSkeleton() {
   return (
     <main className="chat-shell flex h-[100dvh] overflow-hidden bg-[var(--background)] text-[var(--text-primary)]">
       <aside className="chat-sidebar hidden w-[292px] shrink-0 flex-col rounded-r-[16px] border-r md:flex">
-        <header className="relative flex shrink-0 items-center justify-between gap-2 py-3 pl-3 pr-12">
+        <header className="relative flex shrink-0 items-center justify-between gap-2 overflow-hidden rounded-tr-[16px] py-3 pl-3 pr-12">
           <div className="flex min-w-0 flex-1 items-center gap-2.5 p-0.5">
             <span className="h-10 w-10 shrink-0 animate-pulse rounded-[12px] bg-[var(--surface-secondary)]" />
             <div className="min-w-0 flex-1 space-y-1.5">
@@ -106,14 +106,16 @@ export function ChatShellSkeleton() {
       </aside>
 
       <section className="relative flex min-w-0 flex-1 flex-col">
-        <header className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-between px-3 pt-3 sm:px-5 sm:pt-3.5">
-          <div className="ios-glass-pill flex h-11 items-center gap-2.5 rounded-full px-3">
-            <span className="h-7 w-7 animate-pulse rounded-full bg-[var(--surface-secondary)]" />
+        <header className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-2.5 px-3 pb-1.5 pt-2.5 sm:px-5 sm:pt-3">
+          <div className="ios-glass-pill flex h-10 items-center gap-2 rounded-full py-1 pl-1.5 pr-4 sm:pl-2">
+            <span className="h-8 w-8 animate-pulse rounded-full bg-[var(--surface-secondary)] md:hidden" />
+            <span className="h-8 w-8 animate-pulse rounded-full bg-[var(--surface-secondary)]" />
             <div className="space-y-1">
               <span className="block h-3 w-20 animate-pulse rounded bg-[var(--surface-secondary)]" />
               <span className="block h-2 w-14 animate-pulse rounded bg-[var(--surface-secondary)]/70" />
             </div>
           </div>
+          <span className="ios-glass-pill h-10 w-10 animate-pulse rounded-full" />
         </header>
 
         <div className="min-h-0 flex-1 overflow-hidden px-4 pb-4 pt-[74px] sm:px-8 sm:pt-[78px]">
@@ -122,16 +124,14 @@ export function ChatShellSkeleton() {
           </div>
         </div>
 
-        <div className="chat-footer-dock shrink-0 px-2.5 pt-2 sm:px-5">
-          <div className="mx-auto max-w-3xl">
-            <div className="ios-glass-composer flex h-11 items-center gap-2 rounded-lg px-2">
-              <span className="h-8 w-8 animate-pulse rounded-md bg-[var(--surface-secondary)]" />
-              <span className="h-4 flex-1 animate-pulse rounded bg-[var(--surface-secondary)]" />
-              <span className="h-8 w-8 animate-pulse rounded-md bg-[var(--surface-secondary)]" />
+        <div className="chat-footer-dock relative z-10 shrink-0 px-2.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 sm:px-5 sm:pb-2.5">
+          <div className="mx-auto flex max-w-3xl items-end gap-2">
+            <div className="ios-glass-composer flex h-11 min-w-0 flex-1 items-center gap-2 rounded-2xl px-2">
+              <span className="h-8 w-8 shrink-0 animate-pulse rounded-md bg-[var(--surface-secondary)]" />
+              <span className="h-8 w-8 shrink-0 animate-pulse rounded-md bg-[var(--surface-secondary)]" />
+              <span className="h-3.5 flex-1 animate-pulse rounded bg-[var(--surface-secondary)]" />
             </div>
-            <div className="pt-1 md:hidden">
-              <span className="inline-block h-6 w-8 animate-pulse rounded-[7px] bg-[var(--surface-secondary)]" />
-            </div>
+            <span className="h-10 w-10 shrink-0 animate-pulse rounded-full bg-[var(--accent-soft)]" />
           </div>
         </div>
       </section>

@@ -54,57 +54,83 @@ export type LiveMode = 'watch' | 'video' | 'voice' | 'whiteboard' | 'uno' | 'lud
 
 const MODE_META: Record<
   LiveMode,
-  { label: string; subtitle: string; icon: typeof Tv; roomType: 'watch' | 'video' | 'voice' }
+  {
+    label: string;
+    subtitle: string;
+    tag: string;
+    icon: typeof Tv;
+    emblemClass: string;
+    roomType: 'watch' | 'video' | 'voice';
+  }
 > = {
   uno: {
-    label: 'Full UNO (2–12P)',
-    subtitle: '2–12 players · Classic, No Mercy stacking & custom powers',
+    label: 'Full UNO',
+    subtitle: 'Classic, No Mercy stacking & custom action powers',
+    tag: '2–12 Players',
     icon: Layers,
+    emblemClass: 'border-rose-500/30 bg-rose-500/12 text-rose-500 dark:text-rose-400',
     roomType: 'watch',
   },
   ludo: {
-    label: 'Classic Ludo (2–4P)',
-    subtitle: 'Full 4-token board, captures, safe stars & animated dice',
+    label: 'Classic Ludo',
+    subtitle: '4-token board, captures, safe stars & animated dice',
+    tag: '2–4 Players',
     icon: Dices,
+    emblemClass: 'border-emerald-500/30 bg-emerald-500/12 text-emerald-600 dark:text-emerald-400',
     roomType: 'watch',
   },
   space: {
     label: 'Space Fighter',
     subtitle: '60fps 2D starfighter arena with touch joystick & lasers',
+    tag: '2P Arena',
     icon: Rocket,
+    emblemClass: 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-text)]',
     roomType: 'watch',
   },
   snakes: {
     label: 'Snakes & Ladders',
-    subtitle: 'Classic 10×10 climb & slide race for 2–4 players',
+    subtitle: 'Classic 10×10 climb & slide race with live dice rolls',
+    tag: '2–4 Players',
     icon: Sparkles,
+    emblemClass: 'border-amber-500/30 bg-amber-500/12 text-amber-600 dark:text-amber-400',
     roomType: 'watch',
   },
   whiteboard: {
     label: 'Whiteboard',
     subtitle: 'Collaborative touch & desktop canvas with zero saved history',
+    tag: 'Live Canvas',
     icon: PenTool,
+    emblemClass: 'border-sky-500/30 bg-sky-500/12 text-sky-600 dark:text-sky-400',
     roomType: 'video',
   },
   watch: {
     label: 'Watch Party',
     subtitle: 'Synced YouTube, screen share & live expiring reaction bubbles',
+    tag: 'TURN Required',
     icon: Tv,
+    emblemClass: 'border-[var(--glass-border-strong)] bg-[var(--surface-secondary)] text-[var(--text-secondary)]',
     roomType: 'watch',
   },
   video: {
     label: 'Video Room',
-    subtitle: 'Zero-trace WebRTC video with 4 aspect ratios & 2-person spotlight',
+    subtitle: 'Zero-trace WebRTC video with 4 aspect ratios & spotlight',
+    tag: 'TURN Required',
     icon: Video,
+    emblemClass: 'border-[var(--glass-border-strong)] bg-[var(--surface-secondary)] text-[var(--text-secondary)]',
     roomType: 'video',
   },
   voice: {
     label: 'Voice Room',
     subtitle: 'Low-latency spatial audio lounge with live speaking rings',
+    tag: 'TURN Required',
     icon: Mic,
+    emblemClass: 'border-[var(--glass-border-strong)] bg-[var(--surface-secondary)] text-[var(--text-secondary)]',
     roomType: 'voice',
   },
 };
+
+const GAME_MODES: LiveMode[] = ['uno', 'ludo', 'space', 'snakes'];
+const SPACE_MODES: LiveMode[] = ['whiteboard', 'watch', 'video', 'voice'];
 
 function inferModeFromCode(roomCode?: string, fallback?: string | null): LiveMode {
   if (roomCode) {
@@ -650,54 +676,125 @@ export default function LiveStudioClient({
             </p>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2">
-            {(Object.keys(MODE_META) as LiveMode[]).map(key => {
-              const info = MODE_META[key];
-              const Icon = info.icon;
-              const active = selectedLobbyMode === key;
-              const requiresTurn = key === 'watch' || key === 'video' || key === 'voice';
-              return (
-                <div
-                  key={key}
-                  onClick={() => setSelectedLobbyMode(key)}
-                  className={`ios-glass-tile flex cursor-pointer flex-col justify-between gap-3 rounded-[11px] p-4 ${
-                    active ? 'ring-1 ring-[var(--gz-accent-1)]' : ''
-                  } ${requiresTurn ? 'opacity-85' : ''}`}
-                >
-                  <div className="flex items-start gap-3">
-                    <span className="gz-accent-soft grid h-9 w-9 shrink-0 place-items-center rounded-[8px] border">
-                      <Icon className="h-4 w-4" />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center justify-between gap-1.5">
-                        <h2 className="text-sm font-semibold">{info.label}</h2>
-                        {requiresTurn && (
-                          <span className="rounded-[6px] border border-amber-400/35 bg-amber-500/15 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-400">
-                            Unavailable
-                          </span>
-                        )}
+          <div className="space-y-6">
+            <section aria-label="Multiplayer games">
+              <div className="mb-2.5 flex items-center justify-between px-0.5">
+                <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--text-secondary)]">
+                  Multiplayer Games
+                </h2>
+                <span className="text-[11px] text-[var(--text-muted)]">Real-time · Zero trace</span>
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {GAME_MODES.map(key => {
+                  const info = MODE_META[key];
+                  const Icon = info.icon;
+                  const active = selectedLobbyMode === key;
+                  return (
+                    <div
+                      key={key}
+                      data-selected={active}
+                      onClick={() => setSelectedLobbyMode(key)}
+                      className="live-hub-card flex cursor-pointer flex-col justify-between gap-4 rounded-[8px] p-4"
+                    >
+                      <Icon className="live-hub-watermark h-20 w-20 text-[var(--text-primary)]" aria-hidden="true" />
+                      <div className="relative z-10 flex items-start gap-3">
+                        <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-[7px] border ${info.emblemClass}`}>
+                          <Icon className="h-5 w-5" />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center justify-between gap-1.5">
+                            <h3 className="text-sm font-semibold tracking-tight text-[var(--text-primary)]">{info.label}</h3>
+                            <span className="rounded-[4px] border border-[var(--glass-border)] bg-[var(--surface-secondary)] px-2 py-0.5 text-[10px] font-semibold text-[var(--text-secondary)]">
+                              {info.tag}
+                            </span>
+                          </div>
+                          <p className="mt-1 text-[11px] leading-4 text-[var(--text-secondary)]">{info.subtitle}</p>
+                        </div>
                       </div>
-                      <p className="mt-0.5 text-[11px] leading-4 text-[var(--text-secondary)]">
-                        {info.subtitle}
-                        {requiresTurn ? ' · Requires TURN server for cross-network relay' : ''}
-                      </p>
+                      <button
+                        type="button"
+                        disabled={openingRoom}
+                        onClick={e => {
+                          e.stopPropagation();
+                          createRoom(key);
+                        }}
+                        aria-busy={openingRoom}
+                        className="ios-send-btn relative z-10 inline-flex h-9 w-full items-center justify-center gap-2 rounded-[6px] text-xs font-semibold transition-transform active:translate-y-px disabled:cursor-wait disabled:opacity-70"
+                      >
+                        {openingRoom ? 'Opening room…' : <>Play {info.label} <ArrowRight className="h-3.5 w-3.5" /></>}
+                      </button>
                     </div>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={openingRoom}
-                    onClick={e => {
-                      e.stopPropagation();
-                      createRoom(key);
-                    }}
-                    aria-busy={openingRoom}
-                    className="ios-send-btn inline-flex h-9 w-full items-center justify-center gap-2 rounded-[8px] text-xs font-semibold disabled:cursor-wait disabled:opacity-70"
-                  >
-                    {openingRoom ? 'Opening room…' : <>Create {info.label} <ArrowRight className="h-3.5 w-3.5" /></>}
-                  </button>
-                </div>
-              );
-            })}
+                  );
+                })}
+              </div>
+            </section>
+
+            <section aria-label="Canvas and live rooms">
+              <div className="mb-2.5 flex items-center justify-between px-0.5">
+                <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--text-secondary)]">
+                  Canvas &amp; Live Rooms
+                </h2>
+                <span className="rounded-[4px] border border-amber-400/35 bg-amber-500/12 px-2 py-0.5 text-[10px] font-semibold text-amber-500 dark:text-amber-400">
+                  Media Rooms Require TURN
+                </span>
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {SPACE_MODES.map(key => {
+                  const info = MODE_META[key];
+                  const Icon = info.icon;
+                  const active = selectedLobbyMode === key;
+                  const requiresTurn = key !== 'whiteboard';
+                  return (
+                    <div
+                      key={key}
+                      data-selected={active}
+                      onClick={() => setSelectedLobbyMode(key)}
+                      className={`live-hub-card flex cursor-pointer flex-col justify-between gap-4 rounded-[8px] p-4 ${
+                        requiresTurn ? 'opacity-85' : ''
+                      }`}
+                    >
+                      <Icon className="live-hub-watermark h-20 w-20 text-[var(--text-primary)]" aria-hidden="true" />
+                      <div className="relative z-10 flex items-start gap-3">
+                        <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-[7px] border ${info.emblemClass}`}>
+                          <Icon className="h-5 w-5" />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center justify-between gap-1.5">
+                            <h3 className="text-sm font-semibold tracking-tight text-[var(--text-primary)]">{info.label}</h3>
+                            {requiresTurn ? (
+                              <span className="rounded-[4px] border border-amber-400/35 bg-amber-500/15 px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-wide text-amber-500 dark:text-amber-400">
+                                Unavailable
+                              </span>
+                            ) : (
+                              <span className="rounded-[4px] border border-[var(--glass-border)] bg-[var(--surface-secondary)] px-2 py-0.5 text-[10px] font-semibold text-[var(--text-secondary)]">
+                                {info.tag}
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-1 text-[11px] leading-4 text-[var(--text-secondary)]">{info.subtitle}</p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={openingRoom}
+                        onClick={e => {
+                          e.stopPropagation();
+                          createRoom(key);
+                        }}
+                        aria-busy={openingRoom}
+                        className={`relative z-10 inline-flex h-9 w-full items-center justify-center gap-2 rounded-[6px] text-xs font-semibold transition-colors active:translate-y-px disabled:cursor-wait disabled:opacity-60 ${
+                          requiresTurn
+                            ? 'border border-[var(--glass-border-strong)] bg-[var(--surface-secondary)] text-[var(--text-primary)] hover:border-[var(--accent-border)]'
+                            : 'ios-send-btn'
+                        }`}
+                      >
+                        {openingRoom ? 'Opening room…' : <>Create {info.label} <ArrowRight className="h-3.5 w-3.5" /></>}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
           </div>
 
           <form
