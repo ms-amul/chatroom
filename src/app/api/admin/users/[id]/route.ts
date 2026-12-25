@@ -62,7 +62,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
           organization: ''
         }
       }
-    });
+    }, { headers: { 'Cache-Control': 'no-store, max-age=0' } });
   } catch (error) {
     console.error('Chatroom admin profile details error:', error);
     return NextResponse.json({ error: 'Unable to load account details.' }, { status: 500 });
@@ -100,7 +100,10 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     if (body.adminIpOverrideEnabled !== undefined) {
       if (typeof body.adminIpOverrideEnabled !== 'boolean') return NextResponse.json({ error: 'IP display toggle must be enabled or disabled.' }, { status: 400 });
       if (body.adminIpOverrideEnabled && typeof body.adminIpOverride !== 'string') {
-        const existing = await User.findById(id).select('+adminIpOverride adminIpOverrideEnabled').lean() as { adminIpOverride?: string; adminIpOverrideEnabled?: boolean } | null;
+        const existing = await User.collection.findOne(
+          { _id: new mongoose.Types.ObjectId(id) },
+          { projection: { adminIpOverride: 1 } }
+        ) as { adminIpOverride?: string } | null;
         const nextIp = updates.adminIpOverride as string | undefined;
         if (!nextIp && !existing?.adminIpOverride) return NextResponse.json({ error: 'Set an IP address before enabling the display override.' }, { status: 400 });
       }
@@ -117,9 +120,41 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       updates.badges = [...new Set(body.badges)];
     }
     if (!Object.keys(updates).length) return NextResponse.json({ error: 'No account changes provided.' }, { status: 400 });
-    const updatedUser = await User.findByIdAndUpdate(id, { $set: updates }, { new: true, runValidators: true }).select('_id username role badges adminIpOverride adminIpOverrideEnabled');
-    if (!updatedUser) return NextResponse.json({ error: 'User not found.' }, { status: 404 });
-    return NextResponse.json({ success: true, user: { id: updatedUser._id.toString(), username: updatedUser.username, role: updatedUser.role, badges: updatedUser.badges, adminIpOverride: updatedUser.adminIpOverride || '', adminIpOverrideEnabled: Boolean(updatedUser.adminIpOverrideEnabled) } });
+    const targetId = new mongoose.Types.ObjectId(id);
+    const writeResult = await User.collection.updateOne({ _id: targetId }, { $set: updates });
+    if (!writeResult.matchedCount) return NextResponse.json({ error: 'User not found.' }, { status: 404 });
+    const updatedUser = await User.collection.findOne(
+      { _id: targetId },
+      { projection: { username: 1, role: 1, badges: 1, adminIpOverride: 1, adminIpOverrideEnabled: 1 } }
+    ) as {
+      _id: mongoose.Types.ObjectId;
+      username: string;
+      role: 'user' | 'admin';
+      badges?: string[];
+      adminIpOverride?: string;
+      adminIpOverrideEnabled?: boolean;
+    } | null;
+    if (!updatedUser) return NextResponse.json({ error: 'User update could not be confirmed.' }, { status: 500 });
+    const savedAdminIpOverride = updatedUser.adminIpOverride || '';
+    const savedAdminIpOverrideEnabled = updatedUser.adminIpOverrideEnabled === true;
+    if (
+      (typeof updates.adminIpOverride === 'string' && savedAdminIpOverride !== updates.adminIpOverride) ||
+      (typeof updates.adminIpOverrideEnabled === 'boolean' && savedAdminIpOverrideEnabled !== updates.adminIpOverrideEnabled)
+    ) {
+      throw new Error('The profile IP display update could not be confirmed in the database.');
+    }
+    return NextResponse.json({
+      success: true,
+      user: {
+        id: updatedUser._id.toString(),
+        username: updatedUser.username,
+        role: updatedUser.role,
+        badges: updatedUser.badges,
+        adminIpOverride: savedAdminIpOverride,
+        adminIpOverrideEnabled: savedAdminIpOverrideEnabled,
+        displayedIp: savedAdminIpOverrideEnabled ? savedAdminIpOverride : undefined,
+      },
+    });
   } catch (error) {
     console.error('Chatroom admin role update error:', error);
     return NextResponse.json({ error: 'Unable to update account.' }, { status: 500 });

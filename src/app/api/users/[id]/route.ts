@@ -42,7 +42,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         createdAt: person.createdAt,
         ...privateNetwork
       }
-    });
+    }, { headers: { 'Cache-Control': 'no-store, max-age=0' } });
   } catch {
     return NextResponse.json({ error: 'Unable to load profile.' }, { status: 500 });
   }

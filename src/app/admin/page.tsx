@@ -468,10 +468,15 @@ export default function AdminPage() {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Unable to update profile IP display.');
+      if (typeof data.user?.adminIpOverride !== 'string' || typeof data.user?.adminIpOverrideEnabled !== 'boolean') {
+        throw new Error('The server did not confirm the saved IP display setting.');
+      }
+      const savedOverride = data.user.adminIpOverride;
+      const savedOverrideEnabled = data.user.adminIpOverrideEnabled;
       setUsers(current => current.map(user => user.id === person.id ? {
         ...user,
-        adminIpOverride: data.user.adminIpOverride || '',
-        adminIpOverrideEnabled: Boolean(data.user.adminIpOverrideEnabled),
+        adminIpOverride: savedOverride,
+        adminIpOverrideEnabled: savedOverrideEnabled,
       } : user));
       return true;
     } catch (requestError) {
@@ -1532,18 +1537,16 @@ export default function AdminPage() {
                       const editing = Boolean(ipOverrideEditing[person.id]);
                       const usingLiveIp = !person.adminIpOverrideEnabled && !editing;
                       const address = ipDrafts[person.id] ?? person.adminIpOverride ?? '';
+                      const showSavedAddress = Boolean(person.adminIpOverride) && !editing && !person.adminIpOverrideEnabled;
                       return (
                         <div className="space-y-2.5 rounded-xl border border-[var(--glass-border)] bg-[var(--surface-primary)] p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_8px_20px_rgba(0,0,0,0.12)]">
                           <div className="flex items-center justify-between gap-3">
                             <div className="min-w-0">
-                              <p className="text-[11px] font-semibold text-[var(--text-primary)]">IP shown on profile</p>
-                              <p className="mt-0.5 text-[9px] leading-4 text-[var(--text-muted)]">
-                                {editing
-                                  ? 'Live IP stays active until you save the custom address.'
-                                  : usingLiveIp
-                                    ? 'Using the member’s live sign-in IP.'
-                                    : 'Saved custom IP is active for admins and privileged profile viewers.'}
-                              </p>
+                              <p className="text-[11px] font-semibold text-[var(--text-primary)]">Profile IP</p>
+                              <span className={`mt-1 inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[9px] font-semibold ${usingLiveIp ? 'border-[var(--success)]/25 bg-[var(--success)]/10 text-[var(--success)]' : 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-text)]'}`}>
+                                <span className={`h-1.5 w-1.5 rounded-full ${usingLiveIp ? 'bg-[var(--success)]' : 'bg-[var(--accent)]'}`} />
+                                {editing ? 'Set custom IP' : usingLiveIp ? 'Live IP' : 'Custom IP'}
+                              </span>
                             </div>
                             <button
                               type="button"
@@ -1567,6 +1570,12 @@ export default function AdminPage() {
                               <span className={`block h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${usingLiveIp ? 'translate-x-0' : 'translate-x-5'}`} />
                             </button>
                           </div>
+                          {showSavedAddress && (
+                            <div className="flex min-w-0 items-center justify-between gap-2 rounded-lg border border-[var(--glass-border)] bg-[var(--surface-secondary)] px-2.5 py-2">
+                              <span className="shrink-0 text-[9px] font-medium text-[var(--text-muted)]">Saved custom IP</span>
+                              <code className="min-w-0 break-all text-right font-mono text-[10px] text-[var(--text-primary)]">{person.adminIpOverride}</code>
+                            </div>
+                          )}
                           {(editing || person.adminIpOverrideEnabled) && (
                             <form
                               className="space-y-2 border-t border-[var(--glass-border)] pt-2.5"
@@ -1575,6 +1584,9 @@ export default function AdminPage() {
                                 void saveIpOverride(person);
                               }}
                             >
+                              <p className="text-[9px] leading-4 text-[var(--text-muted)]">
+                                {editing ? 'Live IP remains active until you save.' : 'This custom IP is shown to admins and privileged profile viewers.'}
+                              </p>
                               <div className="flex min-w-0 gap-2">
                                 <input
                                   aria-label={`Custom IP address for ${person.username}`}
@@ -1584,7 +1596,7 @@ export default function AdminPage() {
                                     setIpDrafts(current => ({ ...current, [person.id]: value }));
                                     setIpOverrideErrors(current => ({ ...current, [person.id]: '' }));
                                   }}
-                                  placeholder="IPv4 or IPv6 address"
+                                  placeholder="Enter IPv4 or IPv6"
                                   maxLength={64}
                                   autoComplete="off"
                                   spellCheck={false}

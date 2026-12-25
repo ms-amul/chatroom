@@ -41,4 +41,18 @@ ChatroomUserSchema.index(
 );
 ChatroomUserSchema.index({ createdAt: -1 });
 
-export default mongoose.models.ChatroomUser || mongoose.model('ChatroomUser', ChatroomUserSchema, 'chatroom_users');
+const cachedUserModel = mongoose.models.ChatroomUser;
+if (cachedUserModel) {
+  if (!cachedUserModel.schema.path('adminIpOverride')) {
+    cachedUserModel.schema.add({
+      adminIpOverride: { type: String, default: '', trim: true, maxlength: 64 },
+    });
+  }
+  if (!cachedUserModel.schema.path('adminIpOverrideEnabled')) {
+    cachedUserModel.schema.add({
+      adminIpOverrideEnabled: { type: Boolean, default: false },
+    });
+  }
+}
+
+export default cachedUserModel || mongoose.model('ChatroomUser', ChatroomUserSchema, 'chatroom_users');
