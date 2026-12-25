@@ -11,6 +11,7 @@ const sizes = {
   lg: 'h-16 w-16 text-xl',
   xl: 'h-20 w-20 text-2xl',
   profile: 'h-32 w-32 text-5xl sm:h-36 sm:w-36 sm:text-6xl',
+  cover: 'h-full w-full text-8xl',
 };
 
 const SQUIRCLE_RADIUS: Record<keyof typeof sizes, string> = {
@@ -21,6 +22,7 @@ const SQUIRCLE_RADIUS: Record<keyof typeof sizes, string> = {
   lg: 'rounded-[16px]',
   xl: 'rounded-[18px]',
   profile: 'rounded-[24px]',
+  cover: 'rounded-none',
 };
 
 const PIXEL_SIZES: Record<keyof typeof sizes, number> = {
@@ -31,6 +33,7 @@ const PIXEL_SIZES: Record<keyof typeof sizes, number> = {
   lg: 64,
   xl: 80,
   profile: 144,
+  cover: 1280,
 };
 
 export default function UserAvatar({
@@ -74,7 +77,7 @@ export default function UserAvatar({
           alt={username + ' profile'}
           width={px}
           height={px}
-          sizes={`${px}px`}
+          sizes={size === 'cover' ? '100vw' : `${px}px`}
           quality={65}
           onError={() => setFailedSrc(src ?? null)}
           referrerPolicy="no-referrer"

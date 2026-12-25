@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import dynamic from 'next/dynamic';
 import {
   Bell,
@@ -18,7 +18,6 @@ import {
   Smartphone,
   Sparkles,
   Trash2,
-  UserRound,
   Volume2,
   VolumeX,
   X,
@@ -62,19 +61,8 @@ const STATUS_OPTIONS: ReadonlyArray<{
   },
 ];
 
-const PROFILE_CONFETTI_NET_PIECES = [
-  { left: '8%', top: '14%', w: 7, h: 3, color: '#f5b55e', dx: '12px', dy: '-14px', rot: '130deg', dur: '8.5s', delay: '-2.1s', op: 0.42, radius: '999px' },
-  { left: '19%', top: '28%', w: 5, h: 5, color: '#fb7185', dx: '-10px', dy: '12px', rot: '-110deg', dur: '10.2s', delay: '-4.8s', op: 0.36, radius: '2px' },
-  { left: '14%', top: '68%', w: 8, h: 3, color: '#38bdf8', dx: '14px', dy: '-10px', rot: '150deg', dur: '9.4s', delay: '-1.3s', op: 0.38, radius: '999px' },
-  { left: '28%', top: '12%', w: 4, h: 4, color: '#a78bfa', dx: '-12px', dy: '14px', rot: '95deg', dur: '11.4s', delay: '-6.2s', op: 0.4, radius: '999px' },
-  { left: '72%', top: '16%', w: 7, h: 3, color: '#fbbf24', dx: '-14px', dy: '12px', rot: '160deg', dur: '9.6s', delay: '-5.1s', op: 0.42, radius: '999px' },
-  { left: '84%', top: '24%', w: 5, h: 5, color: '#38bdf8', dx: '11px', dy: '-15px', rot: '-125deg', dur: '10.8s', delay: '-2.7s', op: 0.38, radius: '2px' },
-  { left: '89%', top: '58%', w: 8, h: 3, color: '#f472b6', dx: '-13px', dy: '-11px', rot: '145deg', dur: '8.9s', delay: '-7.4s', op: 0.38, radius: '999px' },
-  { left: '78%', top: '76%', w: 4, h: 4, color: '#34d399', dx: '9px', dy: '13px', rot: '-95deg', dur: '11.1s', delay: '-4.1s', op: 0.36, radius: '999px' },
-] as const;
-
 const ProfileImagePicker = dynamic(() => import('@/app/components/ProfileImagePicker'), {
-  loading: () => <div className="h-20 animate-pulse rounded-xl border border-[var(--glass-border)] bg-[var(--surface-primary)]" />,
+  loading: () => <div className="h-20 animate-pulse profile-detail-tile rounded-md border border-[var(--glass-border)] bg-[var(--surface-primary)]" />,
 });
 
 interface ProfileModalProps {
@@ -185,18 +173,23 @@ export default function ProfileModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="profile-title"
-        className="profile-panel ios-glass-panel flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl sm:max-w-lg sm:rounded-3xl"
+        className="profile-panel ios-glass-panel relative flex max-h-[94dvh] w-full max-w-[100vw] min-w-0 flex-col overflow-hidden rounded-t-2xl sm:max-w-3xl sm:rounded-2xl"
       >
-        <header className="ios-glass-panel-header flex shrink-0 items-center justify-between px-5 py-3.5 sm:px-6">
+        <header className="profile-modal-header absolute inset-x-0 top-0 z-10 flex items-center justify-between px-3.5 py-3 sm:px-5">
           <div className="flex items-center gap-2.5">
-            <span className="gz-accent-soft grid h-8 w-8 place-items-center rounded-xl border">
-              <UserRound className="h-4 w-4" />
-            </span>
+            <UserAvatar
+              username={isOwn ? usernameDraft || profileDetails?.username || user.username : profileDetails?.username || 'Member'}
+              src={isOwn ? profileImageDraft : profileDetails?.profileImage}
+              gender={isOwn ? genderDraft : profileDetails?.gender}
+              size="sm"
+              shape="squircle"
+              className="rounded-md"
+            />
             <div>
-              <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-[var(--accent-text)]">
+              <p className="text-[9px] font-semibold text-white/70">
                 {isOwn ? 'Account & Preferences' : 'Member Profile'}
               </p>
-              <h2 id="profile-title" className="text-sm font-semibold text-[var(--text-primary)]">
+              <h2 id="profile-title" className="text-sm font-semibold text-white">
                 {isOwn ? 'Edit your profile' : profileDetails?.username || 'Member'}
               </h2>
             </div>
@@ -205,14 +198,14 @@ export default function ProfileModal({
             type="button"
             onClick={onClose}
             disabled={profileSaving}
-            className="rounded-xl border border-[var(--glass-border)] p-1.5 text-[var(--text-secondary)] transition-colors hover:bg-[var(--accent-soft)] hover:text-[var(--text-primary)] disabled:opacity-40"
+            className="rounded-md border border-white/25 bg-black/25 p-2 text-white transition-colors hover:bg-black/45 disabled:opacity-40"
             aria-label="Close profile"
           >
             <X className="h-4 w-4" />
           </button>
         </header>
 
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5">
+        <div className="min-h-0 w-full min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain">
           {profileLoading ? (
             <div className="grid min-h-56 place-items-center">
               <LoaderCircle className="h-5 w-5 animate-spin text-[var(--accent-text)]" />
@@ -223,105 +216,98 @@ export default function ProfileModal({
             </p>
           ) : (
             profileDetails && (
-              <div className="space-y-4">
-                {/* Theme-Concentric Profile Hero Card */}
-                <div className="profile-confetti-hero relative overflow-hidden rounded-2xl px-4 py-4">
-                  <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-                    <div className="profile-confetti-glow" />
-                    <div className="profile-confetti-net" />
-                    {PROFILE_CONFETTI_NET_PIECES.map((piece, index) => (
-                      <span
-                        key={index}
-                        className="profile-confetti-piece"
-                        style={
-                          {
-                            left: piece.left,
-                            top: piece.top,
-                            width: `${piece.w}px`,
-                            height: `${piece.h}px`,
-                            borderRadius: piece.radius,
-                            backgroundColor: piece.color,
-                            '--pc-dx': piece.dx,
-                            '--pc-dy': piece.dy,
-                            '--pc-rot': piece.rot,
-                            '--pc-dur': piece.dur,
-                            '--pc-delay': piece.delay,
-                            '--pc-op': piece.op,
-                          } as CSSProperties
-                        }
-                      />
-                    ))}
-                  </div>
-
-                  <div className="relative z-10 flex flex-col items-center gap-2 text-center">
-                    <div className="relative">
-                      <UserAvatar
-                        username={isOwn ? usernameDraft || profileDetails.username : profileDetails.username}
-                        src={isOwn ? profileImageDraft : profileDetails.profileImage}
-                        gender={isOwn ? genderDraft : profileDetails.gender}
-                        size="xl"
-                        className="shadow-[0_10px_28px_rgba(0,0,0,0.2)]"
-                      />
-                      <span
-                        title={currentStatusMeta.label}
-                        className="absolute bottom-1 right-1 inline-flex items-center gap-1 rounded-full border border-[var(--glass-border-strong)] bg-[var(--surface-primary)] px-2 py-0.5 text-[9px] font-semibold text-[var(--text-primary)] shadow-sm"
-                      >
-                        <span className={`h-1.5 w-1.5 rounded-full ${currentStatusMeta.dotClass}`} />
-                        {currentStatusMeta.label}
-                      </span>
-                    </div>
-
-                    <div className="space-y-1">
-                      <h3 className="max-w-full break-all text-lg font-bold tracking-tight text-[var(--text-primary)]">
-                        {isOwn ? usernameDraft || profileDetails.username : profileDetails.username}
-                      </h3>
-                      <div className="flex flex-wrap items-center justify-center gap-1.5">
-                        {profileDetails.badges?.length || profileDetails.role === 'admin' ? (
-                          <MemberBadges badges={profileDetails.badges} role={profileDetails.role} variant="pill" />
-                        ) : null}
-                        {typeof profileDetails.age === 'number' && (
-                          <span className="gz-accent-soft inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold">
-                            <Sparkles className="h-2.5 w-2.5" />
-                            {profileDetails.age} yrs
+              <div className="w-full min-w-0 space-y-4 overflow-x-hidden pb-4">
+                <div className="profile-identity-hero">
+                  <div className="profile-identity-cover">
+                    <UserAvatar
+                      username={isOwn ? usernameDraft || profileDetails.username : profileDetails.username}
+                      src={isOwn ? profileImageDraft : profileDetails.profileImage}
+                      gender={isOwn ? genderDraft : profileDetails.gender}
+                      size="cover"
+                      shape="squircle"
+                      className="profile-cover-avatar rounded-md"
+                    />
+                    <div className="profile-cover-shade" />
+                    <div className="profile-cover-content">
+                      <div className="min-w-0">
+                        <h3 className="mt-1 max-w-full break-all text-base font-semibold tracking-tight text-white sm:text-xl">
+                          {isOwn ? usernameDraft || profileDetails.username : profileDetails.username}
+                        </h3>
+                        <div className="profile-cover-meta mt-1.5 flex max-w-full flex-wrap items-center gap-1.5">
+                          {profileDetails.badges?.length || profileDetails.role === 'admin' ? (
+                            <MemberBadges badges={profileDetails.badges} role={profileDetails.role} size="xs" />
+                          ) : null}
+                          <span className="profile-cover-role">
+                            {profileDetails.role === 'admin'
+                              ? 'Owner'
+                              : profileDetails.badges?.includes('queen')
+                                ? 'Queen'
+                                : 'Member'}
                           </span>
-                        )}
+                          {typeof profileDetails.age === 'number' && (
+                            <span className="profile-age-chip">
+                              <Sparkles className="h-2.5 w-2.5" />
+                              {profileDetails.age} years
+                            </span>
+                          )}
+                        </div>
                       </div>
-                    </div>
-
-                    {!isOwn && (
-                      <div className="mt-1 flex flex-wrap justify-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => onMessageUser(profileDetails)}
-                          className="ios-send-btn inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold shadow-sm"
-                        >
-                          <MessageCircle className="h-3.5 w-3.5" />
-                          <span>Send Message</span>
-                        </button>
-                        {hasAdminAccess(user) && profileDetails.isLiveBot && profileDetails.liveBotId && (
+                      <div className="profile-cover-actions">
+                        {isOwn ? (
+                          <span title={currentStatusMeta.label} className="profile-cover-status">
+                            <span className={`h-1.5 w-1.5 rounded-full ${currentStatusMeta.dotClass}`} />
+                            {currentStatusMeta.label}
+                          </span>
+                        ) : (
                           <button
                             type="button"
-                            onClick={() => {
-                              const liveBotId = profileDetails.liveBotId;
-                              if (liveBotId) onImpersonateBot(liveBotId);
-                            }}
-                            disabled={impersonatingBot}
-                            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-4 py-1.5 text-xs font-semibold text-[var(--text-primary)] disabled:opacity-60"
+                            onClick={() => onMessageUser(profileDetails)}
+                            className="profile-cover-message ios-send-btn inline-flex min-h-8 items-center justify-center gap-1.5 whitespace-nowrap px-2.5 py-1 text-[10px] font-semibold shadow-sm"
                           >
-                            {impersonatingBot ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <ExternalLink className="h-3.5 w-3.5" />}
-                            <span>{impersonatingBot ? 'Opening…' : 'Impersonate'}</span>
+                            <span title={currentStatusMeta.label} className="profile-cover-message-status">
+                              <span className={`h-1.5 w-1.5 rounded-full ${currentStatusMeta.dotClass}`} />
+                              {currentStatusMeta.label}
+                            </span>
+                            <span aria-hidden="true" className="profile-cover-message-divider" />
+                            <MessageCircle className="h-3.5 w-3.5" />
+                            <span>Message</span>
                           </button>
                         )}
+                        {!isOwn && hasAdminAccess(user) && profileDetails.isLiveBot && profileDetails.liveBotId && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const liveBotId = profileDetails.liveBotId;
+                                if (liveBotId) onImpersonateBot(liveBotId);
+                              }}
+                              disabled={impersonatingBot}
+                              className="inline-flex min-h-8 items-center justify-center gap-1 rounded-md border border-white/25 bg-black/30 px-2.5 py-1 text-[10px] font-semibold text-white disabled:opacity-60"
+                            >
+                              {impersonatingBot ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <ExternalLink className="h-3.5 w-3.5" />}
+                              <span>{impersonatingBot ? 'Opening…' : 'Impersonate'}</span>
+                            </button>
+                        )}
                       </div>
-                    )}
-                    {profileError && !profileLoading && (
-                      <p role="alert" className="max-w-xs text-center text-[10px] text-[var(--danger)]">{profileError}</p>
-                    )}
+                    </div>
                   </div>
+                  <div className="profile-identity-ambient" aria-hidden="true">
+                    <UserAvatar
+                      username={isOwn ? usernameDraft || profileDetails.username : profileDetails.username}
+                      src={isOwn ? profileImageDraft : profileDetails.profileImage}
+                      gender={isOwn ? genderDraft : profileDetails.gender}
+                      size="cover"
+                      shape="squircle"
+                      className="profile-cover-glow rounded-md"
+                    />
+                  </div>
+                  {profileError && !profileLoading && (
+                    <p role="alert" className="profile-cover-error text-[10px] text-white">{profileError}</p>
+                  )}
                 </div>
 
+                <div className="profile-detail-stack min-w-0 space-y-4 overflow-x-hidden px-3.5 sm:px-5">
                 {isOwn && canUseAutoReply(user) && (
-                  <label className="flex items-center justify-between gap-4 rounded-2xl border border-[var(--glass-border)] bg-[var(--surface-secondary)] p-3.5">
+                  <label className="flex items-center justify-between gap-4 profile-detail-card rounded-md border border-[var(--glass-border)] bg-[var(--surface-secondary)] p-3.5">
                     <span>
                       <span className="block text-xs font-semibold text-[var(--text-primary)]">Auto reply</span>
                       <span className="mt-0.5 block text-[10px] text-[var(--text-muted)]">Reply automatically to direct messages</span>
@@ -340,19 +326,19 @@ export default function ProfileModal({
                 )}
 
                 {isOwn ? (
-                  <form onSubmit={onSaveProfile} className="space-y-3.5">
+                  <form onSubmit={onSaveProfile} className="grid min-w-0 gap-3 sm:grid-cols-2 [&>*]:min-w-0">
                     {/* Section 1: Identity & Presence */}
-                    <section className="space-y-3.5 rounded-2xl border border-[var(--glass-border)] bg-[var(--surface-secondary)] p-3.5">
-                      <div className="flex items-center justify-between">
-                        <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--accent-text)]">
+                    <section className="space-y-3.5 profile-detail-card rounded-md border border-[var(--glass-border)] bg-[var(--surface-secondary)] p-3.5 sm:row-span-2">
+                      <div className="flex flex-wrap items-center justify-between gap-1.5">
+                        <p className="text-[9px] font-semibold uppercase tracking-[0.12em] text-[var(--accent-text)]">
                           Identity &amp; Presence
                         </p>
-                        <span className="text-[10px] text-[var(--text-muted)]">Visible to members</span>
+                        <span className="text-[9px] text-[var(--text-muted)]">Visible to members</span>
                       </div>
 
                       <div>
                         <span className="mb-1.5 block text-[11px] font-medium text-[var(--text-secondary)]">Availability status</span>
-                        <div className="profile-status-track relative grid grid-cols-3 rounded-xl border border-[var(--glass-border-strong)] p-1">
+                        <div className="profile-status-track relative grid grid-cols-3 rounded-md border border-[var(--glass-border-strong)] p-1">
                           {(() => {
                             const activeIndex = Math.max(
                               0,
@@ -364,7 +350,7 @@ export default function ProfileModal({
                                 aria-hidden="true"
                                 data-status={activeOption.value}
                                 style={{ transform: `translateX(${activeIndex * 100}%)` }}
-                                className={`profile-status-bubble pointer-events-none absolute inset-y-1 left-1 w-[calc((100%-0.5rem)/3)] rounded-lg border transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${activeOption.bubbleClass}`}
+                                className={`profile-status-bubble pointer-events-none absolute inset-y-1 left-1 w-[calc((100%-0.5rem)/3)] rounded-md border transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${activeOption.bubbleClass}`}
                               />
                             );
                           })()}
@@ -378,7 +364,7 @@ export default function ProfileModal({
                                 data-selected={selected}
                                 data-status={option.value}
                                 onClick={() => onStatusDraftChange(option.value)}
-                                className={`profile-status-btn relative z-[1] flex h-8 items-center justify-center gap-1.5 rounded-lg text-xs font-medium transition-colors ${
+                                className={`profile-status-btn relative z-[1] flex h-8 items-center justify-center gap-1.5 rounded-md text-xs font-medium transition-colors ${
                                   selected ? option.activeTextClass : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                                 }`}
                               >
@@ -407,7 +393,7 @@ export default function ProfileModal({
                             pattern="[A-Za-z0-9_]+"
                             value={usernameDraft}
                             onChange={event => onUsernameDraftChange(event.target.value)}
-                            className="gz-accent-ring h-9 w-full rounded-xl border border-[var(--glass-border-strong)] bg-[var(--surface-primary)] px-3 text-base text-[var(--text-primary)] outline-none sm:text-xs"
+                            className="gz-accent-ring h-9 w-full rounded-md border border-[var(--glass-border-strong)] bg-[var(--surface-primary)] px-3 text-base text-[var(--text-primary)] outline-none sm:text-xs"
                           />
                         </label>
                         <div>
@@ -422,7 +408,7 @@ export default function ProfileModal({
                                   aria-pressed={selected}
                                   data-selected={selected}
                                   onClick={() => onGenderDraftChange(current => (current === value ? '' : value))}
-                                  className={`profile-gender-btn h-9 rounded-xl border text-[11px] font-medium transition-colors ${
+                                  className={`profile-gender-btn h-9 rounded-md border text-[11px] font-medium transition-colors ${
                                     selected
                                       ? 'border-[var(--accent)] bg-[var(--accent-soft-2)] text-[var(--accent-text)]'
                                       : 'border-[var(--glass-border)] bg-[var(--surface-primary)] text-[var(--text-secondary)] hover:border-[var(--accent-border)]'
@@ -445,7 +431,7 @@ export default function ProfileModal({
                     </section>
 
                     {/* Section 2: Birthday & Lounge Wall */}
-                    <section className="rounded-2xl border border-[var(--glass-border)] bg-[var(--surface-secondary)] p-3.5">
+                    <section className="profile-detail-card rounded-md border border-[var(--glass-border)] bg-[var(--surface-secondary)] p-3.5">
                       <div className="mb-2 flex items-center gap-1.5">
                         <Cake className="h-3.5 w-3.5 text-[var(--accent-text)]" />
                         <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--accent-text)]">
@@ -458,7 +444,7 @@ export default function ProfileModal({
                           value={birthDateDraft}
                           onChange={event => onBirthDateDraftChange(event.target.value)}
                           max={new Date().toISOString().slice(0, 10)}
-                          className="gz-accent-ring h-9 w-full rounded-xl border border-[var(--glass-border-strong)] bg-[var(--surface-primary)] px-3 text-base text-[var(--text-primary)] outline-none sm:text-xs"
+                          className="gz-accent-ring h-9 w-full rounded-md border border-[var(--glass-border-strong)] bg-[var(--surface-primary)] px-3 text-base text-[var(--text-primary)] outline-none sm:text-xs"
                         />
                         <span className="mt-1.5 block text-[10px] leading-4 text-[var(--text-muted)]">
                           Only month and day show on the Lounge birthday wall. Your birth year stays private.
@@ -467,7 +453,7 @@ export default function ProfileModal({
                     </section>
 
                     {/* Section 3: Push & Sound Alerts */}
-                    <section className="space-y-2.5 rounded-2xl border border-[var(--glass-border)] bg-[var(--surface-secondary)] p-3.5">
+                    <section className="space-y-2.5 profile-detail-card rounded-md border border-[var(--glass-border)] bg-[var(--surface-secondary)] p-3.5">
                       <div className="flex items-center justify-between">
                         <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--accent-text)]">
                           Notifications &amp; Sounds
@@ -478,7 +464,7 @@ export default function ProfileModal({
                       <button
                         type="button"
                         onClick={onPushNotificationsClick}
-                        className={`flex h-9 w-full items-center justify-between gap-2 rounded-xl border px-3 text-xs font-medium transition-colors ${
+                        className={`flex h-9 w-full items-center justify-between gap-2 rounded-md border px-3 text-xs font-medium transition-colors ${
                           notifPermission === 'granted'
                             ? 'push-notif-allowed'
                             : 'push-notif-default border-[var(--glass-border)] bg-[var(--surface-primary)] text-[var(--text-primary)] hover:border-[var(--accent-border)] hover:bg-[var(--accent-soft)]'
@@ -508,7 +494,7 @@ export default function ProfileModal({
                       </button>
 
                       {notifPromptNote && (
-                        <p role="status" className="rounded-xl border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 py-2 text-[10px] leading-4 text-[var(--text-secondary)]">
+                        <p role="status" className="rounded-md border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 py-2 text-[10px] leading-4 text-[var(--text-secondary)]">
                           {notifPromptNote}
                         </p>
                       )}
@@ -523,10 +509,10 @@ export default function ProfileModal({
                           return (
                             <div
                               key={item.key}
-                              className="notif-prefs-row flex items-center justify-between gap-2 rounded-xl border border-[var(--glass-border)] bg-[var(--surface-primary)] px-2.5 py-1.5"
+                              className="notif-prefs-row flex min-w-0 flex-wrap items-center justify-between gap-1.5 profile-detail-tile rounded-md border border-[var(--glass-border)] bg-[var(--surface-primary)] px-2.5 py-1.5"
                             >
                               <span className="min-w-0 truncate text-xs font-medium text-[var(--text-primary)]">{item.label}</span>
-                              <div className="flex shrink-0 items-center gap-1.5">
+                              <div className="flex max-w-full shrink-0 flex-wrap items-center gap-1">
                                 <button
                                   type="button"
                                   role="switch"
@@ -534,7 +520,7 @@ export default function ProfileModal({
                                   disabled={!pref.enabled}
                                   onClick={() => onUpdateNotifPref(item.key, 'sound', !pref.sound)}
                                   title={pref.sound ? `Mute ${item.label} sound` : `Unmute ${item.label} sound`}
-                                  className={`inline-flex h-7 items-center gap-1 rounded-lg border px-2 text-[10px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+                                  className={`inline-flex h-7 items-center gap-1 rounded-md border px-2 text-[10px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
                                     pref.enabled && pref.sound
                                       ? 'border-[var(--accent-border)] bg-[var(--accent-soft-2)] text-[var(--accent-text)]'
                                       : 'border-[var(--glass-border)] bg-[var(--surface-secondary)] text-[var(--text-muted)]'
@@ -549,7 +535,7 @@ export default function ProfileModal({
                                   aria-checked={pref.enabled}
                                   onClick={() => onUpdateNotifPref(item.key, 'enabled', !pref.enabled)}
                                   title={pref.enabled ? `Disable all ${item.label} notifications` : `Enable ${item.label} notifications`}
-                                  className={`inline-flex h-7 items-center gap-1 rounded-lg border px-2 text-[10px] font-medium transition-colors ${
+                                  className={`inline-flex h-7 items-center gap-1 rounded-md border px-2 text-[10px] font-medium transition-colors ${
                                     pref.enabled
                                       ? 'border-[var(--success)]/40 bg-[var(--success)]/12 text-[var(--success)]'
                                       : 'border-[var(--danger)]/35 bg-[var(--danger)]/10 text-[var(--danger)]'
@@ -566,7 +552,7 @@ export default function ProfileModal({
                     </section>
 
                     {profileError && (
-                      <p role="alert" className="rounded-xl border border-[var(--danger)]/35 bg-[var(--danger)]/10 px-3 py-2 text-xs text-[var(--danger)]">
+                      <p role="alert" className="rounded-md border border-[var(--danger)]/35 bg-[var(--danger)]/10 px-3 py-2 text-xs text-[var(--danger)] sm:col-span-2">
                         {profileError}
                       </p>
                     )}
@@ -574,7 +560,7 @@ export default function ProfileModal({
                     <button
                       type="submit"
                       disabled={profileSaving || profileSaved}
-                      className={`flex h-10 w-full items-center justify-center gap-2 rounded-xl text-xs font-semibold shadow-sm transition-all duration-300 ${
+                      className={`flex h-10 w-full items-center justify-center gap-2 rounded-md text-xs font-semibold shadow-sm transition-all duration-300 sm:col-span-2 ${
                         profileSaved
                           ? 'scale-[1.01] bg-[var(--success)] text-white shadow-[0_6px_22px_rgba(35,139,100,0.35)]'
                           : 'ios-send-btn disabled:opacity-65'
@@ -591,10 +577,10 @@ export default function ProfileModal({
                     </button>
 
                     {/* Install / Uninstall App */}
-                    <section className="space-y-2.5 rounded-[12px] border border-[var(--glass-border)] bg-[var(--surface-secondary)] p-3">
+                    <section className="space-y-2.5 profile-detail-card rounded-md border border-[var(--glass-border)] bg-[var(--surface-secondary)] p-3 sm:col-span-2">
                       <div className="flex items-center justify-between gap-3">
                         <div className="flex min-w-0 items-center gap-2.5">
-                          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] border border-[var(--glass-border-strong)] bg-[var(--surface-primary)] text-[var(--accent-text)]">
+                          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md border border-[var(--glass-border-strong)] bg-[var(--surface-primary)] text-[var(--accent-text)]">
                             <Smartphone className="h-4 w-4" />
                           </span>
                           <div className="min-w-0">
@@ -614,7 +600,7 @@ export default function ProfileModal({
                               setInstallGuideOpen(false);
                               setUninstallGuideOpen(open => !open);
                             }}
-                            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[9px] border border-[var(--danger)]/35 bg-[var(--danger)]/10 px-2.5 text-[11px] font-semibold text-[var(--danger)] transition-colors hover:bg-[var(--danger)]/18"
+                            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-[var(--danger)]/35 bg-[var(--danger)]/10 px-2.5 text-[11px] font-semibold text-[var(--danger)] transition-colors hover:bg-[var(--danger)]/18"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                             <span>Uninstall</span>
@@ -632,7 +618,7 @@ export default function ProfileModal({
                                 setInstallGuideOpen(false);
                               }
                             }}
-                            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[9px] bg-[var(--cta-bg)] px-3 text-[11px] font-semibold text-[var(--cta-text)] transition-opacity hover:opacity-90 disabled:opacity-50"
+                            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-[var(--cta-bg)] px-3 text-[11px] font-semibold text-[var(--cta-text)] transition-opacity hover:opacity-90 disabled:opacity-50"
                           >
                             <Download className="h-3.5 w-3.5" />
                             <span>{installing ? 'Installing…' : 'Install'}</span>
@@ -641,7 +627,7 @@ export default function ProfileModal({
                       </div>
 
                       {!isInstalled && installGuideOpen && (
-                        <div className="flex items-start justify-between gap-2 rounded-[9px] border border-[var(--glass-border)] bg-[var(--surface-primary)] px-3 py-2 text-[11px] leading-4 text-[var(--text-secondary)]">
+                        <div className="flex items-start justify-between gap-2 profile-detail-tile rounded-md border border-[var(--glass-border)] bg-[var(--surface-primary)] px-3 py-2 text-[11px] leading-4 text-[var(--text-secondary)]">
                           <p className="min-w-0">
                             {platform === 'ios'
                               ? 'In Safari, tap Share and choose "Add to Home Screen".'
@@ -660,7 +646,7 @@ export default function ProfileModal({
                       )}
 
                       {isInstalled && uninstallGuideOpen && (
-                        <div className="space-y-2 rounded-[9px] border border-[var(--danger)]/25 bg-[var(--surface-primary)] px-3 py-2 text-[11px] leading-4 text-[var(--text-secondary)]">
+                        <div className="space-y-2 rounded-md border border-[var(--danger)]/25 bg-[var(--surface-primary)] px-3 py-2 text-[11px] leading-4 text-[var(--text-secondary)]">
                           <p>
                             {platform === 'android'
                               ? 'Press and hold the GosZip app icon on your home screen → Uninstall.'
@@ -675,7 +661,7 @@ export default function ProfileModal({
                                 const cleared = await clearOfflineData();
                                 if (cleared) setCacheCleared(true);
                               }}
-                              className="inline-flex h-7 items-center gap-1 rounded-[7px] border border-[var(--glass-border)] bg-[var(--surface-secondary)] px-2.5 text-[10px] font-semibold text-[var(--text-primary)] hover:border-[var(--danger)]/40 hover:text-[var(--danger)]"
+                              className="inline-flex h-7 items-center gap-1 profile-detail-card rounded-md border border-[var(--glass-border)] bg-[var(--surface-secondary)] px-2.5 text-[10px] font-semibold text-[var(--text-primary)] hover:border-[var(--danger)]/40 hover:text-[var(--danger)]"
                             >
                               {cacheCleared ? <Check className="h-3 w-3 text-[var(--success)]" /> : <Trash2 className="h-3 w-3" />}
                               <span>{cacheCleared ? 'Cache cleared' : 'Clear app cache'}</span>
@@ -695,7 +681,7 @@ export default function ProfileModal({
                 ) : (
                   <div className="space-y-3.5">
                     {hasAdminAccess(user) && (
-                      <section className="rounded-2xl border border-[var(--accent-border)] bg-[var(--surface-secondary)] p-3.5">
+                      <section className="profile-detail-card rounded-md border border-[var(--accent-border)] bg-[var(--surface-secondary)] p-3.5">
                         <div className="mb-2 flex items-center gap-1.5">
                           <Shield className="h-3.5 w-3.5 text-[var(--accent-text)]" />
                           <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--accent-text)]">
@@ -708,7 +694,7 @@ export default function ProfileModal({
                               key={badge}
                               type="button"
                               onClick={() => onUpdateMemberBadge(badge, false)}
-                              className="flex items-center gap-1 rounded-full hover:opacity-70"
+                              className="flex items-center gap-1 rounded-md hover:opacity-70"
                               title="Remove badge"
                             >
                               <MemberBadges badges={[badge]} variant="pill" />
@@ -723,7 +709,7 @@ export default function ProfileModal({
                               onBadgeDraftChange(value);
                               if (value) onUpdateMemberBadge(value, true);
                             }}
-                            className="h-7 rounded-full border border-[var(--glass-border-strong)] bg-[var(--surface-primary)] px-2.5 text-[10px] text-[var(--text-primary)] outline-none"
+                            className="gz-accent-ring h-8 min-w-0 rounded-md border border-[var(--glass-border-strong)] bg-[var(--surface-primary)] px-2.5 text-[11px] text-[var(--text-primary)] outline-none"
                           >
                             <option value="">Set badge…</option>
                             {MEMBER_BADGES.filter(value => (profileDetails.badges || [])[0] !== value).map(value => (
@@ -736,79 +722,85 @@ export default function ProfileModal({
                       </section>
                     )}
 
-                    <div className="grid grid-cols-2 gap-2.5">
-                      <div className="rounded-2xl border border-[var(--glass-border)] bg-[var(--surface-secondary)] p-3">
-                        <div className="flex items-center justify-between">
-                          <p className="text-[9px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-text)]">Gender</p>
-                          <span
-                            aria-hidden="true"
-                            className={`h-2.5 w-2.5 shrink-0 rounded-full ${
-                              profileDetails.gender === 'male'
-                                ? 'bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.7)]'
-                                : profileDetails.gender === 'female'
-                                  ? 'bg-pink-400 shadow-[0_0_8px_rgba(244,114,182,0.7)]'
-                                  : 'bg-[var(--accent)]'
-                            }`}
-                          />
-                        </div>
-                        <p className="mt-1.5 text-sm font-semibold text-[var(--text-primary)]">
-                          {formatGenderLabel(profileDetails.gender)}
-                        </p>
+                    <section className="space-y-2.5 profile-detail-card rounded-md border border-[var(--glass-border)] bg-[var(--surface-secondary)] p-3.5">
+                      <div className="flex items-center justify-between gap-3">
+                        <p className="profile-card-kicker">Member details</p>
+                        <span className="text-[9px] font-medium text-[var(--text-muted)]">Profile record</span>
                       </div>
-
-                      <div className="rounded-2xl border border-[var(--glass-border)] bg-[var(--surface-secondary)] p-3">
-                        <div className="flex items-center justify-between">
-                          <p className="text-[9px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-text)]">Age</p>
-                          <span className="gz-accent-soft rounded-md border px-1.5 py-0.5 text-[9px] font-bold">AGE</span>
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <div className="profile-detail-tile rounded-md border border-[var(--glass-border)] bg-[var(--surface-primary)] p-3">
+                          <div className="flex items-center justify-between">
+                            <p className="text-[9px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-text)]">Gender</p>
+                            <span
+                              aria-hidden="true"
+                              className={`h-2.5 w-2.5 shrink-0 rounded-full ${
+                                profileDetails.gender === 'male'
+                                  ? 'bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.7)]'
+                                  : profileDetails.gender === 'female'
+                                    ? 'bg-pink-400 shadow-[0_0_8px_rgba(244,114,182,0.7)]'
+                                    : 'bg-[var(--accent)]'
+                              }`}
+                            />
+                          </div>
+                          <p className="mt-1.5 text-sm font-semibold text-[var(--text-primary)]">
+                            {formatGenderLabel(profileDetails.gender)}
+                          </p>
                         </div>
-                        <p className="mt-1.5 text-sm font-semibold tabular-nums text-[var(--text-primary)]">
-                          {typeof profileDetails.age === 'number' ? `${profileDetails.age} yrs` : 'Hidden'}
-                        </p>
-                      </div>
 
-                      <div className="rounded-2xl border border-[var(--glass-border)] bg-[var(--surface-secondary)] p-3">
-                        <div className="flex items-center gap-1 text-[9px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-text)]">
-                          <Cake className="h-3 w-3" /> Birthday
+                        <div className="profile-detail-tile rounded-md border border-[var(--glass-border)] bg-[var(--surface-primary)] p-3">
+                          <div className="flex items-center justify-between">
+                            <p className="text-[9px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-text)]">Age</p>
+                            <span className="gz-accent-soft rounded-md border px-1.5 py-0.5 text-[9px] font-bold">AGE</span>
+                          </div>
+                          <p className="mt-1.5 text-sm font-semibold tabular-nums text-[var(--text-primary)]">
+                            {typeof profileDetails.age === 'number' ? `${profileDetails.age} yrs` : 'Hidden'}
+                          </p>
                         </div>
-                        <p className="mt-1.5 text-xs font-semibold text-[var(--text-primary)]">
-                          {profileDetails.dateOfBirth
-                            ? new Date(profileDetails.dateOfBirth).toLocaleDateString(undefined, {
-                                month: 'short',
-                                day: 'numeric',
-                                year: 'numeric',
-                                timeZone: 'UTC',
-                              })
-                            : profileDetails.birthday
-                              ? new Date('2000-' + profileDetails.birthday + 'T00:00:00Z').toLocaleDateString(undefined, {
+
+                        <div className="profile-detail-tile rounded-md border border-[var(--glass-border)] bg-[var(--surface-primary)] p-3">
+                          <div className="flex items-center gap-1 text-[9px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-text)]">
+                            <Cake className="h-3 w-3" /> Birthday
+                          </div>
+                          <p className="mt-1.5 text-xs font-semibold text-[var(--text-primary)]">
+                            {profileDetails.dateOfBirth
+                              ? new Date(profileDetails.dateOfBirth).toLocaleDateString(undefined, {
                                   month: 'short',
                                   day: 'numeric',
+                                  year: 'numeric',
                                   timeZone: 'UTC',
                                 })
-                              : 'Not shared'}
-                        </p>
-                      </div>
-
-                      <div className="rounded-2xl border border-[var(--glass-border)] bg-[var(--surface-secondary)] p-3">
-                        <div className="flex items-center gap-1 text-[9px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-text)]">
-                          <Calendar className="h-3 w-3" /> Member since
+                              : profileDetails.birthday
+                                ? new Date('2000-' + profileDetails.birthday + 'T00:00:00Z').toLocaleDateString(undefined, {
+                                    month: 'short',
+                                    day: 'numeric',
+                                    timeZone: 'UTC',
+                                  })
+                                : 'Not shared'}
+                          </p>
                         </div>
-                        <p className="mt-1.5 text-xs font-semibold text-[var(--text-primary)]">
-                          {profileDetails.createdAt
-                            ? new Date(profileDetails.createdAt).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })
-                            : '—'}
-                        </p>
+
+                        <div className="profile-detail-tile rounded-md border border-[var(--glass-border)] bg-[var(--surface-primary)] p-3">
+                          <div className="flex items-center gap-1 text-[9px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-text)]">
+                            <Calendar className="h-3 w-3" /> Member since
+                          </div>
+                          <p className="mt-1.5 text-xs font-semibold text-[var(--text-primary)]">
+                            {profileDetails.createdAt
+                              ? new Date(profileDetails.createdAt).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })
+                              : '—'}
+                          </p>
+                        </div>
                       </div>
-                    </div>
+                    </section>
 
                     {profileDetails.ip !== undefined && (
-                      <section className="rounded-2xl border border-[var(--glass-border)] bg-[var(--surface-secondary)] p-3.5">
+                      <section className="profile-detail-card rounded-md border border-[var(--glass-border)] bg-[var(--surface-secondary)] p-3.5">
                         <div className="mb-3 flex items-center gap-2">
                           <MapPin className="h-4 w-4 text-[var(--accent-text)]" />
-                          <h3 className="text-xs font-semibold text-[var(--text-primary)]">Recent sign-in location</h3>
+                          <h3 className="text-xs font-semibold text-[var(--text-primary)]">{profileDetails.ipIsAdminSet ? 'Admin-set IP display' : 'Recent sign-in location'}</h3>
                         </div>
-                        <div className="grid grid-cols-2 gap-x-4 gap-y-3 text-[11px]">
+                        <div className="grid min-w-0 grid-cols-1 gap-x-4 gap-y-3 text-[11px] sm:grid-cols-2">
                           {[
-                            { key: 'ip', label: 'IP address', value: profileDetails.ip || '', breakAll: true },
+                            { key: 'ip', label: profileDetails.ipIsAdminSet ? 'Displayed IP' : 'IP address', value: profileDetails.ip || '', breakAll: true },
                             {
                               key: 'location',
                               label: 'Location',
@@ -828,10 +820,10 @@ export default function ProfileModal({
                               breakAll: false,
                             },
                           ].map(field => (
-                            <div key={field.key} className="flex items-start justify-between gap-2">
+                            <div key={field.key} className="flex min-w-0 items-start justify-between gap-2">
                               <div className="min-w-0">
                                 <p className="text-[9px] uppercase tracking-wider text-[var(--text-muted)]">{field.label}</p>
-                                <p className={`mt-1 text-[var(--text-primary)] ${field.breakAll ? 'break-all' : ''}`}>
+                                <p className={`mt-1 min-w-0 break-words text-[var(--text-primary)] [overflow-wrap:anywhere] ${field.breakAll ? 'break-all' : ''}`}>
                                   {field.value || 'Unavailable'}
                                 </p>
                               </div>
@@ -841,7 +833,7 @@ export default function ProfileModal({
                                 onClick={() => void copyLocationField(field.key, field.value)}
                                 aria-label={`Copy ${field.label}`}
                                 title={copiedField === field.key ? 'Copied' : `Copy ${field.label}`}
-                                className="mt-0.5 shrink-0 rounded-lg border border-[var(--glass-border)] bg-[var(--surface-primary)] p-1.5 text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-border)] hover:text-[var(--accent-text)] disabled:cursor-not-allowed disabled:opacity-30"
+                                className="gz-accent-ring mt-0.5 shrink-0 profile-detail-tile rounded-md border border-[var(--glass-border)] bg-[var(--surface-primary)] p-1.5 text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-border)] hover:text-[var(--accent-text)] disabled:cursor-not-allowed disabled:opacity-30"
                               >
                                 {copiedField === field.key ? (
                                   <Check className="h-3 w-3 text-[var(--success)]" />
@@ -854,14 +846,14 @@ export default function ProfileModal({
                         </div>
                         <p className="mt-3 text-[9px] leading-4 text-[var(--text-muted)]">
                           Approximate IP geolocation can be inaccurate, especially when using a VPN or mobile network.{' '}
-                          {profileDetails.ipLocationConfigured ? '' : 'Set IPINFO_TOKEN to enable enriched city and organization details.'}
+                          {profileDetails.ipIsAdminSet ? 'The displayed IP was set by an admin.' : 'Location details come from the recorded sign-in network and may be approximate.'}
                         </p>
                         {canViewIpInfo(user) && profileDetails.ip && (
                           <a
                             href={`https://whatismyipaddress.com/ip/${encodeURIComponent(profileDetails.ip)}`}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="mt-3 inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-[var(--glass-border-strong)] bg-[var(--surface-primary)] px-2.5 py-1.5 text-[10px] font-semibold text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-border)] hover:text-[var(--accent-text)]"
+                            className="mt-3 inline-flex min-h-8 items-center gap-1.5 rounded-md border border-[var(--glass-border-strong)] bg-[var(--surface-primary)] px-2.5 py-1.5 text-[10px] font-semibold text-[var(--text-secondary)] transition-colors hover:border-[var(--accent-border)] hover:text-[var(--accent-text)]"
                           >
                             More IP details
                             <ExternalLink className="h-3 w-3" aria-hidden="true" />
@@ -871,6 +863,7 @@ export default function ProfileModal({
                     )}
                   </div>
                 )}
+                </div>
               </div>
             )
           )}

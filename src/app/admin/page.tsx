@@ -51,6 +51,8 @@ interface AdminUser {
   isGuest?: boolean;
   badges: string[];
   dateOfBirth?: string | null;
+  adminIpOverride?: string;
+  adminIpOverrideEnabled?: boolean;
 }
 
 interface InactiveGuest {
@@ -122,6 +124,26 @@ function timeAgo(value: string | null) {
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return `${hours}h ago`;
   return `${Math.floor(hours / 24)}d ago`;
+}
+
+function isValidIpAddress(value: string) {
+  const address = value.trim();
+  const isIpv4 = (candidate: string) => {
+    const octets = candidate.split('.');
+    return octets.length === 4 && octets.every(part => /^\d{1,3}$/.test(part) && Number(part) <= 255);
+  };
+  if (isIpv4(address)) return true;
+  if (!address || address.includes('%') || (address.match(/::/g)?.length || 0) > 1) return false;
+  let normalized = address.toLowerCase();
+  if (normalized.includes('.')) {
+    const lastColon = normalized.lastIndexOf(':');
+    if (lastColon < 0 || !isIpv4(normalized.slice(lastColon + 1))) return false;
+    normalized = `${normalized.slice(0, lastColon + 1)}0:0`;
+  }
+  const sides = normalized.split('::');
+  const groups = sides.flatMap(side => (side ? side.split(':') : []));
+  if (groups.some(group => !/^[\da-f]{1,4}$/.test(group))) return false;
+  return sides.length === 2 ? groups.length < 8 : groups.length === 8;
 }
 
 function ActivityChart({ activity }: { activity: ActivityDay[] }) {
@@ -233,10 +255,14 @@ const STATUS_BADGES: Record<AdminGameStatus, { label: string; cls: string; dot: 
 export default function AdminPage() {
   const router = useRouter();
   const [adminId, setAdminId] = useState('');
+  const [adminCanEditIp, setAdminCanEditIp] = useState(false);
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
   const [hasOpenedLiveBots, setHasOpenedLiveBots] = useState(false);
   const [liveBotsRevision, setLiveBotsRevision] = useState(0);
   const [users, setUsers] = useState<AdminUser[]>([]);
+  const [ipDrafts, setIpDrafts] = useState<Record<string, string>>({});
+  const [ipOverrideEditing, setIpOverrideEditing] = useState<Record<string, boolean>>({});
+  const [ipOverrideErrors, setIpOverrideErrors] = useState<Record<string, string>>({});
   const [inactiveGuests, setInactiveGuests] = useState<InactiveGuest[]>([]);
   const [inactiveGuestCount, setInactiveGuestCount] = useState(0);
   const [clearingGuests, setClearingGuests] = useState(false);
@@ -353,6 +379,7 @@ export default function AdminPage() {
         const data = await response.json();
         if (!response.ok || !hasAdminAccess(data.user)) throw new Error('Admin access required.');
         setAdminId(data.user.id);
+        setAdminCanEditIp(data.user.role === 'admin' || Boolean(data.user.badges?.includes('queen')));
         setChatReturnHref(nextHref);
         await loadAdminData(authToken);
       })
@@ -426,6 +453,53 @@ export default function AdminPage() {
       setError(requestError instanceof Error ? requestError.message : 'Network error.');
     } finally {
       setBusyId(null);
+    }
+  };
+
+  const updateIpDisplay = async (person: AdminUser, patch: { adminIpOverride?: string; adminIpOverrideEnabled?: boolean }) => {
+    if (!token || !adminCanEditIp || busyId === person.id) return false;
+    setBusyId(person.id);
+    setIpOverrideErrors(current => ({ ...current, [person.id]: '' }));
+    try {
+      const response = await fetch(`/api/admin/users/${person.id}`, {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(patch),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Unable to update profile IP display.');
+      if (typeof data.user?.adminIpOverride !== 'string' || typeof data.user?.adminIpOverrideEnabled !== 'boolean') {
+        throw new Error('The server did not confirm the saved IP display setting.');
+      }
+      const savedOverride = data.user.adminIpOverride;
+      const savedOverrideEnabled = data.user.adminIpOverrideEnabled;
+      setUsers(current => current.map(user => user.id === person.id ? {
+        ...user,
+        adminIpOverride: savedOverride,
+        adminIpOverrideEnabled: savedOverrideEnabled,
+      } : user));
+      return true;
+    } catch (requestError) {
+      setIpOverrideErrors(current => ({
+        ...current,
+        [person.id]: requestError instanceof Error ? requestError.message : 'Network error.',
+      }));
+      return false;
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const saveIpOverride = async (person: AdminUser) => {
+    const address = (ipDrafts[person.id] ?? person.adminIpOverride ?? '').trim();
+    if (!isValidIpAddress(address)) {
+      setIpOverrideErrors(current => ({ ...current, [person.id]: 'Enter a valid IPv4 or IPv6 address.' }));
+      return;
+    }
+    const saved = await updateIpDisplay(person, { adminIpOverride: address, adminIpOverrideEnabled: true });
+    if (saved) {
+      setIpDrafts(current => ({ ...current, [person.id]: address }));
+      setIpOverrideEditing(current => ({ ...current, [person.id]: false }));
     }
   };
 
@@ -1458,6 +1532,92 @@ export default function AdminPage() {
                         ))}
                       </select>
                     </div>
+
+                    {adminCanEditIp && (() => {
+                      const editing = Boolean(ipOverrideEditing[person.id]);
+                      const usingLiveIp = !person.adminIpOverrideEnabled && !editing;
+                      const address = ipDrafts[person.id] ?? person.adminIpOverride ?? '';
+                      const showSavedAddress = Boolean(person.adminIpOverride) && !editing && !person.adminIpOverrideEnabled;
+                      return (
+                        <div className="space-y-2.5 rounded-xl border border-[var(--glass-border)] bg-[var(--surface-primary)] p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_8px_20px_rgba(0,0,0,0.12)]">
+                          <div className="flex items-center justify-between gap-3">
+                            <div className="min-w-0">
+                              <p className="text-[11px] font-semibold text-[var(--text-primary)]">Profile IP</p>
+                              <span className={`mt-1 inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[9px] font-semibold ${usingLiveIp ? 'border-[var(--success)]/25 bg-[var(--success)]/10 text-[var(--success)]' : 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-text)]'}`}>
+                                <span className={`h-1.5 w-1.5 rounded-full ${usingLiveIp ? 'bg-[var(--success)]' : 'bg-[var(--accent)]'}`} />
+                                {editing ? 'Set custom IP' : usingLiveIp ? 'Live IP' : 'Custom IP'}
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              role="switch"
+                              aria-checked={usingLiveIp}
+                              aria-label={`${usingLiveIp ? 'Live IP is shown' : 'Custom IP is shown'} for ${person.username}`}
+                              disabled={busyId === person.id}
+                              onClick={() => {
+                                if (editing) {
+                                  setIpOverrideEditing(current => ({ ...current, [person.id]: false }));
+                                  setIpOverrideErrors(current => ({ ...current, [person.id]: '' }));
+                                } else if (person.adminIpOverrideEnabled) {
+                                  void updateIpDisplay(person, { adminIpOverrideEnabled: false });
+                                } else {
+                                  setIpDrafts(current => ({ ...current, [person.id]: person.adminIpOverride || '' }));
+                                  setIpOverrideEditing(current => ({ ...current, [person.id]: true }));
+                                }
+                              }}
+                              className={`relative h-7 w-12 shrink-0 rounded-full border p-0.5 transition-colors disabled:cursor-wait disabled:opacity-50 ${usingLiveIp ? 'border-[var(--success)]/45 bg-[var(--success)]/80' : 'border-[var(--accent-border)] bg-[var(--accent)]'}`}
+                            >
+                              <span className={`block h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${usingLiveIp ? 'translate-x-0' : 'translate-x-5'}`} />
+                            </button>
+                          </div>
+                          {showSavedAddress && (
+                            <div className="flex min-w-0 items-center justify-between gap-2 rounded-lg border border-[var(--glass-border)] bg-[var(--surface-secondary)] px-2.5 py-2">
+                              <span className="shrink-0 text-[9px] font-medium text-[var(--text-muted)]">Saved custom IP</span>
+                              <code className="min-w-0 break-all text-right font-mono text-[10px] text-[var(--text-primary)]">{person.adminIpOverride}</code>
+                            </div>
+                          )}
+                          {(editing || person.adminIpOverrideEnabled) && (
+                            <form
+                              className="space-y-2 border-t border-[var(--glass-border)] pt-2.5"
+                              onSubmit={event => {
+                                event.preventDefault();
+                                void saveIpOverride(person);
+                              }}
+                            >
+                              <p className="text-[9px] leading-4 text-[var(--text-muted)]">
+                                {editing ? 'Live IP remains active until you save.' : 'This custom IP is shown to admins and privileged profile viewers.'}
+                              </p>
+                              <div className="flex min-w-0 gap-2">
+                                <input
+                                  aria-label={`Custom IP address for ${person.username}`}
+                                  value={address}
+                                  onChange={event => {
+                                    const value = event.currentTarget.value;
+                                    setIpDrafts(current => ({ ...current, [person.id]: value }));
+                                    setIpOverrideErrors(current => ({ ...current, [person.id]: '' }));
+                                  }}
+                                  placeholder="Enter IPv4 or IPv6"
+                                  maxLength={64}
+                                  autoComplete="off"
+                                  spellCheck={false}
+                                  className="gz-accent-ring h-9 min-w-0 flex-1 rounded-md border border-[var(--glass-border)] bg-[var(--surface-secondary)] px-2.5 text-xs text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)]"
+                                />
+                                <button
+                                  type="submit"
+                                  disabled={busyId === person.id || !address.trim()}
+                                  className="h-9 shrink-0 rounded-md border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 text-[10px] font-semibold text-[var(--accent-text)] transition-colors hover:bg-[var(--accent-soft-2)] disabled:opacity-40"
+                                >
+                                  {busyId === person.id ? 'Saving…' : 'Save'}
+                                </button>
+                              </div>
+                              {ipOverrideErrors[person.id] && (
+                                <p role="alert" className="text-[10px] leading-4 text-[var(--danger)]">{ipOverrideErrors[person.id]}</p>
+                              )}
+                            </form>
+                          )}
+                        </div>
+                      );
+                    })()}
 
                     {/* Footer Actions */}
                     <div className="flex items-center justify-between gap-2">

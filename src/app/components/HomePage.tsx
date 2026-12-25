@@ -2,7 +2,7 @@
 
 import '@/app/styles/home.css';
 import Link from 'next/link';
-import { type CSSProperties, useEffect, useRef } from 'react';
+import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
   ArrowUpRight,
@@ -11,12 +11,14 @@ import {
   EyeOff,
   Gamepad2,
   Heart,
+  Image as ImageIcon,
   LockKeyhole,
   MessageCircle,
   MessageSquare,
   Mic,
   MonitorPlay,
   Paintbrush,
+  Play,
   Plus,
   Send,
   Shield,
@@ -78,6 +80,14 @@ const GAMES = [
 export default function HomePage({ onEnter, onPreload }: HomePageProps) {
   const pageRef = useRef<HTMLDivElement>(null);
   const globeRef = useRef<HTMLDivElement>(null);
+  const [navScrolled, setNavScrolled] = useState(false);
+
+  useEffect(() => {
+    const updateNav = () => setNavScrolled(window.scrollY > 28);
+    updateNav();
+    window.addEventListener('scroll', updateNav, { passive: true });
+    return () => window.removeEventListener('scroll', updateNav);
+  }, []);
 
   useEffect(() => {
     const root = pageRef.current;
@@ -119,25 +129,27 @@ export default function HomePage({ onEnter, onPreload }: HomePageProps) {
 
   return (
     <div ref={pageRef} className="goszip-home min-h-screen overflow-x-clip text-[var(--text-primary)]">
-      <header className="goszip-home-nav sticky top-0 z-30 border-b border-[var(--glass-border)]">
-        <div className="goszip-nav-inner mx-auto flex h-[68px] w-full max-w-[1680px] items-center justify-between gap-4 px-4 sm:px-7 lg:px-12 2xl:px-16">
-          <Link href="/" className="goszip-brand group relative inline-flex items-baseline py-1" aria-label="GosZip home">
-            <span className="goszip-brand-wordmark text-[26px] leading-none sm:text-[29px]">
-              Gos<span className="goszip-brand-zip">Zip</span>
-            </span>
-            <span aria-hidden="true" className="goszip-brand-underline absolute right-0 -bottom-1 left-0 h-[2px] origin-left" />
-          </Link>
+      <div className="goszip-nav-shell">
+        <header className={`goszip-home-nav z-30${navScrolled ? ' is-scrolled' : ''}`}>
+          <div className="goszip-nav-inner mx-auto flex h-[68px] w-full max-w-[1680px] items-center justify-between gap-4 px-4 sm:px-7 lg:px-12 2xl:px-16">
+            <Link href="/" className="goszip-brand group relative inline-flex items-baseline py-1" aria-label="GosZip home">
+              <span className="goszip-brand-wordmark text-[26px] leading-none sm:text-[29px]">
+                Gos<span className="goszip-brand-zip">Zip</span>
+              </span>
+              <span aria-hidden="true" className="goszip-brand-underline absolute right-0 -bottom-1 left-0 h-[2px] origin-left" />
+            </Link>
 
-          <nav aria-label="Main navigation" className="goszip-nav-links flex items-center gap-2 sm:gap-5">
-            <a href="#spaces" className="goszip-home-navlink hidden px-2 py-2 text-[12px] font-medium sm:inline-flex">What you can do</a>
-            <Link href="/live" className="goszip-home-navlink hidden px-2 py-2 text-[12px] font-medium sm:inline-flex">Live rooms</Link>
-            <ThemeToggleButton compact />
-            <button type="button" {...enterButtonProps} className="goszip-home-nav-cta">
-              Enter GosZip <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-          </nav>
-        </div>
-      </header>
+            <nav aria-label="Main navigation" className="goszip-nav-links flex items-center gap-2 sm:gap-5">
+              <a href="#spaces" className="goszip-home-navlink hidden px-2 py-2 text-[12px] font-medium sm:inline-flex">What you can do</a>
+              <Link href="/live" className="goszip-home-navlink hidden px-2 py-2 text-[12px] font-medium sm:inline-flex">Live rooms</Link>
+              <ThemeToggleButton compact />
+              <button type="button" {...enterButtonProps} className="goszip-home-nav-cta">
+                Enter GosZip <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </nav>
+          </div>
+        </header>
+      </div>
 
       <main>
         <section className="goszip-hero-stage relative">
@@ -223,9 +235,19 @@ export default function HomePage({ onEnter, onPreload }: HomePageProps) {
           </div>
           <div className="goszip-editorial-features">
             {FEATURES.slice(0, 3).map(({ number, icon: Icon, title, body }, index) => (
-              <article key={number} className="goszip-editorial-feature goszip-reveal" style={{ '--feature-index': index } as CSSProperties}>
+              <article key={number} className="goszip-editorial-feature goszip-reveal" style={{ '--reveal-order': index } as CSSProperties}>
                 <div className={`goszip-feature-art feature-art-${index + 1}`} aria-hidden="true">
-                  {index === 0 ? <div className="feature-people"><i>M</i><i>J</i><i>A</i><span>+12</span></div> : index === 1 ? <div className="feature-orbit"><span /><span /><span /></div> : <div className="feature-window"><b /><i /><i /><i /></div>}
+                  {index === 0 ? (
+                    <div className="feature-people"><i>M</i><i>J</i><i>A</i><span>+12</span></div>
+                  ) : index === 1 ? (
+                    <div className="feature-media-showcase">
+                      <div className="feature-photo-card"><ImageIcon size={17} /><span>Photo</span></div>
+                      <div className="feature-video-card"><span className="feature-video-scene" /><span className="feature-play"><Play size={15} fill="currentColor" /></span><small>Shared video</small></div>
+                      <div className="feature-audio-card"><Mic size={13} /><span className="feature-waveform">{[8, 15, 10, 19, 12, 16, 7, 13, 18, 9].map((height, bar) => <i key={bar} style={{ height }} />)}</span><small>0:12</small></div>
+                    </div>
+                  ) : (
+                    <div className="feature-window"><b /><i /><i /><i /></div>
+                  )}
                 </div>
                 <div className="goszip-editorial-feature-copy"><span className="goszip-feature-number">{number} / <Icon size={13} /></span><h3>{title}</h3><p>{body}</p></div>
               </article>
