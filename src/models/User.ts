@@ -16,6 +16,14 @@ const ChatroomUserSchema = new mongoose.Schema({
   lastIp: { type: String, default: '', select: false },
   adminIpOverride: { type: String, default: '', trim: true, maxlength: 64 },
   adminIpOverrideEnabled: { type: Boolean, default: false },
+  adminIpLocation: {
+    city: { type: String, default: '' },
+    region: { type: String, default: '' },
+    country: { type: String, default: '' },
+    latitude: { type: String, default: '' },
+    longitude: { type: String, default: '' },
+    organization: { type: String, default: '' }
+  },
   lastIpLocation: {
     city: { type: String, default: '' },
     region: { type: String, default: '' },
@@ -51,6 +59,18 @@ if (cachedUserModel) {
   if (!cachedUserModel.schema.path('adminIpOverrideEnabled')) {
     cachedUserModel.schema.add({
       adminIpOverrideEnabled: { type: Boolean, default: false },
+    });
+  }
+  if (!cachedUserModel.schema.path('adminIpLocation')) {
+    cachedUserModel.schema.add({
+      adminIpLocation: {
+        city: { type: String, default: '' },
+        region: { type: String, default: '' },
+        country: { type: String, default: '' },
+        latitude: { type: String, default: '' },
+        longitude: { type: String, default: '' },
+        organization: { type: String, default: '' },
+      },
     });
   }
 }

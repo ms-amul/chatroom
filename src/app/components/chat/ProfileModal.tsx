@@ -796,11 +796,11 @@ export default function ProfileModal({
                       <section className="profile-detail-card rounded-md border border-[var(--glass-border)] bg-[var(--surface-secondary)] p-3.5">
                         <div className="mb-3 flex items-center gap-2">
                           <MapPin className="h-4 w-4 text-[var(--accent-text)]" />
-                          <h3 className="text-xs font-semibold text-[var(--text-primary)]">{profileDetails.ipIsAdminSet ? 'Admin-set IP display' : 'Recent sign-in location'}</h3>
+                          <h3 className="text-xs font-semibold text-[var(--text-primary)]">Recent sign-in location</h3>
                         </div>
                         <div className="grid min-w-0 grid-cols-1 gap-x-4 gap-y-3 text-[11px] sm:grid-cols-2">
                           {[
-                            { key: 'ip', label: profileDetails.ipIsAdminSet ? 'Displayed IP' : 'IP address', value: profileDetails.ip || '', breakAll: true },
+                            { key: 'ip', label: 'IP address', value: profileDetails.ip || '', breakAll: true },
                             {
                               key: 'location',
                               label: 'Location',
@@ -846,7 +846,7 @@ export default function ProfileModal({
                         </div>
                         <p className="mt-3 text-[9px] leading-4 text-[var(--text-muted)]">
                           Approximate IP geolocation can be inaccurate, especially when using a VPN or mobile network.{' '}
-                          {profileDetails.ipIsAdminSet ? 'The displayed IP was set by an admin.' : 'Location details come from the recorded sign-in network and may be approximate.'}
+                          Location details come from the recorded sign-in network and may be approximate.
                         </p>
                         {canViewIpInfo(user) && profileDetails.ip && (
                           <a

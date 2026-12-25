@@ -4,6 +4,7 @@ import { getRequestUser } from '@/lib/auth';
 import { canViewIpInfo, hasAdminAccess } from '@/lib/badges';
 import { connectDB } from '@/lib/mongodb';
 import { computeAge, dateOnly } from '@/lib/profile';
+import { hasLocationDetails, lookupIpLocation, type IpLocationDetails } from '@/lib/networkInfo';
 import User from '@/models/User';
 
 export const dynamic = 'force-dynamic';
@@ -18,19 +19,30 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const canViewIp = canViewIpInfo(current);
     const person = await User.findById(id).select(
       'username role profileImage gender status badges dateOfBirth createdAt' +
-        (canViewIp ? ' adminIpOverride adminIpOverrideEnabled lastIpLocation +lastIp' : '')
+        (canViewIp ? ' adminIpOverride adminIpOverrideEnabled adminIpLocation lastIpLocation +lastIp' : '')
     );
     if (!person) return NextResponse.json({ error: 'User not found.' }, { status: 404 });
     const isSelf = person._id.toString() === current._id.toString();
     const dob = dateOnly(person.dateOfBirth);
     const hasAdminIpOverride = Boolean(person.adminIpOverrideEnabled && person.adminIpOverride);
-    const privateNetwork = canViewIp
-      ? {
-          ip: hasAdminIpOverride ? person.adminIpOverride : person.get('lastIp') || '',
-          ipIsAdminSet: hasAdminIpOverride,
-          location: person.get('lastIpLocation') || {},
+    let privateNetwork: Record<string, unknown> = {};
+    if (canViewIp) {
+      const effectiveIp = (hasAdminIpOverride ? person.adminIpOverride : person.get('lastIp')) || '';
+      let resolvedLocation: Partial<IpLocationDetails> = hasAdminIpOverride
+        ? (person.get('adminIpLocation') as Partial<IpLocationDetails> | undefined) || {}
+        : (person.get('lastIpLocation') as Partial<IpLocationDetails> | undefined) || {};
+      if (hasAdminIpOverride && !hasLocationDetails(resolvedLocation)) {
+        const lookedUp = await lookupIpLocation(effectiveIp);
+        if (lookedUp) {
+          resolvedLocation = lookedUp;
+          await User.collection.updateOne({ _id: person._id }, { $set: { adminIpLocation: lookedUp } });
         }
-      : {};
+      }
+      privateNetwork = {
+        ip: effectiveIp,
+        location: resolvedLocation,
+      };
+    }
     return NextResponse.json({
       success: true,
       profile: {
