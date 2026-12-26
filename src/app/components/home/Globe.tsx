@@ -115,7 +115,7 @@ export function Globe({ globeConfig, data }: WorldProps) {
       .hexPolygonColor(() => globeConfig.polygonColor ?? "rgba(255,255,255,0.7)");
 
     globe
-      .arcsData(data)
+      .arcsData(data.slice(0, 2))
       .arcStartLat((d) => (d as { startLat: number }).startLat * 1)
       .arcStartLng((d) => (d as { startLng: number }).startLng * 1)
       .arcEndLat((d) => (d as { endLat: number }).endLat * 1)
@@ -124,11 +124,11 @@ export function Globe({ globeConfig, data }: WorldProps) {
       .arcAltitude((e) => {
         return (e as { arcAlt: number }).arcAlt * 1;
       })
-      .arcStroke(() => 0.3)
-      .arcDashLength(globeConfig.arcLength ?? 0.9)
-      .arcDashInitialGap((e) => (e as { order: number }).order * 1)
-      .arcDashGap(15)
-      .arcDashAnimateTime(() => globeConfig.arcTime ?? 2000);
+      .arcStroke(() => 0.45)
+      .arcDashLength(globeConfig.arcLength ?? 0.92)
+      .arcDashInitialGap((e) => ((e as { order: number }).order % 2) * 0.45)
+      .arcDashGap(10)
+      .arcDashAnimateTime(() => globeConfig.arcTime ?? 900);
 
     globe
       .pointsData([])
@@ -147,25 +147,34 @@ export function Globe({ globeConfig, data }: WorldProps) {
   }, [data, globeConfig.arcLength, globeConfig.arcTime, globeConfig.atmosphereAltitude, globeConfig.atmosphereColor, globeConfig.maxRings, globeConfig.polygonColor, globeConfig.rings, globeConfig.showAtmosphere, globeData]);
 
   useEffect(() => {
-    if (!globeRef.current || !globeData) return;
+    if (!globeRef.current || !globeData || data.length === 0) return;
 
+    let cursor = 0;
+    const stepMs = Math.max(850, globeConfig.arcTime ?? 900);
     const interval = setInterval(() => {
       if (!globeRef.current || !globeData) return;
+      const activeArcs =
+        data.length <= 2
+          ? data
+          : [data[cursor % data.length], data[(cursor + 1) % data.length]];
+      cursor = (cursor + 2) % data.length;
+
+      globeRef.current.arcsData(activeArcs);
+
       const ringIndexes = genRandomNumbers(
         0,
-        data.length,
-        Math.floor((data.length * 4) / 5)
+        globeData.length,
+        Math.min(4, globeData.length)
       );
-
       globeRef.current.ringsData(
         globeData.filter((_, index) => ringIndexes.includes(index))
       );
-    }, 2000);
+    }, stepMs);
 
     return () => {
       clearInterval(interval);
     };
-  }, [data.length, globeData]);
+  }, [data, globeConfig.arcTime, globeData]);
 
   return (
     <>

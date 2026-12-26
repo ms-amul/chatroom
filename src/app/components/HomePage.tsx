@@ -102,10 +102,103 @@ export default function HomePage({ onEnter, onPreload }: HomePageProps) {
   }, []);
 
   useEffect(() => {
-    const updateNav = () => setNavScrolled(window.scrollY > 28);
-    updateNav();
-    window.addEventListener('scroll', updateNav, { passive: true });
-    return () => window.removeEventListener('scroll', updateNav);
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const root = pageRef.current;
+    const ace = root?.querySelector<HTMLElement>('.goszip-scroll-ace') || null;
+    let rafId = 0;
+
+    const waypoints = [
+      { p: 0.0, x: 38, y: 12, rot: -45, s: 0.65, op: 0 },
+      { p: 0.08, x: 34, y: 24, rot: 18, s: 1.0, op: 0.96 },
+      { p: 0.21, x: 30, y: 34, rot: -10, s: 1.02, op: 0.98 }, // Settles on Platform card
+      { p: 0.32, x: 4, y: 26, rot: 180, s: 0.94, op: 0.96 }, // Mid-flight spin
+      { p: 0.43, x: -28, y: 36, rot: 370, s: 1.02, op: 0.98 }, // Settles on Privacy Retention card
+      { p: 0.53, x: 2, y: 28, rot: 540, s: 0.94, op: 0.96 }, // Mid-flight spin
+      { p: 0.64, x: 29, y: 40, rot: 710, s: 1.04, op: 0.98 }, // Settles on Live Arena / Game Night
+      { p: 0.72, x: 0, y: 30, rot: 880, s: 0.95, op: 0.96 }, // Mid-flight spin
+      { p: 0.82, x: -26, y: 38, rot: 1094, s: 1.04, op: 0.98 }, // Settles on Games grid
+      { p: 0.94, x: 20, y: 62, rot: 1446, s: 0.96, op: 0.94 }, // Settles seamlessly at Footer
+      { p: 1.0, x: 22, y: 68, rot: 1448, s: 0.94, op: 0.9 },
+    ];
+
+    const smoothstep = (t: number) => t * t * (3 - 2 * t);
+    let targetP = 0;
+    let currentP = 0;
+    let initialized = false;
+
+    const applyAceAtProgress = (p: number) => {
+      if (!ace) return;
+      let a = waypoints[0];
+      let b = waypoints[waypoints.length - 1];
+      for (let i = 0; i < waypoints.length - 1; i += 1) {
+        if (p >= waypoints[i].p && p <= waypoints[i + 1].p) {
+          a = waypoints[i];
+          b = waypoints[i + 1];
+          break;
+        }
+      }
+      const span = Math.max(0.0001, b.p - a.p);
+      const t = smoothstep(Math.min(1, Math.max(0, (p - a.p) / span)));
+      const xVw = a.x + (b.x - a.x) * t;
+      const yVh = a.y + (b.y - a.y) * t;
+      const rotDeg = a.rot + (b.rot - a.rot) * t;
+      const scale = a.s + (b.s - a.s) * t;
+      const opacity = a.op + (b.op - a.op) * t;
+      const tiltY = Math.sin(p * Math.PI * 6) * 18;
+      const tiltX = Math.cos(p * Math.PI * 5) * 10;
+
+      ace.style.setProperty('--ace-x', `${xVw.toFixed(2)}vw`);
+      ace.style.setProperty('--ace-y', `${yVh.toFixed(2)}vh`);
+      ace.style.setProperty('--ace-rot', `${rotDeg.toFixed(1)}deg`);
+      ace.style.setProperty('--ace-tilty', `${tiltY.toFixed(1)}deg`);
+      ace.style.setProperty('--ace-tiltx', `${tiltX.toFixed(1)}deg`);
+      ace.style.setProperty('--ace-s', `${scale.toFixed(3)}`);
+      ace.style.setProperty('--ace-opacity', `${opacity.toFixed(3)}`);
+    };
+
+    const tick = () => {
+      rafId = 0;
+      if (reducedMotion) {
+        ace?.style.setProperty('--ace-opacity', '0');
+        return;
+      }
+      // Silky-smooth exponential damping so the Ace card glides unhurriedly
+      currentP += (targetP - currentP) * 0.068;
+      if (Math.abs(targetP - currentP) < 0.0004) {
+        currentP = targetP;
+      }
+      applyAceAtProgress(currentP);
+      if (currentP !== targetP) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    const syncScroll = () => {
+      const scrollY = window.scrollY;
+      setNavScrolled(scrollY > 28);
+      const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      targetP = Math.min(1, Math.max(0, scrollY / maxScroll));
+      if (!initialized) {
+        initialized = true;
+        currentP = targetP;
+        applyAceAtProgress(currentP);
+        return;
+      }
+      if (!rafId) rafId = window.requestAnimationFrame(tick);
+    };
+
+    const onScroll = () => {
+      syncScroll();
+    };
+
+    syncScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    };
   }, []);
 
   useEffect(() => {
@@ -130,6 +223,104 @@ export default function HomePage({ onEnter, onPreload }: HomePageProps) {
   }, []);
 
   useEffect(() => {
+    const root = pageRef.current;
+    if (!root || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const sections = Array.from(root.querySelectorAll<HTMLElement>('.goszip-vortex-section'));
+    if (sections.length === 0) return;
+
+    const spacesSection = root.querySelector<HTMLElement>('#spaces');
+    const spaceCards = spacesSection ? Array.from(spacesSection.querySelectorAll<HTMLElement>('.goszip-editorial-feature')) : [];
+    const gamesSection = root.querySelector<HTMLElement>('#games');
+    const gameCards = gamesSection ? Array.from(gamesSection.querySelectorAll<HTMLElement>('.goszip-game-card')) : [];
+
+    const visibleSet = new Set<HTMLElement>();
+    const vortexState = new WeakMap<HTMLElement, { p: number; sign: number }>();
+    const cardState = new WeakMap<HTMLElement, number>();
+    let rafId = 0;
+
+    const updateCardSequence = (section: HTMLElement | null, cards: HTMLElement[], vh: number): boolean => {
+      if (!section || cards.length === 0 || !visibleSet.has(section)) return false;
+      const rect = section.getBoundingClientRect();
+      const span = Math.max(1, rect.height + vh * 0.45);
+      const raw = (vh * 0.78 - rect.top) / span;
+      const progress = Math.max(0, Math.min(1, raw));
+      const activePos = progress * (cards.length - 1);
+      let moving = false;
+      cards.forEach((card, index) => {
+        const dist = Math.abs(activePos - index);
+        const targetFocus = Math.max(0, 1 - dist * 1.15);
+        const prev = cardState.get(card) ?? targetFocus;
+        const next = Math.abs(targetFocus - prev) < 0.002 ? targetFocus : prev + (targetFocus - prev) * 0.09;
+        if (next !== targetFocus) moving = true;
+        cardState.set(card, next);
+        card.style.setProperty('--card-focus', next.toFixed(3));
+        card.dataset.focused = next > 0.55 ? 'true' : 'false';
+      });
+      return moving;
+    };
+
+    const updateVortex = () => {
+      rafId = 0;
+      const vh = window.innerHeight || 800;
+      let needsAnotherFrame = false;
+      for (const section of visibleSet) {
+        const rect = section.getBoundingClientRect();
+        const centerDist = (rect.top + rect.height * 0.5 - vh * 0.5) / (vh * 0.85);
+        const clamped = Math.max(-1, Math.min(1, centerDist));
+        const absP = Math.abs(clamped);
+        const targetP = absP <= 0.28 ? 0 : Math.min(1, (absP - 0.28) / 0.72);
+        const targetSign = clamped >= 0 ? 1 : -1;
+        const prev = vortexState.get(section) ?? { p: targetP, sign: targetSign };
+        const nextP = Math.abs(targetP - prev.p) < 0.002 ? targetP : prev.p + (targetP - prev.p) * 0.085;
+        if (nextP !== targetP) needsAnotherFrame = true;
+        vortexState.set(section, { p: nextP, sign: targetSign });
+        section.style.setProperty('--vortex-p', nextP.toFixed(3));
+        section.style.setProperty('--vortex-sign', String(targetSign));
+      }
+      if (updateCardSequence(spacesSection, spaceCards, vh)) needsAnotherFrame = true;
+      if (updateCardSequence(gamesSection, gameCards, vh)) needsAnotherFrame = true;
+      if (needsAnotherFrame) {
+        rafId = window.requestAnimationFrame(updateVortex);
+      }
+    };
+
+    const schedule = () => {
+      if (!rafId) rafId = window.requestAnimationFrame(updateVortex);
+    };
+
+    const io =
+      'IntersectionObserver' in window
+        ? new IntersectionObserver(
+            entries => {
+              for (const entry of entries) {
+                const el = entry.target as HTMLElement;
+                if (entry.isIntersecting) visibleSet.add(el);
+                else visibleSet.delete(el);
+              }
+              schedule();
+            },
+            { rootMargin: '120px 0px 120px 0px', threshold: 0 }
+          )
+        : null;
+
+    sections.forEach(section => {
+      if (io) io.observe(section);
+      else visibleSet.add(section);
+    });
+
+    updateVortex();
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule, { passive: true });
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      io?.disconnect();
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
+    };
+  }, []);
+
+  useEffect(() => {
     const globe = globeRef.current;
     if (!globe || !('IntersectionObserver' in window)) return;
     const observer = new IntersectionObserver(([entry]) => {
@@ -148,6 +339,21 @@ export default function HomePage({ onEnter, onPreload }: HomePageProps) {
 
   return (
     <div ref={pageRef} className="goszip-home min-h-screen overflow-x-clip text-[var(--text-primary)]">
+      <div className="goszip-scroll-ace" aria-hidden="true">
+        <div className="goszip-scroll-ace-aura" />
+        <div className="goszip-scroll-ace-paper">
+          <div className="goszip-scroll-ace-card">
+            <span className="ace-foil-frame" />
+            <span className="ace-corner top">A<b>♠</b></span>
+            <span className="ace-center">♠</span>
+            <span className="ace-corner bottom">A<b>♠</b></span>
+            <i className="ace-spark s1" />
+            <i className="ace-spark s2" />
+            <i className="ace-spark s3" />
+            <i className="ace-spark s4" />
+          </div>
+        </div>
+      </div>
       <div className="goszip-nav-shell">
         <header className={`goszip-home-nav z-30${navScrolled ? ' is-scrolled' : ''}`}>
           <div className="goszip-nav-inner mx-auto flex h-[68px] w-full max-w-[1680px] items-center justify-between gap-4 px-4 sm:px-7 lg:px-12 2xl:px-16">
@@ -247,7 +453,7 @@ export default function HomePage({ onEnter, onPreload }: HomePageProps) {
           </a>
         </section>
 
-        <section id="spaces" className="goszip-section mx-auto w-full max-w-[1680px] px-4 py-20 sm:px-7 sm:py-24 lg:px-12 lg:py-28 2xl:px-16">
+        <section id="spaces" className="goszip-vortex-section goszip-section mx-auto w-full max-w-[1680px] px-4 py-20 sm:px-7 sm:py-24 lg:px-12 lg:py-28 2xl:px-16" style={{ '--vortex-dir': 1 } as CSSProperties}>
           <div className="goszip-platform-heading goszip-reveal">
             <p className="goszip-section-kicker">[ THE PLATFORM ]</p>
             <h2 className="goszip-display-heading">Everything you need<br /><span>to be together.</span></h2>
@@ -274,7 +480,7 @@ export default function HomePage({ onEnter, onPreload }: HomePageProps) {
           </div>
         </section>
 
-        <section id="privacy" className="goszip-privacy-section relative overflow-hidden">
+        <section id="privacy" className="goszip-vortex-section goszip-privacy-section relative overflow-hidden" style={{ '--vortex-dir': -1 } as CSSProperties}>
           <div className="goszip-privacy-glow" aria-hidden="true" />
           <div className="relative mx-auto grid w-full max-w-[1680px] items-center gap-12 px-4 py-20 sm:px-7 sm:py-24 lg:grid-cols-2 lg:gap-20 lg:px-12 lg:py-28 2xl:px-16">
             <div className="goszip-reveal">
@@ -317,7 +523,7 @@ export default function HomePage({ onEnter, onPreload }: HomePageProps) {
           </div>
         </section>
 
-        <section id="live" className="mx-auto w-full max-w-[1680px] px-4 py-20 sm:px-7 sm:py-24 lg:px-12 lg:py-28 2xl:px-16">
+        <section id="live" className="goszip-vortex-section mx-auto w-full max-w-[1680px] px-4 py-20 sm:px-7 sm:py-24 lg:px-12 lg:py-28 2xl:px-16" style={{ '--vortex-dir': 1 } as CSSProperties}>
           <div className="goszip-live-panel goszip-reveal">
             <div className="goszip-live-panel-glow" aria-hidden="true" />
             <div className="goszip-live-panel-copy">
@@ -335,14 +541,49 @@ export default function HomePage({ onEnter, onPreload }: HomePageProps) {
             </div>
             <div className="goszip-live-collage" aria-label="Live Arena includes watch parties, whiteboards, voice and video rooms, and multiplayer games">
               <div className="goszip-live-tile tile-watch"><span className="goszip-live-tile-icon"><MonitorPlay className="h-4 w-4" /></span><span><b>Watch together</b><small>Same moment, same room</small></span><span className="goszip-tile-live"><i /> LIVE</span><div className="goszip-watch-screen"><span className="goszip-play-button">Play</span><i /><i /><i /></div></div>
-              <div className="goszip-live-tile tile-voice"><span className="goszip-live-tile-icon"><Mic className="h-4 w-4" /></span><span><b>Voice &amp; video</b><small>Hear the whole story</small></span><div className="goszip-voice-avatars"><i>M</i><i>J</i><i>A</i><span>+2</span></div></div>
-              <div className="goszip-live-tile tile-board"><span className="goszip-live-tile-icon"><Paintbrush className="h-4 w-4" /></span><span><b>Whiteboard</b><small>Make a mess together</small></span>              <div className="goszip-board-preview" aria-hidden="true"><span /><i /><b /></div></div>
-              <div className="goszip-live-tile tile-match"><span className="goszip-live-tile-icon"><Gamepad2 className="h-4 w-4" /></span><span><b>Game night</b><small>One link. Everyone in.</small></span><div className="goszip-match-cards"><i>UNO</i><i>UNO</i><i>UNO</i></div></div>
+              <div className="goszip-live-tile tile-voice">
+                <span className="goszip-live-tile-icon"><Mic className="h-4 w-4" /></span>
+                <span><b>Voice &amp; video</b><small>Hear the whole story</small></span>
+                <div className="goszip-voice-stage">
+                  <div className="goszip-call-tiles" aria-hidden="true">
+                    <div className="goszip-call-tile is-speaking">
+                      <span className="goszip-call-avatar a1">M</span>
+                      <span className="goszip-call-eq"><i /><i /><i /></span>
+                    </div>
+                    <div className="goszip-call-tile">
+                      <span className="goszip-call-avatar a2">J</span>
+                      <span className="goszip-call-cam" />
+                    </div>
+                  </div>
+                  <div className="goszip-voice-avatars"><i>A</i><span>+2</span></div>
+                </div>
+              </div>
+              <div className="goszip-live-tile tile-board"><span className="goszip-live-tile-icon"><Paintbrush className="h-4 w-4" /></span><span><b>Whiteboard</b><small>Make a mess together</small></span><div className="goszip-board-preview" aria-hidden="true"><svg viewBox="0 0 140 56" fill="none" className="goszip-board-svg"><path d="M12 40C30 12 52 14 68 32C82 48 106 42 126 16" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" /></svg><span /><b /></div></div>
+              <div className="goszip-live-tile tile-match">
+                <span className="goszip-live-tile-icon"><Gamepad2 className="h-4 w-4" /></span>
+                <span><b>Game night</b><small>One link. Everyone in.</small></span>
+                <div className="goszip-match-showcase" aria-hidden="true">
+                  <div className="goszip-match-bj">
+                    <span className="bj-card c1">A<b>♠</b></span>
+                    <span className="bj-card c2">K<b>♥</b></span>
+                    <i className="bj-spark s1" />
+                    <i className="bj-spark s2" />
+                  </div>
+                  <div className="goszip-match-cards"><i>UNO</i><i>+4</i></div>
+                  <div className="goszip-match-ludo"><span className="mini-die">⚅</span><b /></div>
+                  <div className="goszip-match-snakes">
+                    <svg viewBox="0 0 28 32" fill="none">
+                      <path d="M6 28V4M14 28V4M6 10h8M6 18h8M6 25h8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+                      <path d="M21 6c3 4-3 8 0 12s-3 8 0 10" stroke="#49bd91" strokeWidth="2" strokeLinecap="round" />
+                    </svg>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </section>
 
-        <section id="games" className="goszip-games-section">
+        <section id="games" className="goszip-vortex-section goszip-games-section" style={{ '--vortex-dir': -1 } as CSSProperties}>
           <div className="mx-auto grid w-full max-w-[1680px] gap-12 px-4 py-20 sm:px-7 sm:py-24 lg:grid-cols-[.8fr_1.2fr] lg:items-center lg:gap-20 lg:px-12 lg:py-28 2xl:px-16">
             <div className="goszip-reveal">
               <p className="goszip-section-kicker"><Gamepad2 className="h-3.5 w-3.5" /> Same friends, new plans</p>
@@ -357,6 +598,40 @@ export default function HomePage({ onEnter, onPreload }: HomePageProps) {
             <div className="goszip-game-grid goszip-reveal">
               {GAMES.map(({ icon: Icon, title, note }, index) => (
                 <article key={title} className={`goszip-game-card game-card-${index + 1}`}>
+                  <div className="goszip-game-fx" aria-hidden="true">
+                    {index === 0 && (
+                      <div className="game-fx-uno">
+                        <span>+2</span>
+                        <span>UNO</span>
+                        <span>↻</span>
+                      </div>
+                    )}
+                    {index === 1 && (
+                      <div className="game-fx-ludo">
+                        <span className="ludo-die">⚅</span>
+                        <i className="ludo-pip p1" />
+                        <i className="ludo-pip p2" />
+                      </div>
+                    )}
+                    {index === 2 && (
+                      <svg className="game-fx-scribble" viewBox="0 0 110 44" fill="none">
+                        <path
+                          d="M6 32C20 8 36 8 48 26C58 40 74 36 86 16C92 6 100 10 104 20"
+                          stroke="currentColor"
+                          strokeWidth="2.5"
+                          strokeLinecap="round"
+                        />
+                      </svg>
+                    )}
+                    {index === 3 && (
+                      <div className="game-fx-space">
+                        <span className="space-laser l1" />
+                        <span className="space-laser l2" />
+                        <i className="space-star s1" />
+                        <i className="space-star s2" />
+                      </div>
+                    )}
+                  </div>
                   <span className="goszip-game-card-index">0{index + 1}</span>
                   <span className="goszip-game-icon"><Icon className="h-5 w-5" /></span>
                   <h3>{title}</h3>
@@ -368,7 +643,7 @@ export default function HomePage({ onEnter, onPreload }: HomePageProps) {
           </div>
         </section>
 
-        <section className="mx-auto w-full max-w-[1680px] px-4 py-20 sm:px-7 sm:py-24 lg:px-12 lg:py-28 2xl:px-16">
+        <section className="goszip-vortex-section mx-auto w-full max-w-[1680px] px-4 py-20 sm:px-7 sm:py-24 lg:px-12 lg:py-28 2xl:px-16" style={{ '--vortex-dir': 1 } as CSSProperties}>
           <div className="goszip-reveal goszip-steps-heading">
             <p className="goszip-section-kicker">No big setup</p>
             <h2 className="goszip-display-heading mt-3 text-[clamp(2.4rem,5vw,4rem)] leading-none font-medium tracking-[-.05em]">Get started in <span className="goszip-title-accent">three steps.</span></h2>
@@ -380,7 +655,7 @@ export default function HomePage({ onEnter, onPreload }: HomePageProps) {
           </div>
         </section>
 
-        <section className="goszip-closing mx-auto w-full max-w-[1680px] px-4 pb-14 sm:px-7 lg:px-12 2xl:px-16">
+        <section className="goszip-vortex-section goszip-closing mx-auto w-full max-w-[1680px] px-4 pb-14 sm:px-7 lg:px-12 2xl:px-16" style={{ '--vortex-dir': -1 } as CSSProperties}>
           <div className="goszip-closing-line"><span>[ STAY AWHILE ]</span><button type="button" {...enterButtonProps}>Open the Lounge <ArrowUpRight size={14} /></button></div>
           <p className="goszip-giant-wordmark" aria-hidden="true">GOSZIP</p>
         </section>      </main>
