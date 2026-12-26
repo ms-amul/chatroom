@@ -44,9 +44,9 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
 
 // Vercel function instances do not share the in-memory realtime hub. This
-// database cursor poll is the cross-instance delivery fallback, so keep it
-// infrequent enough to avoid multiplying database work by every open socket.
-const pollIntervalMs = 2500;
+// database cursor poll is a low-frequency cross-instance backup; primary
+// delivery happens immediately over WebSockets.
+const pollIntervalMs = 4000;
 const liveMediaMaxBytes = 1_048_576;
 
 const allowedMediaTypes = new Set([
@@ -206,9 +206,12 @@ export async function GET(request: NextRequest) {
           send(socket, { type: 'users:sync', users: initialRoster.users });
           broadcastLocalPresence(socketId, user.id, true);
 
+          let pollTick = 0;
           pollTimer = setInterval(async () => {
             if (polling || !user || socket.readyState !== 1) return;
             polling = true;
+            pollTick += 1;
+            const runSlowChecks = pollTick === 1 || pollTick % 4 === 0;
             try {
               const now = new Date();
               await touchPresenceLease(user.id);
@@ -235,10 +238,12 @@ export async function GET(request: NextRequest) {
                 send(socket, { type: 'presence:list', userIds: snapshot.userIds, roomOnlineCounts: nextRoomCounts });
               }
 
-              const roster = await getCachedUserRoster(user.id);
-              if (roster.signature !== lastRosterSignature) {
-                lastRosterSignature = roster.signature;
-                send(socket, { type: 'users:sync', users: roster.users });
+              if (runSlowChecks) {
+                const roster = await getCachedUserRoster(user.id);
+                if (roster.signature !== lastRosterSignature) {
+                  lastRosterSignature = roster.signature;
+                  send(socket, { type: 'users:sync', users: roster.users });
+                }
               }
 
               const peer = localPeers.get(socketId);
@@ -412,47 +417,49 @@ export async function GET(request: NextRequest) {
                   send(socket, { type: 'room:message:deleted', roomId: target.roomId, messageId: gid });
                 }
               }
-              const newBroadcasts = await AdminBroadcast.find({
-                _id: { $gt: lastBroadcastId },
-                expiresAt: { $gt: now },
-              }).sort({ _id: 1 }).limit(10).lean();
-              for (const b of newBroadcasts) {
-                const bId = b._id.toString();
-                lastBroadcastId = new mongoose.Types.ObjectId(bId);
-                if (!peer || rememberDeliveredId(peer, `broadcast:${bId}`)) {
+              if (runSlowChecks) {
+                const newBroadcasts = await AdminBroadcast.find({
+                  _id: { $gt: lastBroadcastId },
+                  expiresAt: { $gt: now },
+                }).sort({ _id: 1 }).limit(10).lean();
+                for (const b of newBroadcasts) {
+                  const bId = b._id.toString();
+                  lastBroadcastId = new mongoose.Types.ObjectId(bId);
+                  if (!peer || rememberDeliveredId(peer, `broadcast:${bId}`)) {
+                    send(socket, {
+                      type: 'admin:broadcast',
+                      broadcast: {
+                        id: bId,
+                        title: b.title || 'Goszip Announcement',
+                        body: b.body,
+                        sentByUsername: b.sentByUsername,
+                        sentAt: b.sentAt.toISOString(),
+                      },
+                    });
+                  }
+                }
+
+                const latestTheme = await SiteTheme.findOne({ key: 'global' })
+                  .select('chatBgLight chatBgDark sidebarWeather version updatedAt')
+                  .lean();
+                const nextThemeVersion = typeof latestTheme?.version === 'number' ? latestTheme.version : 1;
+                if (lastThemeVersion === null) {
+                  lastThemeVersion = nextThemeVersion;
+                } else if (nextThemeVersion !== lastThemeVersion) {
+                  lastThemeVersion = nextThemeVersion;
                   send(socket, {
-                    type: 'admin:broadcast',
-                    broadcast: {
-                      id: bId,
-                      title: b.title || 'Goszip Announcement',
-                      body: b.body,
-                      sentByUsername: b.sentByUsername,
-                      sentAt: b.sentAt.toISOString(),
+                    type: 'theme:updated',
+                    theme: {
+                      chatBgLight: typeof latestTheme?.chatBgLight === 'string' ? latestTheme.chatBgLight : '',
+                      chatBgDark: typeof latestTheme?.chatBgDark === 'string' ? latestTheme.chatBgDark : '',
+                      sidebarWeather: isValidSidebarWeatherPreset(latestTheme?.sidebarWeather)
+                        ? latestTheme.sidebarWeather
+                        : 'none',
+                      version: nextThemeVersion,
+                      updatedAt: latestTheme?.updatedAt ? new Date(latestTheme.updatedAt).toISOString() : '',
                     },
                   });
                 }
-              }
-
-              const latestTheme = await SiteTheme.findOne({ key: 'global' })
-                .select('chatBgLight chatBgDark sidebarWeather version updatedAt')
-                .lean();
-              const nextThemeVersion = typeof latestTheme?.version === 'number' ? latestTheme.version : 1;
-              if (lastThemeVersion === null) {
-                lastThemeVersion = nextThemeVersion;
-              } else if (nextThemeVersion !== lastThemeVersion) {
-                lastThemeVersion = nextThemeVersion;
-                send(socket, {
-                  type: 'theme:updated',
-                  theme: {
-                    chatBgLight: typeof latestTheme?.chatBgLight === 'string' ? latestTheme.chatBgLight : '',
-                    chatBgDark: typeof latestTheme?.chatBgDark === 'string' ? latestTheme.chatBgDark : '',
-                    sidebarWeather: isValidSidebarWeatherPreset(latestTheme?.sidebarWeather)
-                      ? latestTheme.sidebarWeather
-                      : 'none',
-                    version: nextThemeVersion,
-                    updatedAt: latestTheme?.updatedAt ? new Date(latestTheme.updatedAt).toISOString() : '',
-                  },
-                });
               }
             } catch (error) {
               console.error('Chatroom realtime database poll failed:', error);
@@ -617,6 +624,88 @@ export async function GET(request: NextRequest) {
           await ChatMessage.updateMany({ senderId: message.userId, recipientId: user.id, readAt: null, expiresAt: { $gt: new Date() } }, { $set: { readAt: new Date() } });
         } catch (error) {
           console.error('Unable to mark Chatroom messages as read:', error);
+        }
+        return;
+      }
+
+      if (message.type === 'chat:notify' && typeof message.messageId === 'string' && mongoose.isValidObjectId(message.messageId)) {
+        try {
+          await connectDB();
+          const stored = await ChatMessage.findById(message.messageId).lean();
+          if (!stored) return;
+          const senderId = stored.senderId.toString();
+          const recipientId = stored.recipientId.toString();
+          if (senderId !== user.id && recipientId !== user.id) return;
+          const hydratedMedia = hydrateMessageMedia(stored.media as StoredMediaMeta | null);
+          const sanitizedGame = stored.game ? sanitizeGameForClient(stored.game as ChatGameState) : undefined;
+          const payload = {
+            id: stored._id.toString(),
+            senderId,
+            recipientId,
+            senderUsername: stored.senderUsername,
+            text: stored.text || '',
+            ...(stored.effect ? { effect: stored.effect } : {}),
+            ...(hydratedMedia ? { media: hydratedMedia } : {}),
+            ...(sanitizedGame ? { game: sanitizedGame } : {}),
+            replyTo: sanitizeReplyTo(stored.replyTo),
+            sentAt: stored.sentAt.toISOString(),
+            ...(stored.expiresAt ? { expiresAt: stored.expiresAt.toISOString() } : {}),
+          };
+          const eventType = message.updated ? 'chat:message:updated' : 'chat:message';
+          for (const targetPeer of localPeers.values()) {
+            if (targetPeer.userId === senderId || targetPeer.userId === recipientId) {
+              if (message.updated || rememberDeliveredId(targetPeer, payload.id)) {
+                send(targetPeer.socket, { type: eventType, message: payload });
+              }
+            }
+          }
+        } catch (error) {
+          console.error('Unable to relay chat:notify over socket:', error);
+        }
+        return;
+      }
+
+      if (
+        message.type === 'room:notify' &&
+        typeof message.roomId === 'string' &&
+        mongoose.isValidObjectId(message.roomId) &&
+        typeof message.messageId === 'string' &&
+        mongoose.isValidObjectId(message.messageId)
+      ) {
+        try {
+          await connectDB();
+          const stored = await ChatRoomMessage.findOne({ _id: message.messageId, roomId: message.roomId }).lean();
+          if (!stored) return;
+          const hydratedMedia = hydrateMessageMedia(stored.media as StoredMediaMeta | null);
+          const sanitizedGame = stored.game ? sanitizeGameForClient(stored.game as ChatGameState) : undefined;
+          const isAnonymous = Boolean((stored as { anonymous?: boolean }).anonymous);
+          const rid = stored.roomId.toString();
+          const eventType = message.updated ? 'room:message:updated' : 'room:message';
+          for (const targetPeer of localPeers.values()) {
+            if (targetPeer.joinedRooms.has(rid)) {
+              if (message.updated || rememberDeliveredId(targetPeer, stored._id.toString())) {
+                send(targetPeer.socket, {
+                  type: eventType,
+                  roomId: rid,
+                  message: {
+                    id: stored._id.toString(),
+                    senderId: isAnonymous && !targetPeer.isAdmin ? 'anonymous' : stored.senderId.toString(),
+                    senderUsername: isAnonymous && !targetPeer.isAdmin ? 'Anonymous' : stored.senderUsername,
+                    ...(isAnonymous ? { anonymous: true } : {}),
+                    ...(isAnonymous && targetPeer.isAdmin ? { anonymousAuthorUsername: stored.senderUsername } : {}),
+                    text: stored.text || '',
+                    ...(hydratedMedia ? { media: hydratedMedia } : {}),
+                    ...(sanitizedGame ? { game: sanitizedGame } : {}),
+                    replyTo: sanitizeReplyTo(stored.replyTo),
+                    sentAt: stored.sentAt.toISOString(),
+                    roomId: rid,
+                  },
+                });
+              }
+            }
+          }
+        } catch (error) {
+          console.error('Unable to relay room:notify over socket:', error);
         }
         return;
       }
@@ -801,9 +890,36 @@ export async function GET(request: NextRequest) {
         return;
       }
 
-      if ((message.type === 'game:state' || message.type === 'game:action') && typeof message.roomId === 'string' && message.payload) {
-        const roomPeers = liveRooms.get(message.roomId);
-        if (!roomPeers) return;
+      if (
+        (message.type === 'game:state' || message.type === 'game:action') &&
+        typeof message.roomId === 'string' &&
+        /^[a-zA-Z0-9_-]{4,64}$/.test(message.roomId) &&
+        message.payload &&
+        typeof message.payload === 'object'
+      ) {
+        const serializedLen = JSON.stringify(message.payload).length;
+        if (serializedLen > (message.type === 'game:state' ? 32_768 : 8_192)) return;
+
+        let roomPeers = liveRooms.get(message.roomId);
+        if (!roomPeers) {
+          roomPeers = new Map();
+          liveRooms.set(message.roomId, roomPeers);
+        }
+        if (!roomPeers.has(socketId)) {
+          roomPeers.set(socketId, {
+            socketId,
+            userId: user.id,
+            username: user.username,
+            audio: false,
+            video: false,
+            screen: false,
+          });
+        }
+        const safePayload =
+          message.type === 'game:action'
+            ? { ...(message.payload as Record<string, unknown>), actorUserId: user.id }
+            : message.payload;
+
         for (const [peerSocketId] of roomPeers) {
           if (peerSocketId === socketId) continue;
           const target = localPeers.get(peerSocketId);
@@ -813,7 +929,7 @@ export async function GET(request: NextRequest) {
               roomId: message.roomId,
               fromUserId: user.id,
               fromUsername: user.username,
-              payload: message.payload,
+              payload: safePayload,
             });
           }
         }
