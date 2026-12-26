@@ -710,6 +710,26 @@ export async function GET(request: NextRequest) {
         return;
       }
 
+      if (
+        message.type === 'dm:youtube:sync' &&
+        typeof message.recipientId === 'string' &&
+        mongoose.isValidObjectId(message.recipientId) &&
+        message.sync &&
+        typeof message.sync === 'object'
+      ) {
+        for (const peer of localPeers.values()) {
+          if (peer.userId === message.recipientId) {
+            send(peer.socket, {
+              type: 'dm:youtube:sync',
+              fromUserId: user.id,
+              fromUsername: user.username,
+              sync: message.sync,
+            });
+          }
+        }
+        return;
+      }
+
       if (message.type === 'chat:typing' && typeof message.recipientId === 'string' && mongoose.isValidObjectId(message.recipientId)) {
         const isTyping = Boolean(message.isTyping);
         for (const peer of localPeers.values()) {

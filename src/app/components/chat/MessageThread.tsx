@@ -426,38 +426,49 @@ export default function MessageThread({
                     (hasYt ? (
                       <button
                         type="button"
-                        onClick={() =>
+                        onClick={event => {
+                          event.stopPropagation();
                           onPreviewYouTube({
                             videoId: ytId || '',
                             ...(ytPlaylistId ? { playlistId: ytPlaylistId } : {}),
-                            title: ytPlaylistId && !ytId ? 'YouTube playlist' : ytPlaylistId ? 'YouTube video + playlist' : 'YouTube video',
-                          })
-                        }
-                        className="youtube-link-card mt-1 flex w-[min(68vw,280px)] items-center gap-3 overflow-hidden rounded-xl border border-[var(--glass-border)] bg-[var(--surface-secondary)] p-2 text-left"
+                            title: ytPlaylistId && !ytId ? 'YouTube playlist' : ytPlaylistId ? 'YouTube playlist video' : 'YouTube video',
+                          });
+                        }}
+                        className="youtube-link-card group mt-1 flex w-[min(70vw,268px)] items-center gap-2.5 overflow-hidden rounded-xl border border-[var(--glass-border-strong)] bg-[var(--surface-primary)] p-2 text-left transition-colors hover:border-[var(--accent-border)]"
+                        aria-label="Play YouTube video in floating player"
                       >
                         {ytId ? (
-                          <SmartImage
-                            src={`https://i.ytimg.com/vi/${ytId}/mqdefault.jpg`}
-                            alt=""
-                            width={96}
-                            height={54}
-                            sizes="96px"
-                            quality={65}
-                            loading={isRecentMessage ? 'eager' : 'lazy'}
-                            className="aspect-video w-24 rounded-lg object-cover"
-                          />
+                          <span className="relative block aspect-video w-24 shrink-0 overflow-hidden rounded-lg bg-black">
+                            <SmartImage
+                              src={`https://i.ytimg.com/vi/${ytId}/mqdefault.jpg`}
+                              alt=""
+                              width={96}
+                              height={54}
+                              sizes="96px"
+                              quality={65}
+                              loading={isRecentMessage ? 'eager' : 'lazy'}
+                              className="h-full w-full object-cover"
+                            />
+                            <span className="absolute inset-0 grid place-items-center bg-black/25 transition-colors group-hover:bg-black/15">
+                              <span className="grid h-7 w-7 place-items-center rounded-full bg-red-600 text-white shadow-md">
+                                <Play className="h-3.5 w-3.5 translate-x-[0.5px] fill-current" />
+                              </span>
+                            </span>
+                          </span>
                         ) : (
-                          <span className="grid aspect-video w-24 shrink-0 place-items-center rounded-lg bg-red-500/20 text-red-400">
-                            <Play className="h-5 w-5" />
+                          <span className="grid aspect-video w-24 shrink-0 place-items-center rounded-lg bg-red-500/18 text-red-500">
+                            <Play className="h-5 w-5 fill-current" />
                           </span>
                         )}
                         <span className="min-w-0 flex-1">
-                          <span className="block text-[11px] font-semibold">
-                            {ytPlaylistId && !ytId ? 'YouTube playlist' : ytPlaylistId ? 'YouTube playlist video' : 'YouTube video'}
+                          <span className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--text-primary)]">
+                            <span className="inline-block h-1.5 w-1.5 rounded-full bg-red-500" />
+                            {ytPlaylistId && !ytId ? 'YouTube Playlist' : ytPlaylistId ? 'Playlist Video' : 'YouTube'}
                           </span>
-                          <span className="mt-1 block truncate text-[9px] opacity-70">Tap to preview · {message.text.trim()}</span>
+                          <span className="mt-1 block truncate text-[10px] text-[var(--text-secondary)]">
+                            Tap to play now
+                          </span>
                         </span>
-                        <Play className="h-4 w-4 shrink-0" />
                       </button>
                     ) : giphyUrl ? (
                       <button

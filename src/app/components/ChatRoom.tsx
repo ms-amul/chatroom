@@ -37,6 +37,7 @@ import {
   type SiteThemeConfig,
 } from '@/lib/siteTheme';
 import type { VoiceRecordingState } from './chat/ChatComposer';
+import type { YouTubePlayerControls } from './chat/FloatingYouTubePlayer';
 import { ChatShellSkeleton } from './chat/ChatSkeletons';
 
 const ChatComposer = dynamic(() => import('./chat/ChatComposer'), { loading: () => null });
@@ -122,6 +123,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
   const [youtubePlayer, setYoutubePlayer] = useState<SharedYouTube | null>(null);
   const [youtubePlayerMinimized, setYoutubePlayerMinimized] = useState(false);
   const [youtubePlaying, setYoutubePlaying] = useState(true);
+  const [youtubeSyncPeerId, setYoutubeSyncPeerId] = useState<string | null>(null);
   const [youtubePos, setYoutubePos] = useState<{ x: number; y: number } | null>(null);
   const [youtubePreview, setYoutubePreview] = useState<SharedYouTube | null>(null);
   const [notifOpen, setNotifOpen] = useState(false);
@@ -253,7 +255,12 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const notifContainerRef = useRef<HTMLDivElement>(null);
   const youtubeCardRef = useRef<HTMLElement>(null);
-  const youtubeIframeRef = useRef<HTMLIFrameElement>(null);
+  const youtubeControlsRef = useRef<YouTubePlayerControls | null>(null);
+  const youtubeSyncPeerIdRef = useRef<string | null>(null);
+  const dmYtClientIdRef = useRef('');
+  const dmYtSinceRef = useRef('');
+  const dmYtSeenIdsRef = useRef<Set<string>>(new Set());
+  const applyDmYoutubeSyncRef = useRef<(fromUserId: string, sync: Record<string, unknown>) => void>(() => {});
   const youtubeDragRef = useRef<{ startX: number; startY: number; originX: number; originY: number; width: number; height: number } | null>(
     null
   );
@@ -803,16 +810,196 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
     roomsRef.current = rooms;
   }, [rooms]);
 
-  const sendYoutubeCommand = useCallback((func: 'playVideo' | 'pauseVideo' | 'nextVideo' | 'previousVideo') => {
-    const frameWindow = youtubeIframeRef.current?.contentWindow;
-    if (!frameWindow) return;
-    if (func === 'playVideo' || func === 'nextVideo' || func === 'previousVideo') {
-      setYoutubePlaying(true);
-    } else if (func === 'pauseVideo') {
-      setYoutubePlaying(false);
-    }
-    frameWindow.postMessage(JSON.stringify({ event: 'command', func, args: [] }), '*');
+  useEffect(() => {
+    youtubeSyncPeerIdRef.current = youtubeSyncPeerId;
+  }, [youtubeSyncPeerId]);
+
+  const emitDmYoutubeSync = useCallback(
+    (
+      targetPeerId: string | null,
+      sync: {
+        action: 'open' | 'play' | 'pause' | 'seek' | 'prev' | 'next' | 'close';
+        video?: SharedYouTube;
+        time?: number;
+        playlistIndex?: number;
+        syncId?: string;
+      }
+    ) => {
+      if (!targetPeerId || !token || !user?.id) return;
+      const syncId = sync.syncId || `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      const payload = { ...sync, syncId };
+      dmYtSeenIdsRef.current.add(syncId);
+
+      if (socketRef.current?.readyState === WebSocket.OPEN) {
+        socketRef.current.send(
+          JSON.stringify({
+            type: 'dm:youtube:sync',
+            recipientId: targetPeerId,
+            sync: payload,
+          })
+        );
+      }
+
+      if (!dmYtClientIdRef.current) {
+        dmYtClientIdRef.current =
+          typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+            ? crypto.randomUUID()
+            : `dm-yt-${Date.now()}`;
+      }
+      const dmRoomId = `dm-yt-${[user.id, targetPeerId].sort().join('-')}`;
+      void fetch('/api/live/signal', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'dm:youtube:sync',
+          roomId: dmRoomId,
+          socketId: dmYtClientIdRef.current,
+          targetSocketId: targetPeerId,
+          payload,
+        }),
+        cache: 'no-store',
+      }).catch(() => {});
+    },
+    [token, user?.id]
+  );
+
+  useEffect(() => {
+    applyDmYoutubeSyncRef.current = (fromUserId: string, sync: Record<string, unknown>) => {
+      const syncId = typeof sync.syncId === 'string' ? sync.syncId : '';
+      if (syncId) {
+        if (dmYtSeenIdsRef.current.has(syncId)) return;
+        dmYtSeenIdsRef.current.add(syncId);
+      }
+      const action = typeof sync.action === 'string' ? sync.action : '';
+      if (!action) return;
+
+      if (action === 'open' && sync.video && typeof sync.video === 'object') {
+        const video = sync.video as SharedYouTube;
+        setYoutubeSyncPeerId(fromUserId);
+        setYoutubePlayer(video);
+        setYoutubePlayerMinimized(false);
+        setYoutubePlaying(true);
+        setYoutubePreview(null);
+      } else if (action === 'play') {
+        if (typeof sync.time === 'number') {
+          youtubeControlsRef.current?.seekTo(sync.time);
+        }
+        youtubeControlsRef.current?.play();
+        setYoutubePlaying(true);
+      } else if (action === 'pause') {
+        if (typeof sync.time === 'number') {
+          youtubeControlsRef.current?.seekTo(sync.time);
+        }
+        youtubeControlsRef.current?.pause();
+        setYoutubePlaying(false);
+      } else if (action === 'seek' && typeof sync.time === 'number') {
+        youtubeControlsRef.current?.seekTo(sync.time);
+      } else if (action === 'prev') {
+        if (typeof sync.playlistIndex === 'number') {
+          youtubeControlsRef.current?.playVideoAt(sync.playlistIndex);
+        } else {
+          youtubeControlsRef.current?.prev();
+        }
+        setYoutubePlaying(true);
+      } else if (action === 'next') {
+        if (typeof sync.playlistIndex === 'number') {
+          youtubeControlsRef.current?.playVideoAt(sync.playlistIndex);
+        } else {
+          youtubeControlsRef.current?.next();
+        }
+        setYoutubePlaying(true);
+      } else if (action === 'close') {
+        setYoutubePlayer(null);
+        setYoutubeSyncPeerId(null);
+        setYoutubePos(null);
+        setYoutubePlayerMinimized(false);
+        setYoutubePlaying(true);
+      }
+    };
   }, []);
+
+  // Cross-instance backup sync for active DM YouTube watch-together
+  useEffect(() => {
+    const activePeerId = selectedId || youtubeSyncPeerId;
+    if (!activePeerId || !token || !user?.id || !youtubePlayer) return;
+    if (!dmYtClientIdRef.current) {
+      dmYtClientIdRef.current =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `dm-yt-${Date.now()}`;
+    }
+    if (!dmYtSinceRef.current) {
+      dmYtSinceRef.current = new Date(Date.now() - 3000).toISOString();
+    }
+    const dmRoomId = `dm-yt-${[user.id, activePeerId].sort().join('-')}`;
+    let active = true;
+
+    const timer = window.setInterval(() => {
+      if (!active || document.visibilityState === 'hidden') return;
+      void fetch(
+        `/api/live/signal?roomId=${encodeURIComponent(dmRoomId)}&socketId=${encodeURIComponent(dmYtClientIdRef.current)}&since=${encodeURIComponent(dmYtSinceRef.current)}`,
+        { cache: 'no-store', headers: { Authorization: `Bearer ${token}` } }
+      )
+        .then(res => (res.ok ? res.json() : null))
+        .then(
+          (
+            data: {
+              events?: Array<{ id: string; type: string; fromUserId?: string; payload?: unknown }>;
+              serverTime?: string;
+            } | null
+          ) => {
+            if (!active || !data) return;
+            if (data.serverTime) dmYtSinceRef.current = data.serverTime;
+            for (const ev of data.events || []) {
+              if (ev.type === 'dm:youtube:sync' && ev.payload && typeof ev.payload === 'object') {
+                applyDmYoutubeSyncRef.current(ev.fromUserId || activePeerId, ev.payload as Record<string, unknown>);
+              }
+            }
+          }
+        )
+        .catch(() => {});
+    }, socketStatusRef.current === 'connected' ? 2500 : 900);
+
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [selectedId, youtubeSyncPeerId, youtubePlayer, token, user?.id]);
+
+  const sendYoutubeCommand = useCallback(
+    (func: 'playVideo' | 'pauseVideo' | 'nextVideo' | 'previousVideo') => {
+      const controls = youtubeControlsRef.current;
+      const peerId = youtubeSyncPeerIdRef.current;
+      if (func === 'playVideo') {
+        controls?.play();
+        setYoutubePlaying(true);
+        emitDmYoutubeSync(peerId, { action: 'play', time: controls?.getCurrentTime() ?? 0 });
+      } else if (func === 'pauseVideo') {
+        controls?.pause();
+        setYoutubePlaying(false);
+        emitDmYoutubeSync(peerId, { action: 'pause', time: controls?.getCurrentTime() ?? 0 });
+      } else if (func === 'nextVideo') {
+        controls?.next();
+        setYoutubePlaying(true);
+        window.setTimeout(() => {
+          emitDmYoutubeSync(peerId, {
+            action: 'next',
+            playlistIndex: controls?.getPlaylistIndex(),
+          });
+        }, 120);
+      } else if (func === 'previousVideo') {
+        controls?.prev();
+        setYoutubePlaying(true);
+        window.setTimeout(() => {
+          emitDmYoutubeSync(peerId, {
+            action: 'prev',
+            playlistIndex: controls?.getPlaylistIndex(),
+          });
+        }, 120);
+      }
+    },
+    [emitDmYoutubeSync]
+  );
 
   const pinListToBottom = useCallback(() => {
     const list = messageListRef.current;
@@ -1446,6 +1633,8 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
             setRooms(current =>
               current.map(r => (r.id === message.roomId ? { ...r, scribbleStatus: nextStatus } : r))
             );
+          } else if (message.type === 'dm:youtube:sync' && typeof message.fromUserId === 'string' && message.sync && typeof message.sync === 'object') {
+            applyDmYoutubeSyncRef.current(message.fromUserId, message.sync as Record<string, unknown>);
           } else if (message.type === 'live:invite' && typeof message.roomCode === 'string') {
             const fromUsername = String(message.fromUsername || 'Someone');
             const inviteMode = String(message.mode || 'video');
@@ -2896,13 +3085,18 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
     await sendMessageText(draft);
   };
 
-  const playYoutube = (video: SharedYouTube) => {
+  const playYoutube = (video: SharedYouTube, options?: { syncWithPeerId?: string | null }) => {
+    const syncPeer = options?.syncWithPeerId ?? null;
+    setYoutubeSyncPeerId(syncPeer);
     setYoutubePlayer(video);
     setYoutubePlayerMinimized(false);
     setYoutubePlaying(true);
     setYoutubePreview(null);
     setYoutubeModalOpen(false);
     setShareMenuOpen(false);
+    if (syncPeer) {
+      emitDmYoutubeSync(syncPeer, { action: 'open', video, time: 0 });
+    }
   };
 
   const startYoutubeDrag = (event: ReactPointerEvent<HTMLElement>) => {
@@ -3741,7 +3935,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
               onDeleteMessage={message => void deleteMessageItem(message)}
               onOpenProfile={userId => void openProfile(userId)}
               onTagUser={tagUserInComposer}
-              onPreviewYouTube={setYoutubePreview}
+              onPreviewYouTube={video => playYoutube(video)}
               onExpandMedia={setViewedImage}
               onActivateAudio={setActiveAudioId}
               onGameMove={handleGameMove}
@@ -3801,7 +3995,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
             onReplyToMessage={handleReplyPick}
             onDeleteMessage={message => void deleteMessageItem(message)}
             onTagUser={tagUserInComposer}
-            onPreviewYouTube={setYoutubePreview}
+            onPreviewYouTube={video => playYoutube(video, { syncWithPeerId: selectedContact.id })}
             onExpandMedia={setViewedImage}
             onActivateAudio={setActiveAudioId}
             onPlayEffect={showScreenEffect}
@@ -4002,30 +4196,30 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
           youtubePlaying={youtubePlaying}
           youtubePos={youtubePos}
           youtubeCardRef={youtubeCardRef}
-          youtubeIframeRef={youtubeIframeRef}
+          playerControlsRef={youtubeControlsRef}
+          syncedPeerName={
+            youtubeSyncPeerId ? contacts.find(c => c.id === youtubeSyncPeerId)?.username || 'Friend' : null
+          }
           onStartDrag={startYoutubeDrag}
           onPlayingChange={setYoutubePlaying}
           onTogglePlay={() => sendYoutubeCommand(youtubePlaying ? 'pauseVideo' : 'playVideo')}
+          onSeek={sec => emitDmYoutubeSync(youtubeSyncPeerIdRef.current, { action: 'seek', time: sec })}
           onPrev={() => sendYoutubeCommand('previousVideo')}
           onNext={() => sendYoutubeCommand('nextVideo')}
           onMinimize={() => {
             setYoutubePlayerMinimized(true);
             if (youtubePlaying) {
-              window.setTimeout(() => sendYoutubeCommand('playVideo'), 90);
-              window.setTimeout(() => sendYoutubeCommand('playVideo'), 320);
+              window.setTimeout(() => youtubeControlsRef.current?.play(), 90);
+              window.setTimeout(() => youtubeControlsRef.current?.play(), 320);
             }
           }}
           onClose={() => {
+            emitDmYoutubeSync(youtubeSyncPeerIdRef.current, { action: 'close' });
             setYoutubePlayer(null);
+            setYoutubeSyncPeerId(null);
             setYoutubePos(null);
             setYoutubePlayerMinimized(false);
             setYoutubePlaying(true);
-          }}
-          onIframeLoad={() => {
-            const win = youtubeIframeRef.current?.contentWindow;
-            if (!win) return;
-            win.postMessage(JSON.stringify({ event: 'listening', id: 1 }), '*');
-            win.postMessage(JSON.stringify({ event: 'command', func: 'addEventListener', args: ['onStateChange'] }), '*');
           }}
         />
       )}
