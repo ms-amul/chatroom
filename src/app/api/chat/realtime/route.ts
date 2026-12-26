@@ -13,7 +13,9 @@ import ChatRoom from '@/models/ChatRoom';
 import ChatRoomMessage from '@/models/ChatRoomMessage';
 import AdminBroadcast from '@/models/AdminBroadcast';
 import LiveBot from '@/models/LiveBot';
+import { SiteTheme } from '@/models/SiteTheme';
 import User from '@/models/User';
+import { isValidSidebarWeatherPreset } from '@/lib/siteTheme';
 import { sanitizeReplyTo } from '@/lib/reply';
 import { sanitizeGameForClient, type ChatGameState } from '@/lib/games';
 import { serializeScribbleState } from '@/lib/scribble';
@@ -95,6 +97,7 @@ export async function GET(request: NextRequest) {
     let previousOnlineIds = new Set<string>();
     let lastRoomCountsSig = '';
     let lastRosterSignature = '';
+    let lastThemeVersion: number | null = null;
     let lastLeaseWriteAt = 0;
     const lastGameSignatures = new Map<string, string>();
     const lastScribbleSignatures = new Map<string, string>();
@@ -428,6 +431,28 @@ export async function GET(request: NextRequest) {
                     },
                   });
                 }
+              }
+
+              const latestTheme = await SiteTheme.findOne({ key: 'global' })
+                .select('chatBgLight chatBgDark sidebarWeather version updatedAt')
+                .lean();
+              const nextThemeVersion = typeof latestTheme?.version === 'number' ? latestTheme.version : 1;
+              if (lastThemeVersion === null) {
+                lastThemeVersion = nextThemeVersion;
+              } else if (nextThemeVersion !== lastThemeVersion) {
+                lastThemeVersion = nextThemeVersion;
+                send(socket, {
+                  type: 'theme:updated',
+                  theme: {
+                    chatBgLight: typeof latestTheme?.chatBgLight === 'string' ? latestTheme.chatBgLight : '',
+                    chatBgDark: typeof latestTheme?.chatBgDark === 'string' ? latestTheme.chatBgDark : '',
+                    sidebarWeather: isValidSidebarWeatherPreset(latestTheme?.sidebarWeather)
+                      ? latestTheme.sidebarWeather
+                      : 'none',
+                    version: nextThemeVersion,
+                    updatedAt: latestTheme?.updatedAt ? new Date(latestTheme.updatedAt).toISOString() : '',
+                  },
+                });
               }
             } catch (error) {
               console.error('Chatroom realtime database poll failed:', error);

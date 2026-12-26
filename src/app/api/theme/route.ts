@@ -13,7 +13,7 @@ export async function GET(request: NextRequest) {
         status: 304,
         headers: {
           ETag: etag,
-          'Cache-Control': 'public, max-age=60, stale-while-revalidate=300',
+          'Cache-Control': 'no-cache, no-store, must-revalidate',
         },
       });
     }
@@ -23,7 +23,7 @@ export async function GET(request: NextRequest) {
       {
         headers: {
           ETag: etag,
-          'Cache-Control': 'public, max-age=60, stale-while-revalidate=300',
+          'Cache-Control': 'no-cache, no-store, must-revalidate',
         },
       }
     );

@@ -280,11 +280,9 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
 
   useEffect(() => {
     let active = true;
-    const cached = readCachedSiteTheme();
-    const headers: HeadersInit = cached?.version ? { 'If-None-Match': `"theme-v${cached.version}"` } : {};
-    void fetch('/api/theme', { headers })
+    void fetch('/api/theme', { cache: 'no-store' })
       .then(async res => {
-        if (!active || res.status === 304 || !res.ok) return;
+        if (!active || !res.ok) return;
         const data = (await res.json()) as { theme?: SiteThemeConfig };
         if (active && data.theme) {
           setSiteTheme(data.theme);
@@ -1046,7 +1044,13 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       }
       setMessages(current => {
         const existing = current[peerId] || [];
-        return existing.some(item => item.id === message.id) ? current : { ...current, [peerId]: [...existing, message] };
+        const map = new Map<string, ChatMessage>();
+        for (const item of existing) map.set(item.id, item);
+        map.set(message.id, message);
+        const ordered = Array.from(map.values()).sort(
+          (left, right) => new Date(left.sentAt).getTime() - new Date(right.sentAt).getTime() || left.id.localeCompare(right.id)
+        );
+        return { ...current, [peerId]: ordered };
       });
       setContacts(current =>
         current.map(contact => {
@@ -1083,7 +1087,13 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       });
       setRoomMessages(current => {
         const existing = current[roomId] || [];
-        return existing.some(item => item.id === message.id) ? current : { ...current, [roomId]: [...existing, { ...message, roomId }] };
+        const map = new Map<string, ChatMessage>();
+        for (const item of existing) map.set(item.id, item);
+        map.set(message.id, { ...message, roomId });
+        const ordered = Array.from(map.values()).sort(
+          (left, right) => new Date(left.sentAt).getTime() - new Date(right.sentAt).getTime() || left.id.localeCompare(right.id)
+        );
+        return { ...current, [roomId]: ordered };
       });
       const targetRoom = roomsRef.current.find(room => room.id === roomId);
       const isWindowFocused = typeof document !== 'undefined' && !document.hidden && document.hasFocus();
@@ -1651,9 +1661,9 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
     };
 
     Promise.all([
-      fetch('/api/chat/users', { headers: { Authorization: `Bearer ${token}` } }).then(response => response.json()),
-      fetch('/api/chat/conversations', { headers: { Authorization: `Bearer ${token}` } }).then(response => response.json()),
-      fetch('/api/chat/rooms', { headers: { Authorization: `Bearer ${token}` } }).then(response => response.json()),
+      fetch('/api/chat/users', { cache: 'no-store', headers: { Authorization: `Bearer ${token}` } }).then(response => response.json()),
+      fetch('/api/chat/conversations', { cache: 'no-store', headers: { Authorization: `Bearer ${token}` } }).then(response => response.json()),
+      fetch('/api/chat/rooms', { cache: 'no-store', headers: { Authorization: `Bearer ${token}` } }).then(response => response.json()),
     ])
       .then(
         async ([usersData, conversationsData, roomsData]: [
@@ -1701,12 +1711,20 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
             if (lounge) {
               activeRoomIdRef.current = lounge.id;
               setActiveRoomId(lounge.id);
-              void fetch(`/api/chat/rooms/${lounge.id}/messages`, { headers: { Authorization: `Bearer ${token}` } })
+              void fetch(`/api/chat/rooms/${lounge.id}/messages`, { cache: 'no-store', headers: { Authorization: `Bearer ${token}` } })
                 .then(response => response.json())
                 .then(data => {
-                  if (!cancelled && data.success) {
+                  if (!cancelled && data.success && Array.isArray(data.messages)) {
                     loadedRoomIds.current.add(lounge.id);
-                    setRoomMessages(current => ({ ...current, [lounge.id]: data.messages }));
+                    setRoomMessages(current => {
+                      const map = new Map<string, ChatMessage>();
+                      for (const item of data.messages as ChatMessage[]) map.set(item.id, { ...item, roomId: lounge.id });
+                      for (const item of current[lounge.id] || []) map.set(item.id, item);
+                      const ordered = Array.from(map.values()).sort(
+                        (left, right) => new Date(left.sentAt).getTime() - new Date(right.sentAt).getTime() || left.id.localeCompare(right.id)
+                      );
+                      return { ...current, [lounge.id]: ordered };
+                    });
                   }
                 })
                 .catch(() => undefined);
@@ -1716,11 +1734,19 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
             activeRoomIdRef.current = lounge.id;
             setActiveRoomId(lounge.id);
             try {
-              const response = await fetch(`/api/chat/rooms/${lounge.id}/messages`, { headers: { Authorization: `Bearer ${token}` } });
+              const response = await fetch(`/api/chat/rooms/${lounge.id}/messages`, { cache: 'no-store', headers: { Authorization: `Bearer ${token}` } });
               const data = await response.json();
-              if (!cancelled && data.success) {
+              if (!cancelled && data.success && Array.isArray(data.messages)) {
                 loadedRoomIds.current.add(lounge.id);
-                setRoomMessages(current => ({ ...current, [lounge.id]: data.messages }));
+                setRoomMessages(current => {
+                  const map = new Map<string, ChatMessage>();
+                  for (const item of data.messages as ChatMessage[]) map.set(item.id, { ...item, roomId: lounge.id });
+                  for (const item of current[lounge.id] || []) map.set(item.id, item);
+                  const ordered = Array.from(map.values()).sort(
+                    (left, right) => new Date(left.sentAt).getTime() - new Date(right.sentAt).getTime() || left.id.localeCompare(right.id)
+                  );
+                  return { ...current, [lounge.id]: ordered };
+                });
               }
             } catch {
               // The room will recover on the next open.
@@ -1957,7 +1983,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
     }
     setHistoryLoading(true);
     try {
-      const response = await fetch(`/api/chat/rooms/${activeRoom.id}/messages`, { headers: { Authorization: `Bearer ${token}` } });
+      const response = await fetch(`/api/chat/rooms/${activeRoom.id}/messages`, { cache: 'no-store', headers: { Authorization: `Bearer ${token}` } });
       const data = await response.json();
       if (response.status === 403 && activeRoom.requiresPassword) {
         setRooms(current => current.map(item => (item.id === activeRoom.id ? { ...item, joined: false } : item)));
@@ -1968,7 +1994,15 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       }
       if (!response.ok) throw new Error(data.error || 'Unable to load room history.');
       loadedRoomIds.current.add(activeRoom.id);
-      setRoomMessages(current => ({ ...current, [activeRoom.id]: data.messages }));
+      setRoomMessages(current => {
+        const map = new Map<string, ChatMessage>();
+        for (const item of (data.messages || []) as ChatMessage[]) map.set(item.id, { ...item, roomId: activeRoom.id });
+        for (const item of current[activeRoom.id] || []) map.set(item.id, item);
+        const ordered = Array.from(map.values()).sort(
+          (left, right) => new Date(left.sentAt).getTime() - new Date(right.sentAt).getTime() || left.id.localeCompare(right.id)
+        );
+        return { ...current, [activeRoom.id]: ordered };
+      });
     } catch (error) {
       setMessageError(error instanceof Error ? error.message : 'Unable to load room history.');
     } finally {
@@ -2468,11 +2502,19 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
     }
 
     try {
-      const response = await fetch(`/api/chat/conversations/${contact.id}`, { headers: { Authorization: `Bearer ${token}` } });
+      const response = await fetch(`/api/chat/conversations/${contact.id}`, { cache: 'no-store', headers: { Authorization: `Bearer ${token}` } });
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.error || 'Unable to load messages.');
       loadedConversationIds.current.add(contact.id);
-      setMessages(current => ({ ...current, [contact.id]: data.messages }));
+      setMessages(current => {
+        const map = new Map<string, ChatMessage>();
+        for (const item of (data.messages || []) as ChatMessage[]) map.set(item.id, item);
+        for (const item of current[contact.id] || []) map.set(item.id, item);
+        const ordered = Array.from(map.values()).sort(
+          (left, right) => new Date(left.sentAt).getTime() - new Date(right.sentAt).getTime() || left.id.localeCompare(right.id)
+        );
+        return { ...current, [contact.id]: ordered };
+      });
       if (hadUnread) await fetch(`/api/chat/conversations/${contact.id}`, { method: 'PATCH', headers: { Authorization: `Bearer ${token}` } });
     } catch (error) {
       setMessageError(error instanceof Error ? error.message : 'Unable to load messages.');

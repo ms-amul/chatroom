@@ -64,7 +64,7 @@ export async function GET(request: NextRequest) {
       success: true,
       conversations,
       unreadTotal: conversations.reduce((total, conversation) => total + conversation.unreadCount, 0)
-    });
+    }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     console.error('Chatroom conversations error:', error);
     return NextResponse.json({ error: 'Unable to load conversations.' }, { status: 500 });
