@@ -9,6 +9,21 @@ body:has(.live-shell) {
   overscroll-behavior-x: none;
 }
 
+.live-shell {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.live-shell input,
+.live-shell textarea,
+.live-shell [contenteditable="true"],
+.live-shell .allow-select {
+  user-select: text;
+  -webkit-user-select: text;
+  -webkit-touch-callout: default;
+}
+
 .live-ephemeral-bubble { animation: live-bubble-pop 5.2s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
 @keyframes live-bubble-pop {
   0% { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.94); }

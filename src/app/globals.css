@@ -166,6 +166,7 @@ html[data-theme="light"] {
 
 html {
   background-color: var(--background);
+  scroll-behavior: smooth;
 }
 
 body {
@@ -191,6 +192,21 @@ button, a, input, textarea, select {
 * {
   scrollbar-color: var(--glass-border-strong) transparent;
   scrollbar-width: thin;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--glass-border-strong);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--accent-border);
 }
 
 *:focus-visible {

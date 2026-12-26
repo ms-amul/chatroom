@@ -20,6 +20,18 @@ body:has(.chat-shell) {
   color: var(--text-primary);
   overscroll-behavior: none;
   overscroll-behavior-x: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.chat-shell input,
+.chat-shell textarea,
+.chat-shell [contenteditable="true"],
+.chat-shell .allow-select {
+  user-select: text;
+  -webkit-user-select: text;
+  -webkit-touch-callout: default;
 }
 
 html[data-theme="light"] .chat-shell {
