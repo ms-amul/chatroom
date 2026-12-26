@@ -174,6 +174,7 @@ export async function POST(request: NextRequest) {
     if (
       action === 'rtc:signal' ||
       action === 'watch:sync' ||
+      action === 'dm:youtube:sync' ||
       action === 'live:bubble' ||
       action === 'wb:event' ||
       action === 'wb:toggle' ||
