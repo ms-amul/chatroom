@@ -249,7 +249,19 @@ export default function FloatingYouTubePlayer({
             if (!active) return;
             readyRef.current = true;
             if (wantPlayingRef.current) {
-              event.target.playVideo();
+              try {
+                event.target.playVideo();
+              } catch {
+                // Mobile browsers may block unmuted autoplay after async script load.
+              }
+              // If mobile browser blocked autoplay (stays unstarted/cued/paused), reflect paused state so user's tap triggers playVideo()
+              window.setTimeout(() => {
+                if (!active || !playerRef.current) return;
+                const st = playerRef.current.getPlayerState?.();
+                if (st !== 1 && st !== 3) {
+                  onPlayingChange(false);
+                }
+              }, 450);
             }
             const d = event.target.getDuration?.() || 0;
             if (d > 0) setDuration(d);
@@ -268,6 +280,8 @@ export default function FloatingYouTubePlayer({
               } else {
                 onPlayingChange(false);
               }
+            } else if (state === 5 || state === -1) {
+              onPlayingChange(false);
             } else if (state === 0 && !hasPlaylist) {
               onPlayingChange(false);
             }
@@ -495,8 +509,14 @@ export default function FloatingYouTubePlayer({
             type="button"
             onClick={onTogglePlay}
             aria-label={youtubePlaying ? 'Pause video' : 'Play video'}
-            className="absolute inset-0 z-10 cursor-pointer bg-transparent"
-          />
+            className="absolute inset-0 z-10 grid cursor-pointer place-items-center bg-transparent"
+          >
+            {!youtubePlaying && (
+              <span className="grid h-12 w-12 place-items-center rounded-full bg-red-600/95 text-white shadow-xl ring-2 ring-white/25 transition-transform hover:scale-105">
+                <Play className="h-5 w-5 translate-x-[1px] fill-current" />
+              </span>
+            )}
+          </button>
         )}
       </div>
 
