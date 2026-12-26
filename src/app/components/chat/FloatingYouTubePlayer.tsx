@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
 import {
   CirclePlay as Youtube,
   GripHorizontal,
@@ -10,6 +10,8 @@ import {
   SkipBack,
   SkipForward,
   Users,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
 import type { SharedYouTube } from './types';
@@ -17,6 +19,9 @@ import type { SharedYouTube } from './types';
 interface YTPlayerInstance {
   playVideo: () => void;
   pauseVideo: () => void;
+  mute: () => void;
+  unMute: () => void;
+  isMuted?: () => boolean;
   seekTo: (seconds: number, allowSeekAhead: boolean) => void;
   nextVideo: () => void;
   previousVideo: () => void;
@@ -25,8 +30,6 @@ interface YTPlayerInstance {
   getCurrentTime: () => number;
   getDuration: () => number;
   getPlayerState: () => number;
-  loadVideoById: (videoId: string, startSeconds?: number) => void;
-  loadPlaylist: (opts: { list: string; listType: string; index?: number; startSeconds?: number }) => void;
   destroy: () => void;
 }
 
@@ -34,23 +37,12 @@ interface YTGlobal {
   Player: new (
     el: HTMLElement | string,
     opts: {
-      width?: string | number;
-      height?: string | number;
-      videoId?: string;
-      playerVars?: Record<string, string | number>;
       events?: {
         onReady?: (ev: { target: YTPlayerInstance }) => void;
         onStateChange?: (ev: { data: number; target: YTPlayerInstance }) => void;
       };
     }
   ) => YTPlayerInstance;
-  PlayerState?: {
-    ENDED: number;
-    PLAYING: number;
-    PAUSED: number;
-    BUFFERING: number;
-    CUED: number;
-  };
 }
 
 let ytApiPromise: Promise<YTGlobal> | null = null;
@@ -149,7 +141,7 @@ export default function FloatingYouTubePlayer({
   onMinimize,
   onClose,
 }: FloatingYouTubePlayerProps) {
-  const hostRef = useRef<HTMLDivElement>(null);
+  const iframeRef = useRef<HTMLIFrameElement>(null);
   const playerRef = useRef<YTPlayerInstance | null>(null);
   const readyRef = useRef(false);
   const wantPlayingRef = useRef(youtubePlaying);
@@ -157,18 +149,43 @@ export default function FloatingYouTubePlayer({
   const seekingRef = useRef(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
+  const [isMuted, setIsMuted] = useState(false);
   const hasPlaylist = Boolean(youtubePlayer.playlistId);
 
   useEffect(() => {
     wantPlayingRef.current = youtubePlaying;
   }, [youtubePlaying]);
 
+  const safePlayWithMobileFallback = useCallback((target: YTPlayerInstance | null) => {
+    if (!target) return;
+    try {
+      target.playVideo();
+    } catch {
+      // Ignore sync errors
+    }
+    // If mobile browser blocks unmuted autoplay (especially remote sync or after async load),
+    // automatically mute & play so video starts smoothly in sync, and show the Unmute chip.
+    window.setTimeout(() => {
+      if (!wantPlayingRef.current || playerRef.current !== target) return;
+      const st = target.getPlayerState?.();
+      if (st !== 1 && st !== 3) {
+        try {
+          target.mute();
+          target.playVideo();
+          setIsMuted(true);
+        } catch {
+          onPlayingChange(false);
+        }
+      }
+    }, 320);
+  }, [onPlayingChange]);
+
   // Expose imperative controls to ChatRoom (for dock controls & DM sync)
   useEffect(() => {
     if (!playerControlsRef) return;
     playerControlsRef.current = {
       play: () => {
-        if (readyRef.current) playerRef.current?.playVideo();
+        if (readyRef.current) safePlayWithMobileFallback(playerRef.current);
       },
       pause: () => {
         if (readyRef.current) playerRef.current?.pauseVideo();
@@ -195,117 +212,87 @@ export default function FloatingYouTubePlayer({
     return () => {
       if (playerControlsRef) playerControlsRef.current = null;
     };
-  }, [playerControlsRef]);
+  }, [playerControlsRef, safePlayWithMobileFallback]);
 
-  // Mount / update official YouTube IFrame API player with controls=0
-  useEffect(() => {
-    let active = true;
-    const container = hostRef.current;
-    if (!container) return;
-
-    const mountPlayer = async () => {
-      const YT = await loadYouTubeIframeApi().catch(() => null);
-      if (!active || !YT || !hostRef.current) return;
-
-      if (playerRef.current && readyRef.current) {
-        if (youtubePlayer.playlistId && !youtubePlayer.videoId) {
-          playerRef.current.loadPlaylist({ list: youtubePlayer.playlistId, listType: 'playlist' });
-        } else if (youtubePlayer.videoId) {
-          playerRef.current.loadVideoById(youtubePlayer.videoId, 0);
-        }
-        return;
+  // Always use https://www.youtube.com/embed/... so www-widgetapi.js targetOrigin matches 100%
+  const embedSrc = useMemo(() => {
+    const origin = typeof window !== 'undefined' ? window.location.origin : '';
+    const params = new URLSearchParams({
+      autoplay: '1',
+      controls: '0',
+      disablekb: '1',
+      fs: '0',
+      iv_load_policy: '3',
+      modestbranding: '1',
+      playsinline: '1',
+      rel: '0',
+      enablejsapi: '1',
+    });
+    if (origin) params.set('origin', origin);
+    if (youtubePlayer.playlistId) {
+      params.set('list', youtubePlayer.playlistId);
+      if (!youtubePlayer.videoId) {
+        params.set('listType', 'playlist');
+        return `https://www.youtube.com/embed?${params.toString()}`;
       }
+      return `https://www.youtube.com/embed/${youtubePlayer.videoId}?${params.toString()}`;
+    }
+    const path = youtubePlayer.videoId ? youtubePlayer.videoId : 'videoseries';
+    return `https://www.youtube.com/embed/${path}?${params.toString()}`;
+  }, [youtubePlayer.videoId, youtubePlayer.playlistId]);
 
-      hostRef.current.innerHTML = '';
-      const mountEl = document.createElement('div');
-      mountEl.className = 'h-full w-full';
-      hostRef.current.appendChild(mountEl);
+  const attachYtPlayer = useCallback(async () => {
+    const el = iframeRef.current;
+    if (!el) return;
+    readyRef.current = false;
+    try {
+      playerRef.current?.destroy();
+    } catch {
+      // Ignore prior teardown errors
+    }
+    playerRef.current = null;
 
-      const playerVars: Record<string, string | number> = {
-        autoplay: 1,
-        controls: 0,
-        disablekb: 1,
-        fs: 0,
-        iv_load_policy: 3,
-        modestbranding: 1,
-        playsinline: 1,
-        rel: 0,
-        origin: window.location.origin,
-      };
-      if (youtubePlayer.playlistId) {
-        playerVars.list = youtubePlayer.playlistId;
-        if (!youtubePlayer.videoId) {
-          playerVars.listType = 'playlist';
-        }
-      }
+    const YT = await loadYouTubeIframeApi().catch(() => null);
+    if (!YT || iframeRef.current !== el) return;
 
-      playerRef.current = new YT.Player(mountEl, {
-        width: '100%',
-        height: '100%',
-        ...(youtubePlayer.videoId ? { videoId: youtubePlayer.videoId } : {}),
-        playerVars,
-        events: {
-          onReady: event => {
-            if (!active) return;
-            readyRef.current = true;
-            const iframe = hostRef.current?.querySelector('iframe');
-            if (iframe) {
-              iframe.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share');
-              iframe.setAttribute('playsinline', '1');
-              iframe.style.width = '100%';
-              iframe.style.height = '100%';
-              iframe.style.display = 'block';
-              iframe.style.border = '0';
-            }
-            if (wantPlayingRef.current) {
-              try {
-                event.target.playVideo();
-              } catch {
-                // Mobile browsers may block unmuted autoplay after async script load.
-              }
-              window.setTimeout(() => {
-                if (!active || !playerRef.current) return;
-                const st = playerRef.current.getPlayerState?.();
-                if (st !== 1 && st !== 3) {
-                  onPlayingChange(false);
-                }
-              }, 350);
-            }
-            const d = event.target.getDuration?.() || 0;
-            if (d > 0) setDuration(d);
-          },
-          onStateChange: event => {
-            if (!active) return;
-            const state = event.data;
-            const d = event.target.getDuration?.() || 0;
-            if (d > 0) setDuration(d);
-            if (state === 1 || state === 3) {
-              onPlayingChange(true);
-            } else if (state === 2) {
-              const recentVisibilityFlip = Date.now() - lastVisibilityChangeAtRef.current < 1600;
-              if ((document.hidden || recentVisibilityFlip) && wantPlayingRef.current) {
-                event.target.playVideo();
-              } else {
-                onPlayingChange(false);
-              }
-            } else if (state === 5 || state === -1) {
-              onPlayingChange(false);
-            } else if (state === 0 && !hasPlaylist) {
-              onPlayingChange(false);
-            }
-          },
+    playerRef.current = new YT.Player(el, {
+      events: {
+        onReady: event => {
+          if (iframeRef.current !== el) return;
+          readyRef.current = true;
+          const d = event.target.getDuration?.() || 0;
+          if (d > 0) setDuration(d);
+          if (typeof event.target.isMuted === 'function') {
+            setIsMuted(Boolean(event.target.isMuted()));
+          }
+          if (wantPlayingRef.current) {
+            safePlayWithMobileFallback(event.target);
+          }
         },
-      });
-    };
+        onStateChange: event => {
+          if (iframeRef.current !== el) return;
+          const state = event.data;
+          const d = event.target.getDuration?.() || 0;
+          if (d > 0) setDuration(d);
+          if (state === 1 || state === 3) {
+            onPlayingChange(true);
+          } else if (state === 2) {
+            const recentVisibilityFlip = Date.now() - lastVisibilityChangeAtRef.current < 1600;
+            if ((document.hidden || recentVisibilityFlip) && wantPlayingRef.current) {
+              event.target.playVideo();
+            } else {
+              onPlayingChange(false);
+            }
+          } else if (state === 5 || state === -1) {
+            onPlayingChange(false);
+          } else if (state === 0 && !hasPlaylist) {
+            onPlayingChange(false);
+          }
+        },
+      },
+    });
+  }, [hasPlaylist, onPlayingChange, safePlayWithMobileFallback]);
 
-    void mountPlayer();
-
-    return () => {
-      active = false;
-    };
-  }, [youtubePlayer.videoId, youtubePlayer.playlistId, hasPlaylist, onPlayingChange]);
-
-  // Destroy player only on unmount (closing the floating player)
   useEffect(() => {
     return () => {
       readyRef.current = false;
@@ -376,6 +363,17 @@ export default function FloatingYouTubePlayer({
     },
     [onSeek]
   );
+
+  const toggleMute = useCallback(() => {
+    if (!readyRef.current || !playerRef.current) return;
+    if (isMuted) {
+      playerRef.current.unMute();
+      setIsMuted(false);
+    } else {
+      playerRef.current.mute();
+      setIsMuted(true);
+    }
+  }, [isMuted]);
 
   // MediaSession lockscreen & notification controls
   useEffect(() => {
@@ -511,7 +509,16 @@ export default function FloatingYouTubePlayer({
       </header>
 
       <div className="relative aspect-video w-full overflow-hidden bg-black">
-        <div ref={hostRef} className="h-full w-full [&_iframe]:block [&_iframe]:h-full [&_iframe]:w-full" />
+        <iframe
+          ref={iframeRef}
+          key={`${youtubePlayer.videoId}:${youtubePlayer.playlistId || ''}`}
+          src={embedSrc}
+          onLoad={() => void attachYtPlayer()}
+          title={youtubePlayer.title}
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+          allowFullScreen
+          className="block h-full w-full border-0"
+        />
       </div>
 
       {!youtubePlayerMinimized && (
@@ -568,6 +575,26 @@ export default function FloatingYouTubePlayer({
           <span className="shrink-0 text-[10px] font-medium tabular-nums text-[var(--text-muted)]">
             {formatYtTime(duration)}
           </span>
+          <button
+            type="button"
+            onClick={toggleMute}
+            className={`inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-[10px] font-semibold transition-colors ${
+              isMuted
+                ? 'bg-[var(--accent-soft)] text-[var(--accent-text)]'
+                : 'text-[var(--text-secondary)] hover:bg-[var(--surface-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+            aria-label={isMuted ? 'Unmute video' : 'Mute video'}
+            title={isMuted ? 'Tap to unmute' : 'Mute'}
+          >
+            {isMuted ? (
+              <>
+                <VolumeX className="h-3.5 w-3.5" />
+                <span>Unmute</span>
+              </>
+            ) : (
+              <Volume2 className="h-3.5 w-3.5" />
+            )}
+          </button>
         </div>
       )}
     </aside>
