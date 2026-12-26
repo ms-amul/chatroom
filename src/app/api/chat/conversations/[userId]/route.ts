@@ -70,7 +70,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         { senderId: peerId, recipientId: currentId },
       ],
     })
-      .sort({ sentAt: -1 })
+      .sort({ sentAt: -1, _id: -1 })
       .limit(limit + 1)
       .lean()) as unknown as ChatMessageRecord[];
 
@@ -96,7 +96,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         sentAt: message.sentAt,
         ...(message.expiresAt ? { expiresAt: message.expiresAt.toISOString() } : {}),
       })),
-    });
+    }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     console.error('Chatroom history error:', error);
     return NextResponse.json({ error: 'Unable to load conversation.' }, { status: 500 });

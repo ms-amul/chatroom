@@ -67,7 +67,7 @@ export async function GET(request: NextRequest, { params }: Context) {
     expiresAt: { $gt: now },
     sentAt: beforeDate ? { $gte: cutoff, $lt: beforeDate } : { $gte: cutoff },
   })
-    .sort({ sentAt: -1 })
+    .sort({ sentAt: -1, _id: -1 })
     .limit(limit + 1)
     .lean();
 
@@ -97,7 +97,7 @@ export async function GET(request: NextRequest, { params }: Context) {
         sentAt: item.sentAt.toISOString(),
       };
     }),
-  });
+  }, { headers: { 'Cache-Control': 'no-store' } });
 }
 
 export async function POST(request: NextRequest, { params }: Context) {

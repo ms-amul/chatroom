@@ -90,7 +90,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       success: true,
       rooms: rooms.map(room => serializeRoom(room, userId.toString(), isAdmin, countMap.get(String(room._id)) ?? 0)),
-    });
+    }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     console.error('Chatroom rooms list failed:', error);
     return NextResponse.json({ error: 'Unable to load rooms.' }, { status: 500 });
