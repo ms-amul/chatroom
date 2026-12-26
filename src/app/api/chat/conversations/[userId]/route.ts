@@ -54,22 +54,36 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const access = await getConversationAccess(request, userId);
     if (access.response) return access.response;
 
+    const { searchParams } = new URL(request.url);
+    const rawLimit = Number(searchParams.get('limit'));
+    const limit = Number.isFinite(rawLimit) ? Math.min(100, Math.max(1, Math.floor(rawLimit))) : 80;
+    const beforeParam = searchParams.get('before');
+    const beforeDate = beforeParam && !Number.isNaN(Date.parse(beforeParam)) ? new Date(beforeParam) : null;
+
     const currentId = access.currentUser!._id;
     const peerId = access.peer!._id;
     const rows = (await ChatMessage.find({
       expiresAt: { $gt: new Date() },
+      ...(beforeDate ? { sentAt: { $lt: beforeDate } } : {}),
       $or: [
         { senderId: currentId, recipientId: peerId },
         { senderId: peerId, recipientId: currentId },
       ],
     })
       .sort({ sentAt: -1 })
-      .limit(100)
+      .limit(limit + 1)
       .lean()) as unknown as ChatMessageRecord[];
+
+    const hasMore = rows.length > limit;
+    const pageRows = hasMore ? rows.slice(0, limit) : rows;
+    const ordered = pageRows.reverse();
+    const nextCursor = hasMore && ordered[0]?.sentAt ? ordered[0].sentAt.toISOString() : null;
 
     return NextResponse.json({
       success: true,
-      messages: rows.reverse().map(message => ({
+      hasMore,
+      nextCursor,
+      messages: ordered.map(message => ({
         id: message._id.toString(),
         senderId: message.senderId.toString(),
         recipientId: message.recipientId.toString(),

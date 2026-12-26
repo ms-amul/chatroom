@@ -185,7 +185,7 @@ export default function ChatComposer({
         {replyTarget && (
           <div
             key={replyTarget.id}
-            className="reply-banner reply-banner-in mb-2 flex items-center justify-between gap-2 rounded-xl border border-[var(--gz-accent-border)] bg-[var(--gz-surface-2)] px-3 py-1.5 text-xs"
+            className="reply-banner reply-banner-in mb-2 flex items-center justify-between gap-2 rounded-[8px] border border-[var(--gz-accent-border)] bg-[var(--gz-surface-2)] px-3 py-1.5 text-xs"
           >
             <div className="flex min-w-0 flex-1 items-center gap-2 border-l-2 border-[var(--gz-accent-1)] pl-2">
               <CornerUpLeft className="h-3.5 w-3.5 shrink-0 text-[var(--gz-accent-3)]" />

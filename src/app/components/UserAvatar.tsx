@@ -33,7 +33,7 @@ const PIXEL_SIZES: Record<keyof typeof sizes, number> = {
   lg: 64,
   xl: 80,
   profile: 144,
-  cover: 1280,
+  cover: 640,
 };
 
 export default function UserAvatar({

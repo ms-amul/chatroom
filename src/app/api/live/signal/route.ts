@@ -185,6 +185,60 @@ export async function POST(request: NextRequest) {
           ? body.targetSocketId
           : null;
 
+      let validatedPayload: Record<string, unknown> =
+        body.payload && typeof body.payload === 'object' && !Array.isArray(body.payload)
+          ? { ...(body.payload as Record<string, unknown>) }
+          : {};
+
+      if (action === 'game:state' || action === 'game:action') {
+        const serializedLen = JSON.stringify(validatedPayload).length;
+        if (serializedLen > (action === 'game:state' ? 32_768 : 8_192)) {
+          return NextResponse.json({ error: 'Game event payload exceeds size limit.' }, { status: 400 });
+        }
+
+        const activePeers = await LiveRoomPeer.find({
+          roomId,
+          expiresAt: { $gt: now },
+        })
+          .select('userId isCreator joinedAt')
+          .sort({ isCreator: -1, joinedAt: 1, userId: 1 })
+          .lean();
+
+        const isMember = activePeers.some(p => p.userId === userId);
+        if (!isMember) {
+          return NextResponse.json({ error: 'Join the room before sending game events.' }, { status: 403 });
+        }
+
+        if (action === 'game:state') {
+          const hostUserId = activePeers[0]?.userId;
+          if (hostUserId && hostUserId !== userId) {
+            return NextResponse.json({ error: 'Only the room host can publish authoritative game state.' }, { status: 403 });
+          }
+          if (validatedPayload.scores && typeof validatedPayload.scores === 'object' && !Array.isArray(validatedPayload.scores)) {
+            const scores = validatedPayload.scores as Record<string, unknown>;
+            for (const value of Object.values(scores)) {
+              if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 1_000_000) {
+                return NextResponse.json({ error: 'Invalid score value in game state.' }, { status: 400 });
+              }
+            }
+          }
+        } else {
+          const moveType =
+            typeof validatedPayload.type === 'string'
+              ? validatedPayload.type
+              : typeof validatedPayload.action === 'string'
+                ? validatedPayload.action
+                : '';
+          if (!moveType || moveType.length > 48) {
+            return NextResponse.json({ error: 'Invalid game action type.' }, { status: 400 });
+          }
+          validatedPayload = {
+            ...validatedPayload,
+            actorUserId: userId,
+          };
+        }
+      }
+
       const eventNow = new Date();
       await LiveSignalEvent.create({
         roomId,
@@ -193,7 +247,7 @@ export async function POST(request: NextRequest) {
         fromUsername: user.username,
         targetSocketId,
         type: action,
-        payload: body.payload ?? {},
+        payload: validatedPayload,
         createdAt: eventNow,
         expiresAt: new Date(eventNow.getTime() + EVENT_TTL_MS),
       });
