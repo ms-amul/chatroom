@@ -53,20 +53,35 @@ export async function GET(request: NextRequest, { params }: Context) {
   const { roomId } = await params;
   const access = await authorize(request, roomId);
   if (access.response) return access.response;
+
+  const { searchParams } = new URL(request.url);
+  const rawLimit = Number(searchParams.get('limit'));
+  const limit = Number.isFinite(rawLimit) ? Math.min(100, Math.max(1, Math.floor(rawLimit))) : 80;
+  const beforeParam = searchParams.get('before');
+  const beforeDate = beforeParam && !Number.isNaN(Date.parse(beforeParam)) ? new Date(beforeParam) : null;
+
   const now = new Date();
+  const cutoff = new Date(now.getTime() - 1 * 24 * 60 * 60 * 1000);
   const messages = await ChatRoomMessage.find({
     roomId: access.room!._id,
     expiresAt: { $gt: now },
-    sentAt: { $gte: new Date(now.getTime() - 1 * 24 * 60 * 60 * 1000) },
+    sentAt: beforeDate ? { $gte: cutoff, $lt: beforeDate } : { $gte: cutoff },
   })
     .sort({ sentAt: -1 })
-    .limit(100)
+    .limit(limit + 1)
     .lean();
+
+  const hasMore = messages.length > limit;
+  const pageRows = hasMore ? messages.slice(0, limit) : messages;
+  const ordered = pageRows.reverse();
+  const nextCursor = hasMore && ordered[0]?.sentAt ? ordered[0].sentAt.toISOString() : null;
 
   const viewerIsAdmin = hasAdminAccess(access.current);
   return NextResponse.json({
     success: true,
-    messages: messages.reverse().map(item => {
+    hasMore,
+    nextCursor,
+    messages: ordered.map(item => {
       const hydratedMedia = hydrateMessageMedia(item.media as StoredMediaMeta | null);
       const isAnonymous = Boolean(item.anonymous);
       return {

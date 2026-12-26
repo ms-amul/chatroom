@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowUpRight,
@@ -90,9 +91,30 @@ export default function ChatSidebar({
   onDeleteChat,
   onOpenLogoutConfirm,
 }: ChatSidebarProps) {
+  const [contactRenderLimit, setContactRenderLimit] = useState(35);
+  const loadMoreRef = useRef<HTMLDivElement>(null);
+
   const isEffectiveOnline = (contact: Contact) => (contact.online || onlineIds.has(contact.id)) && contact.status !== 'offline';
   const onlineVisibleContacts = peopleTab === 'all' ? visibleContacts.filter(isEffectiveOnline) : [];
   const offlineVisibleContacts = peopleTab === 'all' ? visibleContacts.filter(contact => !isEffectiveOnline(contact)) : [];
+  const totalDisplayedContacts =
+    peopleTab === 'all' ? onlineVisibleContacts.length + offlineVisibleContacts.length : visibleContacts.length;
+
+  useEffect(() => {
+    const node = loadMoreRef.current;
+    if (!node || totalDisplayedContacts <= contactRenderLimit) return;
+    if (!('IntersectionObserver' in window)) return;
+    const observer = new IntersectionObserver(
+      entries => {
+        if (entries.some(entry => entry.isIntersecting)) {
+          setContactRenderLimit(current => current + 35);
+        }
+      },
+      { rootMargin: '120px' }
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [contactRenderLimit, totalDisplayedContacts]);
 
   const activeBadge = (user.badges || []).find(badge => Object.prototype.hasOwnProperty.call(BADGE_LABELS, badge)) as
     | MemberBadge
@@ -530,12 +552,25 @@ export default function ChatSidebar({
                       </span>
                       <span className="text-[10px] tabular-nums text-[var(--text-muted)]">{offlineVisibleContacts.length}</span>
                     </div>
-                    {offlineVisibleContacts.map(contact => renderContactRow(contact, false, true))}
+                    {offlineVisibleContacts
+                      .slice(0, Math.max(0, contactRenderLimit - onlineVisibleContacts.length))
+                      .map(contact => renderContactRow(contact, false, true))}
                   </section>
                 )}
               </div>
             ) : (
-              visibleContacts.map(contact => renderContactRow(contact, isEffectiveOnline(contact)))
+              visibleContacts.slice(0, contactRenderLimit).map(contact => renderContactRow(contact, isEffectiveOnline(contact)))
+            )}
+            {totalDisplayedContacts > contactRenderLimit && (
+              <div ref={loadMoreRef} className="px-2 py-2 text-center">
+                <button
+                  type="button"
+                  onClick={() => setContactRenderLimit(current => current + 35)}
+                  className="w-full rounded-[8px] border border-[var(--glass-border)] bg-[var(--surface-secondary)] py-1.5 text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                >
+                  Show more ({totalDisplayedContacts - contactRenderLimit} remaining)
+                </button>
+              </div>
             )}
           </div>
         )}

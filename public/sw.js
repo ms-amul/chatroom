@@ -1,7 +1,7 @@
 const CACHE_PREFIX = 'goszip-';
-const STATIC_MEDIA_CACHE = `${CACHE_PREFIX}public-media-v4`;
+const STATIC_MEDIA_CACHE = `${CACHE_PREFIX}public-media-v5`;
 const NEXT_CHUNKS_CACHE = `${CACHE_PREFIX}next-chunks-v2`;
-const IMAGE_OPTIMIZER_CACHE = `${CACHE_PREFIX}images-v3`;
+const IMAGE_OPTIMIZER_CACHE = `${CACHE_PREFIX}images-v4`;
 
 const PRECACHE_PUBLIC_ASSETS = [
   '/icons/icon-192x192.png',
@@ -110,9 +110,10 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // 2. Mutable public static media (backgrounds, role badges, icons) -> instant cache + background refresh on new deploys
+  // 2. Mutable public static media (backgrounds, avatars, role badges, icons) -> instant cache + background refresh on new deploys
   if (
     url.pathname.startsWith('/bg/') ||
+    url.pathname.startsWith('/pfp/') ||
     url.pathname.startsWith('/roles/') ||
     url.pathname.startsWith('/icons/') ||
     url.pathname === '/icon.svg'
@@ -121,10 +122,9 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // 3. Static audio and avatars
+  // 3. Static audio
   if (
     url.pathname.startsWith('/audio/') ||
-    url.pathname.startsWith('/pfp/') ||
     url.pathname === '/notification.mp3'
   ) {
     event.respondWith(cacheFirst(request, STATIC_MEDIA_CACHE, 120));

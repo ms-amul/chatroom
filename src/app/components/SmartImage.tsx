@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import Image, { type ImageLoaderProps } from 'next/image';
 
 const passthroughLoader = ({ src }: ImageLoaderProps) => src;
@@ -11,14 +12,7 @@ function isNextOptimizableSrc(src: string): boolean {
   }
   try {
     const parsed = new URL(src);
-    if (parsed.protocol !== 'https:') return false;
-    const host = parsed.hostname.toLowerCase();
-    return (
-      host === 'utfs.io' ||
-      host.endsWith('.ufs.sh') ||
-      host === 'i.ytimg.com' ||
-      host.endsWith('.giphy.com')
-    );
+    return parsed.protocol === 'https:';
   } catch {
     return false;
   }
@@ -64,9 +58,19 @@ export default function SmartImage({
   onError,
   unoptimized = false,
 }: SmartImageProps) {
+  const [fallbackSrc, setFallbackSrc] = useState<string | null>(null);
   const optimizable = isNextOptimizableSrc(src);
   const animated = isAnimatedGifSrc(src);
-  const shouldBypassOptimizer = unoptimized || animated || !optimizable;
+  const usingFallback = fallbackSrc === src;
+  const shouldBypassOptimizer = unoptimized || animated || !optimizable || usingFallback;
+
+  const handleError = () => {
+    if (!shouldBypassOptimizer && optimizable && !usingFallback) {
+      setFallbackSrc(src);
+      return;
+    }
+    onError?.();
+  };
 
   return (
     <Image
@@ -80,9 +84,9 @@ export default function SmartImage({
       loading={priority ? undefined : loading ?? 'lazy'}
       decoding="async"
       unoptimized={shouldBypassOptimizer}
-      loader={optimizable ? undefined : passthroughLoader}
+      loader={shouldBypassOptimizer ? passthroughLoader : undefined}
       referrerPolicy={referrerPolicy}
-      onError={onError}
+      onError={handleError}
       className={className}
     />
   );

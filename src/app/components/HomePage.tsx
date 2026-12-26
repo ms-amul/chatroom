@@ -1,6 +1,7 @@
 'use client';
 
 import '@/app/styles/home.css';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import {
@@ -27,7 +28,11 @@ import {
   Zap,
 } from 'lucide-react';
 import ThemeToggleButton from '@/app/components/ThemeToggleButton';
-import ReferenceGlobe from '@/app/components/home/ReferenceGlobe';
+
+const ReferenceGlobe = dynamic(() => import('@/app/components/home/ReferenceGlobe'), {
+  ssr: false,
+  loading: () => null,
+});
 
 interface HomePageProps {
   onEnter: () => void;
@@ -81,6 +86,20 @@ export default function HomePage({ onEnter, onPreload }: HomePageProps) {
   const pageRef = useRef<HTMLDivElement>(null);
   const globeRef = useRef<HTMLDivElement>(null);
   const [navScrolled, setNavScrolled] = useState(false);
+  const [mountGlobe, setMountGlobe] = useState(false);
+
+  useEffect(() => {
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof win.requestIdleCallback === 'function') {
+      const id = win.requestIdleCallback(() => setMountGlobe(true), { timeout: 350 });
+      return () => win.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(() => setMountGlobe(true), 60);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     const updateNav = () => setNavScrolled(window.scrollY > 28);
@@ -155,7 +174,7 @@ export default function HomePage({ onEnter, onPreload }: HomePageProps) {
         <section className="goszip-hero-stage relative">
           <div className="goszip-reference-hero relative mx-auto min-h-[calc(100svh-68px)] w-full max-w-[1680px] px-4 pb-10 pt-8 sm:px-7 lg:px-12 2xl:px-16">
             <div className="goszip-globe-scene" ref={globeRef} data-active="true" aria-label="A globe of moving light particles connecting people around the world" role="img">
-              <ReferenceGlobe />
+              {mountGlobe && <ReferenceGlobe />}
             </div>
             <div className="goszip-reference-hero-copy">
               <p className="goszip-eyebrow">GOSZIP · CHAT AND LIVE HANGOUTS</p>
