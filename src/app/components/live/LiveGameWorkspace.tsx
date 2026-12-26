@@ -388,8 +388,15 @@ export default function LiveGameWorkspace({
       if (!active) return;
       const runImmediately = pollRequested;
       pollRequested = false;
-      const pollDelay =
-        runImmediately ? 0 : gameMode === 'space' ? 200 : socketReadyRef.current ? 850 : 480;
+      const pollDelay = runImmediately
+        ? 0
+        : socketReadyRef.current
+          ? gameMode === 'space'
+            ? 1500
+            : 2000
+          : gameMode === 'space'
+            ? 350
+            : 800;
       pollTimer = window.setTimeout(() => void scheduleLoop(), pollDelay);
     };
     void scheduleLoop();

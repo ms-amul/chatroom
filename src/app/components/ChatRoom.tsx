@@ -2461,6 +2461,9 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       if (!response.ok || !data.success) throw new Error(data.error || 'Unable to send screen effect.');
       const savedMessage = data.message as ChatMessage;
       seenMessageIdsRef.current.add(savedMessage.id);
+      if (socketRef.current?.readyState === WebSocket.OPEN) {
+        socketRef.current.send(JSON.stringify({ type: 'chat:notify', messageId: savedMessage.id }));
+      }
       playedEffectIdsRef.current.add(savedMessage.id);
       persistPlayedEffects(user.id, playedEffectIdsRef.current);
       showScreenEffect(savedMessage.effect || emoji);
@@ -2843,6 +2846,15 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       if (!response.ok || !data.success) throw new Error(data.error || 'Message could not be sent.');
       const savedMessage = data.message as ChatMessage;
       seenMessageIdsRef.current.add(savedMessage.id);
+      if (socketRef.current?.readyState === WebSocket.OPEN) {
+        socketRef.current.send(
+          JSON.stringify(
+            targetContact
+              ? { type: 'chat:notify', messageId: savedMessage.id }
+              : { type: 'room:notify', roomId: targetRoom!.id, messageId: savedMessage.id }
+          )
+        );
+      }
       if (targetContact) {
         setMessages(current => {
           const existing = (current[targetContact.id] || []).filter(message => message.id !== tempId && message.id !== savedMessage.id);
@@ -3013,6 +3025,15 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
           return;
         }
         const updated = data.message as ChatMessage;
+        if (socketRef.current?.readyState === WebSocket.OPEN) {
+          socketRef.current.send(
+            JSON.stringify(
+              scope === 'dm'
+                ? { type: 'chat:notify', messageId: updated.id, updated: true }
+                : { type: 'room:notify', roomId: roomId!, messageId: updated.id, updated: true }
+            )
+          );
+        }
         if (scope === 'dm' && peerId) {
           setMessages(current => ({
             ...current,
@@ -3087,6 +3108,15 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
       }
       const savedMessage = data.message as ChatMessage;
       seenMessageIdsRef.current.add(savedMessage.id);
+      if (socketRef.current?.readyState === WebSocket.OPEN) {
+        socketRef.current.send(
+          JSON.stringify(
+            targetContact
+              ? { type: 'chat:notify', messageId: savedMessage.id }
+              : { type: 'room:notify', roomId: targetRoom!.id, messageId: savedMessage.id }
+          )
+        );
+      }
       if (targetContact) {
         setMessages(current => {
           const existing = current[targetContact.id] || [];
