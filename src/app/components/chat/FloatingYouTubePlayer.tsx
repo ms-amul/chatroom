@@ -16,72 +16,7 @@ import {
 } from 'lucide-react';
 import type { SharedYouTube } from './types';
 
-interface YTPlayerInstance {
-  playVideo: () => void;
-  pauseVideo: () => void;
-  mute: () => void;
-  unMute: () => void;
-  isMuted?: () => boolean;
-  seekTo: (seconds: number, allowSeekAhead: boolean) => void;
-  nextVideo: () => void;
-  previousVideo: () => void;
-  playVideoAt?: (index: number) => void;
-  getPlaylistIndex?: () => number;
-  getCurrentTime: () => number;
-  getDuration: () => number;
-  getPlayerState: () => number;
-  destroy: () => void;
-}
-
-interface YTGlobal {
-  Player: new (
-    el: HTMLElement | string,
-    opts: {
-      events?: {
-        onReady?: (ev: { target: YTPlayerInstance }) => void;
-        onStateChange?: (ev: { data: number; target: YTPlayerInstance }) => void;
-      };
-    }
-  ) => YTPlayerInstance;
-}
-
-let ytApiPromise: Promise<YTGlobal> | null = null;
-
-function loadYouTubeIframeApi(): Promise<YTGlobal> {
-  if (typeof window === 'undefined') {
-    return Promise.reject(new Error('No window'));
-  }
-  const win = window as unknown as { YT?: YTGlobal; onYouTubeIframeAPIReady?: () => void };
-  if (win.YT?.Player) {
-    return Promise.resolve(win.YT);
-  }
-  if (ytApiPromise) return ytApiPromise;
-
-  ytApiPromise = new Promise<YTGlobal>((resolve, reject) => {
-    const prevReady = win.onYouTubeIframeAPIReady;
-    win.onYouTubeIframeAPIReady = () => {
-      prevReady?.();
-      if (win.YT?.Player) resolve(win.YT);
-      else reject(new Error('YouTube API unavailable'));
-    };
-    const existingScript = document.querySelector('script[src="https://www.youtube.com/iframe_api"]');
-    if (!existingScript) {
-      const script = document.createElement('script');
-      script.src = 'https://www.youtube.com/iframe_api';
-      script.async = true;
-      script.onerror = () => {
-        ytApiPromise = null;
-        reject(new Error('Failed to load YouTube IFrame API'));
-      };
-      document.head.appendChild(script);
-    }
-    window.setTimeout(() => {
-      if (win.YT?.Player) resolve(win.YT);
-    }, 2000);
-  });
-
-  return ytApiPromise;
-}
+const YT_ORIGIN = 'https://www.youtube.com';
 
 function formatYtTime(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
@@ -142,9 +77,11 @@ export default function FloatingYouTubePlayer({
   onClose,
 }: FloatingYouTubePlayerProps) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
-  const playerRef = useRef<YTPlayerInstance | null>(null);
-  const readyRef = useRef(false);
+  const loadedRef = useRef(false);
   const wantPlayingRef = useRef(youtubePlaying);
+  const playerStateRef = useRef<number>(-1);
+  const currentTimeRef = useRef(0);
+  const playlistIndexRef = useRef(0);
   const lastVisibilityChangeAtRef = useRef(0);
   const seekingRef = useRef(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -156,65 +93,50 @@ export default function FloatingYouTubePlayer({
     wantPlayingRef.current = youtubePlaying;
   }, [youtubePlaying]);
 
-  const safePlayWithMobileFallback = useCallback((target: YTPlayerInstance | null) => {
-    if (!target) return;
+  const sendCommand = useCallback((func: string, args: unknown[] = []) => {
+    const win = iframeRef.current?.contentWindow;
+    if (!win || !loadedRef.current) return;
     try {
-      target.playVideo();
+      win.postMessage(JSON.stringify({ event: 'command', func, args }), YT_ORIGIN);
     } catch {
-      // Ignore sync errors
+      // Ignore cross-origin errors while iframe navigates
     }
-    // If mobile browser blocks unmuted autoplay (especially remote sync or after async load),
-    // automatically mute & play so video starts smoothly in sync, and show the Unmute chip.
+  }, []);
+
+  const playWithMobileFallback = useCallback(() => {
+    sendCommand('playVideo');
     window.setTimeout(() => {
-      if (!wantPlayingRef.current || playerRef.current !== target) return;
-      const st = target.getPlayerState?.();
-      if (st !== 1 && st !== 3) {
-        try {
-          target.mute();
-          target.playVideo();
-          setIsMuted(true);
-        } catch {
-          onPlayingChange(false);
-        }
+      if (!wantPlayingRef.current || !loadedRef.current) return;
+      if (playerStateRef.current !== 1 && playerStateRef.current !== 3) {
+        sendCommand('mute');
+        sendCommand('playVideo');
+        setIsMuted(true);
       }
     }, 320);
-  }, [onPlayingChange]);
+  }, [sendCommand]);
 
-  // Expose imperative controls to ChatRoom (for dock controls & DM sync)
+  // Expose imperative synchronous controls to ChatRoom (for dock controls, popup Play/Pause, & DM sync)
   useEffect(() => {
     if (!playerControlsRef) return;
     playerControlsRef.current = {
-      play: () => {
-        if (readyRef.current) safePlayWithMobileFallback(playerRef.current);
-      },
-      pause: () => {
-        if (readyRef.current) playerRef.current?.pauseVideo();
-      },
+      play: () => playWithMobileFallback(),
+      pause: () => sendCommand('pauseVideo'),
       seekTo: (sec: number) => {
-        if (readyRef.current) {
-          playerRef.current?.seekTo(sec, true);
-          setCurrentTime(sec);
-        }
+        currentTimeRef.current = sec;
+        setCurrentTime(sec);
+        sendCommand('seekTo', [sec, true]);
       },
-      next: () => {
-        if (readyRef.current) playerRef.current?.nextVideo();
-      },
-      prev: () => {
-        if (readyRef.current) playerRef.current?.previousVideo();
-      },
-      playVideoAt: (index: number) => {
-        if (readyRef.current) playerRef.current?.playVideoAt?.(index);
-      },
-      getPlaylistIndex: () =>
-        readyRef.current && playerRef.current?.getPlaylistIndex ? playerRef.current.getPlaylistIndex() : 0,
-      getCurrentTime: () => (readyRef.current && playerRef.current ? playerRef.current.getCurrentTime() || 0 : 0),
+      next: () => sendCommand('nextVideo'),
+      prev: () => sendCommand('previousVideo'),
+      playVideoAt: (index: number) => sendCommand('playVideoAt', [index]),
+      getPlaylistIndex: () => playlistIndexRef.current,
+      getCurrentTime: () => currentTimeRef.current,
     };
     return () => {
       if (playerControlsRef) playerControlsRef.current = null;
     };
-  }, [playerControlsRef, safePlayWithMobileFallback]);
+  }, [playerControlsRef, playWithMobileFallback, sendCommand]);
 
-  // Always use https://www.youtube.com/embed/... so www-widgetapi.js targetOrigin matches 100%
   const embedSrc = useMemo(() => {
     const origin = typeof window !== 'undefined' ? window.location.origin : '';
     const params = new URLSearchParams({
@@ -227,96 +149,102 @@ export default function FloatingYouTubePlayer({
       playsinline: '1',
       rel: '0',
       enablejsapi: '1',
+      widgetid: '1',
     });
     if (origin) params.set('origin', origin);
     if (youtubePlayer.playlistId) {
       params.set('list', youtubePlayer.playlistId);
       if (!youtubePlayer.videoId) {
         params.set('listType', 'playlist');
-        return `https://www.youtube.com/embed?${params.toString()}`;
+        return `${YT_ORIGIN}/embed?${params.toString()}`;
       }
-      return `https://www.youtube.com/embed/${youtubePlayer.videoId}?${params.toString()}`;
+      return `${YT_ORIGIN}/embed/${youtubePlayer.videoId}?${params.toString()}`;
     }
     const path = youtubePlayer.videoId ? youtubePlayer.videoId : 'videoseries';
-    return `https://www.youtube.com/embed/${path}?${params.toString()}`;
+    return `${YT_ORIGIN}/embed/${path}?${params.toString()}`;
   }, [youtubePlayer.videoId, youtubePlayer.playlistId]);
 
-  const attachYtPlayer = useCallback(async () => {
-    const el = iframeRef.current;
-    if (!el) return;
-    readyRef.current = false;
+  const handleIframeLoad = useCallback(() => {
+    const win = iframeRef.current?.contentWindow;
+    if (!win) return;
+    loadedRef.current = true;
+    playerStateRef.current = -1;
     try {
-      playerRef.current?.destroy();
-    } catch {
-      // Ignore prior teardown errors
-    }
-    playerRef.current = null;
-
-    const YT = await loadYouTubeIframeApi().catch(() => null);
-    if (!YT || iframeRef.current !== el) return;
-
-    playerRef.current = new YT.Player(el, {
-      events: {
-        onReady: event => {
-          if (iframeRef.current !== el) return;
-          readyRef.current = true;
-          const d = event.target.getDuration?.() || 0;
-          if (d > 0) setDuration(d);
-          if (typeof event.target.isMuted === 'function') {
-            setIsMuted(Boolean(event.target.isMuted()));
-          }
-          if (wantPlayingRef.current) {
-            safePlayWithMobileFallback(event.target);
-          }
-        },
-        onStateChange: event => {
-          if (iframeRef.current !== el) return;
-          const state = event.data;
-          const d = event.target.getDuration?.() || 0;
-          if (d > 0) setDuration(d);
-          if (state === 1 || state === 3) {
-            onPlayingChange(true);
-          } else if (state === 2) {
-            const recentVisibilityFlip = Date.now() - lastVisibilityChangeAtRef.current < 1600;
-            if ((document.hidden || recentVisibilityFlip) && wantPlayingRef.current) {
-              event.target.playVideo();
-            } else {
-              onPlayingChange(false);
-            }
-          } else if (state === 5 || state === -1) {
-            onPlayingChange(false);
-          } else if (state === 0 && !hasPlaylist) {
-            onPlayingChange(false);
-          }
-        },
-      },
-    });
-  }, [hasPlaylist, onPlayingChange, safePlayWithMobileFallback]);
-
-  useEffect(() => {
-    return () => {
-      readyRef.current = false;
-      try {
-        playerRef.current?.destroy();
-      } catch {
-        // Ignore teardown errors.
+      win.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), YT_ORIGIN);
+      win.postMessage(JSON.stringify({ event: 'command', func: 'addEventListener', args: ['onStateChange'] }), YT_ORIGIN);
+      if (wantPlayingRef.current) {
+        playWithMobileFallback();
       }
-      playerRef.current = null;
-    };
-  }, []);
+    } catch {
+      // Ignore transient navigation errors
+    }
+  }, [playWithMobileFallback]);
 
-  // Poll timeline progress cleanly every 500ms while playing
+  // Listen to YouTube postMessage infoDelivery & onStateChange events
   useEffect(() => {
-    if (!youtubePlaying) return;
-    const timer = window.setInterval(() => {
-      if (!readyRef.current || !playerRef.current || seekingRef.current) return;
-      const t = playerRef.current.getCurrentTime?.() || 0;
-      const d = playerRef.current.getDuration?.() || 0;
-      setCurrentTime(t);
-      if (d > 0) setDuration(d);
-    }, 500);
-    return () => window.clearInterval(timer);
-  }, [youtubePlaying]);
+    const onMessage = (event: MessageEvent) => {
+      if (event.origin !== YT_ORIGIN && event.origin !== 'https://www.youtube-nocookie.com') return;
+      let payload: unknown = event.data;
+      if (typeof payload === 'string') {
+        try {
+          payload = JSON.parse(payload);
+        } catch {
+          return;
+        }
+      }
+      if (!payload || typeof payload !== 'object') return;
+      const record = payload as {
+        event?: string;
+        info?: {
+          playerState?: number;
+          currentTime?: number;
+          duration?: number;
+          muted?: boolean;
+          playlistIndex?: number;
+        } | number;
+      };
+
+      const infoObj = record.info && typeof record.info === 'object' ? record.info : null;
+      if (infoObj) {
+        if (typeof infoObj.currentTime === 'number' && !seekingRef.current) {
+          currentTimeRef.current = infoObj.currentTime;
+          setCurrentTime(infoObj.currentTime);
+        }
+        if (typeof infoObj.duration === 'number' && infoObj.duration > 0) {
+          setDuration(infoObj.duration);
+        }
+        if (typeof infoObj.muted === 'boolean') {
+          setIsMuted(infoObj.muted);
+        }
+        if (typeof infoObj.playlistIndex === 'number' && infoObj.playlistIndex >= 0) {
+          playlistIndexRef.current = infoObj.playlistIndex;
+        }
+      }
+
+      const playerState =
+        typeof record.info === 'number' ? record.info : infoObj ? infoObj.playerState : undefined;
+      if (typeof playerState !== 'number') return;
+
+      playerStateRef.current = playerState;
+      if (playerState === 1 || playerState === 3) {
+        onPlayingChange(true);
+      } else if (playerState === 2) {
+        const recentVisibilityFlip = Date.now() - lastVisibilityChangeAtRef.current < 1600;
+        if ((document.hidden || recentVisibilityFlip) && wantPlayingRef.current) {
+          sendCommand('playVideo');
+        } else {
+          onPlayingChange(false);
+        }
+      } else if (playerState === 5 || playerState === -1) {
+        onPlayingChange(false);
+      } else if (playerState === 0 && !hasPlaylist) {
+        onPlayingChange(false);
+      }
+    };
+
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, [hasPlaylist, onPlayingChange, sendCommand]);
 
   // Auto-resume on tab/app visibility switch when user expects playback
   useEffect(() => {
@@ -327,22 +255,14 @@ export default function FloatingYouTubePlayer({
         if (id) window.clearTimeout(id);
       }
     };
-    const assertPlay = () => {
-      if (!readyRef.current || !playerRef.current || !wantPlayingRef.current) return;
-      try {
-        playerRef.current.playVideo();
-      } catch {
-        // Ignore browser autoplay restrictions.
-      }
-    };
     const onVisibility = () => {
       lastVisibilityChangeAtRef.current = Date.now();
       clearTimers();
       if (!wantPlayingRef.current) return;
-      assertPlay();
-      timers.push(window.setTimeout(assertPlay, 100));
-      timers.push(window.setTimeout(assertPlay, 350));
-      timers.push(window.setTimeout(assertPlay, 900));
+      sendCommand('playVideo');
+      timers.push(window.setTimeout(() => sendCommand('playVideo'), 100));
+      timers.push(window.setTimeout(() => sendCommand('playVideo'), 350));
+      timers.push(window.setTimeout(() => sendCommand('playVideo'), 900));
     };
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('pageshow', onVisibility);
@@ -351,29 +271,27 @@ export default function FloatingYouTubePlayer({
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('pageshow', onVisibility);
     };
-  }, []);
+  }, [sendCommand]);
 
   const handleSeekInput = useCallback(
     (nextTime: number) => {
+      currentTimeRef.current = nextTime;
       setCurrentTime(nextTime);
-      if (readyRef.current) {
-        playerRef.current?.seekTo(nextTime, true);
-      }
+      sendCommand('seekTo', [nextTime, true]);
       onSeek?.(nextTime);
     },
-    [onSeek]
+    [onSeek, sendCommand]
   );
 
   const toggleMute = useCallback(() => {
-    if (!readyRef.current || !playerRef.current) return;
     if (isMuted) {
-      playerRef.current.unMute();
+      sendCommand('unMute');
       setIsMuted(false);
     } else {
-      playerRef.current.mute();
+      sendCommand('mute');
       setIsMuted(true);
     }
-  }, [isMuted]);
+  }, [isMuted, sendCommand]);
 
   // MediaSession lockscreen & notification controls
   useEffect(() => {
@@ -513,7 +431,7 @@ export default function FloatingYouTubePlayer({
           ref={iframeRef}
           key={`${youtubePlayer.videoId}:${youtubePlayer.playlistId || ''}`}
           src={embedSrc}
-          onLoad={() => void attachYtPlayer()}
+          onLoad={handleIframeLoad}
           title={youtubePlayer.title}
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
           allowFullScreen
