@@ -846,8 +846,8 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
     let lastVvHeight = vv ? Math.round(vv.height) : window.innerHeight;
     let lastVvTop = vv ? Math.max(0, Math.round(vv.offsetTop)) : 0;
     const syncViewport = () => {
-      const currentHeight = vv ? Math.round(vv.height) : window.innerHeight;
-      const currentTop = vv ? Math.max(0, Math.round(vv.offsetTop)) : 0;
+      const currentHeight = vv ? Math.floor(vv.height) : window.innerHeight;
+      const currentTop = vv ? Math.max(0, Math.floor(vv.offsetTop)) : 0;
       if (vv) {
         root.style.setProperty('--chat-vh', `${currentHeight}px`);
         root.style.setProperty('--chat-top', `${currentTop}px`);
@@ -3525,7 +3525,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
   );
 
   return (
-    <main className="chat-shell relative flex h-[100dvh] overflow-hidden text-[var(--text-primary)]">
+    <main className="chat-shell flex overflow-hidden text-[var(--text-primary)]">
       <ChatSidebar
         sidebarOpen={sidebarOpen}
         onCloseSidebar={() => setSidebarOpen(false)}
