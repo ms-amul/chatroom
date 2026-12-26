@@ -24,8 +24,8 @@ interface RoomWorkspaceProps {
   replyTarget: ReplyQuote | null;
   deletingMessageId: string | null;
   activeAudioId: string | null;
-  messageListRef: RefObject<HTMLDivElement | null>;
-  bottomRef: RefObject<HTMLDivElement | null>;
+  messageListRef?: RefObject<HTMLDivElement | null>;
+  bottomRef?: RefObject<HTMLDivElement | null>;
   onScroll: () => void;
   onOpenBirthdays: () => void;
   onOpenSidebar?: () => void;

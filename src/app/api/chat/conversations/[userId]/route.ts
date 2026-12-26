@@ -55,19 +55,25 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     if (access.response) return access.response;
 
     const { searchParams } = new URL(request.url);
-    const rawLimit = Number(searchParams.get('limit'));
-    const limit = Number.isFinite(rawLimit) ? Math.min(100, Math.max(1, Math.floor(rawLimit))) : 80;
+    const limitParam = searchParams.get('limit');
+    const rawLimit = limitParam !== null ? Number(limitParam) : NaN;
+    const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(100, Math.floor(rawLimit)) : 80;
     const beforeParam = searchParams.get('before');
     const beforeDate = beforeParam && !Number.isNaN(Date.parse(beforeParam)) ? new Date(beforeParam) : null;
 
     const currentId = access.currentUser!._id;
     const peerId = access.peer!._id;
+    const now = new Date();
     const rows = (await ChatMessage.find({
-      expiresAt: { $gt: new Date() },
+      $or: [{ expiresAt: { $gt: now } }, { expiresAt: { $exists: false } }],
       ...(beforeDate ? { sentAt: { $lt: beforeDate } } : {}),
-      $or: [
-        { senderId: currentId, recipientId: peerId },
-        { senderId: peerId, recipientId: currentId },
+      $and: [
+        {
+          $or: [
+            { senderId: currentId, recipientId: peerId },
+            { senderId: peerId, recipientId: currentId },
+          ],
+        },
       ],
     })
       .sort({ sentAt: -1, _id: -1 })

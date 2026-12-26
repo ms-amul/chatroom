@@ -32,8 +32,7 @@ html[data-theme="light"] .chat-shell {
 }
 
 .msg-row-opt {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 68px;
+  contain: layout style;
 }
 
 .chat-sidebar {

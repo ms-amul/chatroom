@@ -55,8 +55,9 @@ export async function GET(request: NextRequest, { params }: Context) {
   if (access.response) return access.response;
 
   const { searchParams } = new URL(request.url);
-  const rawLimit = Number(searchParams.get('limit'));
-  const limit = Number.isFinite(rawLimit) ? Math.min(100, Math.max(1, Math.floor(rawLimit))) : 80;
+  const limitParam = searchParams.get('limit');
+  const rawLimit = limitParam !== null ? Number(limitParam) : NaN;
+  const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(100, Math.floor(rawLimit)) : 80;
   const beforeParam = searchParams.get('before');
   const beforeDate = beforeParam && !Number.isNaN(Date.parse(beforeParam)) ? new Date(beforeParam) : null;
 
@@ -64,7 +65,7 @@ export async function GET(request: NextRequest, { params }: Context) {
   const cutoff = new Date(now.getTime() - 1 * 24 * 60 * 60 * 1000);
   const messages = await ChatRoomMessage.find({
     roomId: access.room!._id,
-    expiresAt: { $gt: now },
+    $or: [{ expiresAt: { $gt: now } }, { expiresAt: { $exists: false } }],
     sentAt: beforeDate ? { $gte: cutoff, $lt: beforeDate } : { $gte: cutoff },
   })
     .sort({ sentAt: -1, _id: -1 })

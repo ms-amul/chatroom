@@ -1162,13 +1162,20 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
 
     const syncThreadMessages = (existing: ChatMessage[], incoming: ChatMessage[], roomId?: string) => {
       const now = Date.now();
-      const next = incoming
-        .filter(item => !(item.effect && item.expiresAt && new Date(item.expiresAt).getTime() <= now))
-        .map(item => {
-          seenMessageIdsRef.current.add(item.id);
-          return roomId ? { ...item, roomId } : item;
-        })
-        .sort((left, right) => new Date(left.sentAt).getTime() - new Date(right.sentAt).getTime());
+      const map = new Map<string, ChatMessage>();
+      for (const item of existing) {
+        if (item.pending) {
+          map.set(item.id, roomId ? { ...item, roomId } : item);
+        }
+      }
+      for (const item of incoming) {
+        if (item.effect && item.expiresAt && new Date(item.expiresAt).getTime() <= now) continue;
+        seenMessageIdsRef.current.add(item.id);
+        map.set(item.id, roomId ? { ...item, roomId } : item);
+      }
+      const next = Array.from(map.values()).sort(
+        (left, right) => new Date(left.sentAt).getTime() - new Date(right.sentAt).getTime() || left.id.localeCompare(right.id)
+      );
 
       if (
         existing.length === next.length &&
@@ -1176,6 +1183,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
           const cur = next[idx];
           return (
             prev.id === cur.id &&
+            prev.pending === cur.pending &&
             prev.media?.viewOnceConsumed === cur.media?.viewOnceConsumed &&
             JSON.stringify(prev.game ?? null) === JSON.stringify(cur.game ?? null)
           );
@@ -1817,19 +1825,35 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
     const switchedChat = lastScrollKeyRef.current !== chatKey;
     if (switchedChat) stickToBottomRef.current = true;
     lastScrollKeyRef.current = chatKey;
-    let innerFrame = 0;
-    const outerFrame = window.requestAnimationFrame(() => {
+    const pinNow = (smooth: boolean) => {
+      if (!stickToBottomRef.current) return;
       list.scrollTo({
         top: list.scrollHeight,
-        behavior: switchedChat ? 'auto' : 'smooth',
+        behavior: smooth ? 'smooth' : 'auto',
       });
+      if (!smooth) list.scrollTop = list.scrollHeight;
+    };
+    let innerFrame = 0;
+    const outerFrame = window.requestAnimationFrame(() => {
+      pinNow(!switchedChat);
       innerFrame = window.requestAnimationFrame(() => {
-        if (switchedChat) list.scrollTop = list.scrollHeight;
+        if (switchedChat) pinNow(false);
       });
     });
+    const contentEl = list.firstElementChild;
+    const observer =
+      contentEl && 'ResizeObserver' in window
+        ? new ResizeObserver(() => {
+            if (stickToBottomRef.current) {
+              list.scrollTop = list.scrollHeight;
+            }
+          })
+        : null;
+    if (observer && contentEl) observer.observe(contentEl);
     return () => {
       window.cancelAnimationFrame(outerFrame);
       if (innerFrame) window.cancelAnimationFrame(innerFrame);
+      observer?.disconnect();
     };
   }, [activeMessages.length, selectedId, activeRoomId, historyLoading, contactsLoading, roomsLoading]);
 
@@ -3674,8 +3698,8 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
               replyTarget={replyTarget}
               deletingMessageId={deletingMessageId}
               activeAudioId={activeAudioId}
-              messageListRef={messageListRef}
-              bottomRef={bottomRef}
+              messageListRef={selectedContact ? undefined : messageListRef}
+              bottomRef={selectedContact ? undefined : bottomRef}
               onScroll={handleMessageListScroll}
               onOpenBirthdays={() => setBirthdayOpen(true)}
               onOpenSidebar={() => setSidebarOpen(true)}
