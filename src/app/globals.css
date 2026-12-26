@@ -84,10 +84,10 @@
   --gz-selection: rgba(104, 144, 216, 0.28);
 
   /* Message Bubbles */
-  --bubble-sent-bg: linear-gradient(135deg, rgba(104, 144, 216, 0.19), rgba(79, 118, 190, 0.23));
-  --bubble-sent-border: rgba(104, 144, 216, 0.34);
-  --bubble-received-bg: rgba(32, 37, 50, 0.88);
-  --bubble-received-border: rgba(255, 255, 255, 0.09);
+  --bubble-sent-bg: #1F2D47;
+  --bubble-sent-border: #334A73;
+  --bubble-received-bg: #202532;
+  --bubble-received-border: #2E3446;
 }
 
 html[data-theme="light"] {
@@ -147,10 +147,10 @@ html[data-theme="light"] {
   --gz-selection: rgba(232, 117, 69, 0.22);
 
   /* Message Bubbles */
-  --bubble-sent-bg: linear-gradient(135deg, rgba(232, 117, 69, 0.15), rgba(232, 117, 69, 0.09));
-  --bubble-sent-border: rgba(232, 117, 69, 0.28);
-  --bubble-received-bg: rgba(255, 255, 255, 0.88);
-  --bubble-received-border: rgba(30, 30, 30, 0.10);
+  --bubble-sent-bg: #FCE9E0;
+  --bubble-sent-border: #F3C4AF;
+  --bubble-received-bg: #FFFFFF;
+  --bubble-received-border: #E5E1D8;
 }
 
 @theme inline {

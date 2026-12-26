@@ -600,7 +600,7 @@ html[data-theme="light"] .profile-panel {
 @keyframes recorder-wave { 0%, 100% { transform: scaleY(0.35); opacity: 0.45; } 50% { transform: scaleY(1); opacity: 1; } }
 .recording-composer-active { border-color: var(--danger) !important; }
 
-/* Chat Workspace Backgrounds (Default full-bleed SVG + Admin Occasion Image) */
+/* Chat Workspace Backgrounds (Mobile full-bleed SVG, Laptop tiled unzoomed + Admin Occasion Image) */
 .chat-theme-bg-layer {
   contain: layout paint style;
   pointer-events: none;
@@ -610,6 +610,13 @@ html[data-theme="light"] .profile-panel {
   background-size: cover;
   background-position: center;
   opacity: 0.08;
+}
+@media (min-width: 768px) {
+  .chat-theme-bg-pattern {
+    background-repeat: repeat;
+    background-size: 460px auto;
+    background-position: center top;
+  }
 }
 html[data-theme='light'] .chat-theme-bg-pattern {
   opacity: 0.07;
@@ -622,6 +629,12 @@ html[data-theme='light'] .chat-theme-bg-pattern {
 }
 html[data-theme='light'] .chat-theme-bg-custom {
   opacity: 0.11;
+}
+
+/* Top edge fade below floating header pills for depth */
+.chat-thread-scroll-fade {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0px, rgba(0, 0, 0, 0.28) 32px, #000 78px, #000 100%);
+  mask-image: linear-gradient(to bottom, transparent 0px, rgba(0, 0, 0, 0.28) 32px, #000 78px, #000 100%);
 }
 
 /* Sidebar Top Profile Weather Backdrop (Cached SVG Sprites + Pure GPU translate3d, 60fps low-end safe) */

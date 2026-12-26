@@ -179,7 +179,7 @@ export default function DirectChatOverlay({
       <div
         ref={messageListRef}
         onScroll={onScroll}
-        className="relative z-10 min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4 pt-[76px] sm:px-8 sm:pb-5 sm:pt-[82px]"
+        className="chat-thread-scroll-fade relative z-10 min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4 pt-[76px] sm:px-8 sm:pb-5 sm:pt-[82px]"
       >
         <div className="mx-auto flex min-h-full max-w-3xl flex-col">
           <div className="flex flex-1 flex-col justify-end">
