@@ -825,7 +825,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
         syncId?: string;
       }
     ) => {
-      if (!targetPeerId || !token || !user?.id) return;
+      if (!targetPeerId || selectedIdRef.current !== targetPeerId || !token || !user?.id) return;
       const syncId = sync.syncId || `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       const payload = { ...sync, syncId };
       dmYtSeenIdsRef.current.add(syncId);
@@ -865,6 +865,7 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
 
   useEffect(() => {
     applyDmYoutubeSyncRef.current = (fromUserId: string, sync: Record<string, unknown>) => {
+      if (selectedIdRef.current !== fromUserId) return;
       const syncId = typeof sync.syncId === 'string' ? sync.syncId : '';
       if (syncId) {
         if (dmYtSeenIdsRef.current.has(syncId)) return;
@@ -918,10 +919,10 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
     };
   }, []);
 
-  // Cross-instance backup sync for active DM YouTube watch-together
+  // Cross-instance backup sync only while that personal chat is open
   useEffect(() => {
-    const activePeerId = selectedId || youtubeSyncPeerId;
-    if (!activePeerId || !token || !user?.id || !youtubePlayer) return;
+    if (!selectedId || !token || !user?.id) return;
+    const activePeerId = selectedId;
     if (!dmYtClientIdRef.current) {
       dmYtClientIdRef.current =
         typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
@@ -958,13 +959,13 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
           }
         )
         .catch(() => {});
-    }, socketStatusRef.current === 'connected' ? 2500 : 900);
+    }, socketStatusRef.current === 'connected' ? 3000 : 1000);
 
     return () => {
       active = false;
       window.clearInterval(timer);
     };
-  }, [selectedId, youtubeSyncPeerId, youtubePlayer, token, user?.id]);
+  }, [selectedId, token, user?.id]);
 
   const sendYoutubeCommand = useCallback(
     (func: 'playVideo' | 'pauseVideo' | 'nextVideo' | 'previousVideo') => {
@@ -4198,7 +4199,9 @@ export default function ChatRoom({ onSessionInvalid }: { onSessionInvalid?: () =
           youtubeCardRef={youtubeCardRef}
           playerControlsRef={youtubeControlsRef}
           syncedPeerName={
-            youtubeSyncPeerId ? contacts.find(c => c.id === youtubeSyncPeerId)?.username || 'Friend' : null
+            youtubeSyncPeerId && selectedId === youtubeSyncPeerId
+              ? contacts.find(c => c.id === youtubeSyncPeerId)?.username || 'Friend'
+              : null
           }
           onStartDrag={startYoutubeDrag}
           onPlayingChange={setYoutubePlaying}

@@ -248,20 +248,28 @@ export default function FloatingYouTubePlayer({
           onReady: event => {
             if (!active) return;
             readyRef.current = true;
+            const iframe = hostRef.current?.querySelector('iframe');
+            if (iframe) {
+              iframe.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share');
+              iframe.setAttribute('playsinline', '1');
+              iframe.style.width = '100%';
+              iframe.style.height = '100%';
+              iframe.style.display = 'block';
+              iframe.style.border = '0';
+            }
             if (wantPlayingRef.current) {
               try {
                 event.target.playVideo();
               } catch {
                 // Mobile browsers may block unmuted autoplay after async script load.
               }
-              // If mobile browser blocked autoplay (stays unstarted/cued/paused), reflect paused state so user's tap triggers playVideo()
               window.setTimeout(() => {
                 if (!active || !playerRef.current) return;
                 const st = playerRef.current.getPlayerState?.();
                 if (st !== 1 && st !== 3) {
                   onPlayingChange(false);
                 }
-              }, 450);
+              }, 350);
             }
             const d = event.target.getDuration?.() || 0;
             if (d > 0) setDuration(d);
@@ -453,7 +461,7 @@ export default function FloatingYouTubePlayer({
       className={
         youtubePlayerMinimized
           ? 'pointer-events-none fixed bottom-0 right-0 z-[1] h-[1px] w-[1px] overflow-hidden opacity-[0.002]'
-          : `youtube-floating-player ios-glass-panel fixed z-[65] w-[min(92vw,360px)] overflow-hidden rounded-2xl shadow-2xl ${
+          : `youtube-floating-player ios-glass-panel fixed z-[65] w-[min(94vw,380px)] overflow-hidden rounded-xl border border-[var(--glass-border-strong)] bg-[var(--surface-primary)] shadow-2xl ${
               youtubePos ? '' : 'bottom-4 right-4'
             }`
       }
@@ -464,7 +472,7 @@ export default function FloatingYouTubePlayer({
         className={
           youtubePlayerMinimized
             ? 'hidden'
-            : 'flex h-9 cursor-grab touch-none select-none items-center gap-1.5 px-2.5 active:cursor-grabbing'
+            : 'flex h-8 cursor-grab touch-none select-none items-center gap-1.5 border-b border-[var(--glass-border)] px-2.5 active:cursor-grabbing'
         }
         title="Drag player"
       >
@@ -502,22 +510,8 @@ export default function FloatingYouTubePlayer({
         </button>
       </header>
 
-      <div className="relative aspect-video bg-black">
-        <div ref={hostRef} className="h-full w-full pointer-events-none" />
-        {!youtubePlayerMinimized && (
-          <button
-            type="button"
-            onClick={onTogglePlay}
-            aria-label={youtubePlaying ? 'Pause video' : 'Play video'}
-            className="absolute inset-0 z-10 grid cursor-pointer place-items-center bg-transparent"
-          >
-            {!youtubePlaying && (
-              <span className="grid h-12 w-12 place-items-center rounded-full bg-red-600/95 text-white shadow-xl ring-2 ring-white/25 transition-transform hover:scale-105">
-                <Play className="h-5 w-5 translate-x-[1px] fill-current" />
-              </span>
-            )}
-          </button>
-        )}
+      <div className="relative aspect-video w-full overflow-hidden bg-black">
+        <div ref={hostRef} className="h-full w-full [&_iframe]:block [&_iframe]:h-full [&_iframe]:w-full" />
       </div>
 
       {!youtubePlayerMinimized && (
